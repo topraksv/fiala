@@ -82,6 +82,8 @@ export function pharmacyRows(provinces, districts, seenOn) {
   return [...rows.values()];
 }
 
+const reason = (error) => [error.message, error.cause?.code ?? error.cause?.message].filter(Boolean).join(": ");
+
 async function fetchOk(url, init) {
   const response = await fetch(url, { ...init, headers: { "User-Agent": AGENT, ...init?.headers } });
   if (!response.ok) throw new Error(`${init?.method ?? "GET"} ${new URL(url).host}${new URL(url).pathname} answered ${response.status}`);
@@ -97,6 +99,8 @@ async function overpass(query) {
         return await (await fetchOk(endpoint, { method: "POST", body: new URLSearchParams({ data: query }) })).json();
       } catch (error) {
         last = error;
+        // Node's fetch says only "fetch failed"; what failed (a timeout, a reset) is in its cause.
+        console.error(`${new URL(endpoint).host}, try ${attempt + 1}: ${reason(error)}`);
         await new Promise((resolve) => setTimeout(resolve, 60_000));
       }
     }
@@ -127,7 +131,7 @@ async function main() {
 
 if (import.meta.main) {
   main().catch((error) => {
-    console.error(error.message);
+    console.error(reason(error));
     process.exitCode = 1;
   });
 }
