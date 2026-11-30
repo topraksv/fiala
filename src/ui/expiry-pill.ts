@@ -3,7 +3,7 @@
 import { OPENED_SOON_DAYS, SOON_DAYS, boxExpiry, daysUntil, expiryState, formatDay, isEmpty, lastOpenDay, type BoxFacts } from "../domain/boxes";
 import { tr } from "../i18n/tr";
 
-export type PillTone = "error" | "warning" | "ok";
+type PillTone = "error" | "warning" | "ok";
 
 export interface Pill {
   tone: PillTone;

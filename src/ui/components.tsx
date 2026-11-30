@@ -281,7 +281,7 @@ export function Card({ children, rows = false }: { children: ReactNode; rows?: b
  * The soft square an icon sits in, on a card heading and at the head of every row: the brand's soft fill,
  * or, given a status colour, that colour's own tint behind it.
  */
-export function Mark({ icon: Icon, color }: { icon: LucideIcon; color?: string }) {
+function Mark({ icon: Icon, color }: { icon: LucideIcon; color?: string }) {
   const { palette } = useTheme();
   return (
     <View

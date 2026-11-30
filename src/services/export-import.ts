@@ -356,7 +356,7 @@ const CRC_TABLE = Array.from({ length: 256 }, (_, byte) => {
 });
 
 /** CRC-32 as a zip entry carries it. */
-export function crc32(bytes: Uint8Array): number {
+function crc32(bytes: Uint8Array): number {
   let crc = -1;
   for (const byte of bytes) crc = CRC_TABLE[(crc ^ byte) & 0xff]! ^ (crc >>> 8);
   return ~crc >>> 0;
