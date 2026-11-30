@@ -40,7 +40,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: security-${{ github.ref }}
+  # By event: a push's run cancels the one before it, and the weekly scan is never one of them.
+  group: security-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
