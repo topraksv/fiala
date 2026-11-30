@@ -2,13 +2,13 @@
 
 import { uuidv7 } from "uuidv7";
 
+import { APP } from "../identity";
+
 export interface LoginHistoryStorage {
   get(key: string): Promise<string | null>;
   set(key: string, value: string): Promise<void>;
   remove(key: string): Promise<void>;
 }
-
-const APP = "fiala";
 
 function currentKey(userId: string): string {
   return `${APP}.login.current.${userId}`;

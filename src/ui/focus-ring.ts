@@ -3,7 +3,9 @@
  * so a card that hides its overflow cannot clip it. The live palette's colour crosses as a custom property.
  */
 
-export const FOCUS_PROPERTY = "--fiala-focus";
+import { APP } from "../identity";
+
+export const FOCUS_PROPERTY = `--${APP}-focus`;
 
 // Each focusable is named, which outranks react-native-web's `outline` reset. Under `body`, not
 // `#root`: a sheet is a Modal rendered beside `#root`.

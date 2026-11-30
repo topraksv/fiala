@@ -1,5 +1,5 @@
 /**
- * Hands text to the device's share sheet (`docs/SPEC.md` 6.2). A browser
+ * Hands text to the device's share sheet. A browser
  * without one — Firefox on a desktop — puts it on the clipboard instead, and
  * the caller says so, since nothing else on screen would.
  */

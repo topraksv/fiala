@@ -9,6 +9,7 @@ import { createClient, type AuthChangeEvent, type Session, type SupabaseClient }
 import { Platform } from "react-native";
 import * as SecureStore from "expo-secure-store";
 
+import { APP } from "../identity";
 import { createSecureChunkedStorage } from "./secure-chunked-storage";
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
@@ -41,7 +42,7 @@ export function getSupabase(): SupabaseClient | null {
   return client;
 }
 
-/** What `src/sync/live.ts` opens its own Realtime client with: the project, its publishable key, and the session's token on each heartbeat. */
+/** What `src/sync/live.ts` needs to open its own Realtime client, beside this one. */
 export function realtimeAccess(): { url: string; apiKey: string; accessToken: () => Promise<string | null> } | null {
   const supabase = getSupabase();
   if (!supabase) return null;
@@ -67,6 +68,6 @@ export function subscribeSupabaseAuthEvents(listener: (event: AuthChangeEvent, s
 export function createRecoveryClient(): SupabaseClient | null {
   if (!isSupabaseConfigured) return null;
   return createClient(url!, anonKey!, {
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, flowType: "implicit", storageKey: "fiala-password-recovery" },
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, flowType: "implicit", storageKey: `${APP}-password-recovery` },
   });
 }

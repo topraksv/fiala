@@ -1,4 +1,4 @@
-/** What sync is doing, for Ayarlar (SPEC 3.2): a failure is shown, never swallowed. */
+/** What sync is doing, for Ayarlar: a failure is shown, never swallowed. */
 
 import { create } from "zustand";
 

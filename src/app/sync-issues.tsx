@@ -1,4 +1,4 @@
-/** What the server refused (SPEC 3.3): each row says what, why and since when; one button resends
+/** What the server refused: each row says what, why and since when; one button resends
  *  all, and any row can be dismissed, which never touches the record. */
 
 import { useCallback, useEffect, useState } from "react";

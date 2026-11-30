@@ -1,5 +1,5 @@
 /**
- * What a feedback report is allowed to be (SPEC 4.1). The form, the service
+ * What a feedback report is allowed to be. The form, the service
  * that posts and the function that mails it each check these rules, since a
  * replayed request walks around a rule only the form holds; the function keeps
  * its own copy, being Deno.

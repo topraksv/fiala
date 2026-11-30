@@ -23,7 +23,7 @@ describe("the keyboard focus ring", () => {
 
   // A sheet is react-native-web's Modal, which renders beside `#root` rather
   // than in it: scoped to `#root`, not one control in a sheet had the ring.
-  it("covers every element Fiala lets focus reach, in a sheet too, react-native-web's own outline reset included", () => {
+  it("covers every element the app lets focus reach, in a sheet too, react-native-web's own outline reset included", () => {
     expect(css).not.toContain("#root");
     for (const target of ["[tabindex]", "[role=button]", "[role=checkbox]", "[role=switch]", "[role=radio]", "[role=tab]", "[role=slider]", "input", "textarea"]) {
       expect(css, target).toContain(`body ${target}:focus-visible`);

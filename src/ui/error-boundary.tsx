@@ -3,7 +3,7 @@
  * unmount the whole tree to a blank page with no way back. This catches it and
  * shows a themed screen whose retry mounts the routes again. It sits inside
  * the theme so the fallback wears the palette. Nothing leaves the device:
- * Fiala collects no crash reports (`docs/PRIVACY.md`), so the error reaches the
+ * The app collects no crash reports (`docs/PRIVACY.md`), so the error reaches the
  * console only in development.
  */
 

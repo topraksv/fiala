@@ -9,11 +9,11 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { friendlyAuthError } from "../../src/auth/auth-errors";
-import { loadPreviousLogin, recordSuccessfulLogin, startLoginHistory, type LoginHistoryStorage } from "../../src/auth/login-history";
+import { deviceId, loadPreviousLogin, recordSuccessfulLogin, startLoginHistory, type LoginHistoryStorage } from "../../src/auth/login-history";
+import { APP } from "../../src/identity";
 import { tr } from "../../src/i18n/tr";
 
-function memoryStorage(): LoginHistoryStorage {
-  const values = new Map<string, string>();
+function memoryStorage(values = new Map<string, string>()): LoginHistoryStorage {
   return {
     get: async (key) => values.get(key) ?? null,
     set: async (key, value) => void values.set(key, value),
@@ -34,6 +34,13 @@ describe("the previous sign-in", () => {
     await startLoginHistory(fresh, "u1", "2026-09-26T08:00:00.000Z");
     expect(await loadPreviousLogin(fresh, "u1")).toBeNull();
     expect(await recordSuccessfulLogin(fresh, "u1", "2026-09-27T09:00:00.000Z")).toBe("2026-09-26T08:00:00.000Z");
+  });
+
+  it("writes only the current sign-in on a first one, and keeps this install's id under the app's name", async () => {
+    const values = new Map<string, string>();
+    await recordSuccessfulLogin(memoryStorage(values), "u1", "2026-09-26T08:00:00.000Z");
+    const id = await deviceId(memoryStorage(values));
+    expect([...values]).toEqual([[`${APP}.login.current.u1`, "2026-09-26T08:00:00.000Z"], [`${APP}.device.id`, id]]);
   });
 });
 

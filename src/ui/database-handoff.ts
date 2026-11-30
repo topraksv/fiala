@@ -6,12 +6,14 @@
 import { useEffect, useState } from "react";
 import { Platform } from "react-native";
 
-const CHANNEL = "fiala.database.holder";
+import { APP } from "../identity";
+
+const CHANNEL = `${APP}.database.holder`;
 /** Long enough for a live holder to answer, short enough not to keep a stale screen. */
 const REPLY_GRACE_MS = 500;
 const PROBE_MS = 2000;
 const MAX_RELOADS = 2;
-const RELOADS_KEY = "fiala.database.autoreload";
+const RELOADS_KEY = `${APP}.database.autoreload`;
 
 function reloadsSpent(): number {
   try {

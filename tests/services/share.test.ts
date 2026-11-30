@@ -1,5 +1,5 @@
 /**
- * Handing text to the share sheet (SPEC 6.2): the phone's sheet, the
+ * Handing text to the share sheet: the phone's sheet, the
  * browser's where it has one, the clipboard where it has none; a closed sheet
  * is not an error, anything else is.
  */

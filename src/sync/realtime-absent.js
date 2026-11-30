@@ -3,8 +3,8 @@
  *
  * supabase-js builds a `RealtimeClient` in its constructor whether or not
  * anything subscribes, and Metro does not tree-shake; `metro.config.js`
- * substitutes this file for supabase-js's import alone. A feature that needs
- * live channels opens its own client, loaded when first needed. `setAuth`,
+ * substitutes this file for supabase-js's import alone. A live feature opens
+ * its own client, loaded when first needed (`src/sync/live.ts`). `setAuth`,
  * which supabase-js calls by itself, does nothing, and the channel methods
  * throw: a channel that silently never delivers would surface as a tick that
  * never arrived.
@@ -13,7 +13,7 @@
 const UNAVAILABLE =
   "supabase.channel() is not bundled: metro.config.js substitutes " +
   "src/sync/realtime-absent.js for supabase-js's @supabase/realtime-js; " +
-  "open a channel through a client of its own.";
+  "open a channel through src/sync/live.ts.";
 
 export class RealtimeClient {
   setAuth() {}
