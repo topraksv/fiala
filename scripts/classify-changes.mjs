@@ -26,6 +26,7 @@ export const CI_EXECUTED_SCRIPTS = [
   "scripts/check-lint-ratchet.mjs",
   "scripts/check-mutation-ratchet.mjs",
   "scripts/check-published.mjs",
+  "scripts/check-size-ratchet.mjs",
   "scripts/check-web-budget.mjs",
   "scripts/classify-changes.mjs",
   "scripts/export-e2e-web.mjs",

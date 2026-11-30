@@ -216,6 +216,7 @@ jobs:
       # The ratchet runs ESLint itself and gates on `lint-baseline.json`, so
       # this is the lint step rather than a second one after it.
       - run: npm run lint:ratchet
+      - run: npm run size:ratchet
       # One run of the unit suite per commit: under the per-file coverage
       # floors when the full gate is chosen, plain otherwise.
       - if: needs.classify.outputs.full_gate == 'true'

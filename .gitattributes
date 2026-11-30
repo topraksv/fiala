@@ -3,4 +3,5 @@
 src/db/migrations/*.sql linguist-generated=true
 src/db/migrations/migrations.js linguist-generated=true -diff
 src/db/migrations/meta/*.json linguist-generated=true -diff
+src/sync/database.types.ts linguist-generated=true -diff
 package-lock.json linguist-generated=true -diff

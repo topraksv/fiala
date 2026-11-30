@@ -31,6 +31,10 @@ expo-env.d.ts
 /.stryker-tmp/
 .eslintcache
 
+# Local workbook scratch; committed fixtures under tests/ remain eligible
+/*.xlsm
+/*.xlsx
+
 # Supabase CLI state
 supabase/.temp/
 
