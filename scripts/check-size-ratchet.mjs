@@ -2,10 +2,10 @@
 // mutation gate only ever push a tree upward; this is the one gate that pushes back, so a fix or a cleanup
 // that grows the tree is seen as growth. `--record` adopts the count: lowering needs nothing, raising needs
 // `--reason "<the feature, as SPEC names it>"`, kept in the baseline's `raised` list.
-// Counts non-blank lines of tracked code; generated files (migrations, Supabase types, declarations, the
+// Counts non-blank lines of code git would carry; generated files (migrations, Supabase types, declarations, the
 // bundled price engine) and fixtures in other languages are not anybody's writing.
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
 const BASELINE = "size-baseline.json";
 const CODE = /\.(?:ts|tsx|js|mjs|cjs)$/;
@@ -37,7 +37,10 @@ export function evaluate(measured, baseline) {
 }
 
 if (import.meta.main) {
-  const files = execFileSync("git", ["ls-files", "-z", ...Object.values(PARTS).flat()], { encoding: "utf8" }).split("\0").filter(Boolean);
+  // Untracked files count too: a record taken before the commit must see what the commit will carry.
+  const files = execFileSync("git", ["ls-files", "-coz", "--exclude-standard", ...Object.values(PARTS).flat()], { encoding: "utf8" })
+    .split("\0")
+    .filter((file) => file && existsSync(file));
   const measured = measure(files, (file) => readFileSync(file, "utf8"));
   let baseline = {};
   try {
