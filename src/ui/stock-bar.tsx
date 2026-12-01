@@ -22,7 +22,7 @@ export function StockBar({ box, tall = false }: { box: CabinetBox; tall?: boolea
   const tone = boxPill(box, localDay())?.tone;
   return (
     <View style={{ marginTop: tall ? 0 : spacing.sm }}>
-      <ProgressBar value={share} tall={tall} color={tone === "error" ? palette.error : tone === "warning" ? palette.warning : undefined} />
+      <ProgressBar value={share} tall={tall} color={tone === "error" ? palette.error : tone === "warning" ? palette.warning : palette.primary} />
     </View>
   );
 }

@@ -52,7 +52,7 @@ describe("password-manager metadata on the sign-in form", () => {
     // The e-mail and the e-mailed code take the shared field props.
     expect(signIn).toContain("{...EMAIL_FIELD}");
     expect(signIn).toContain("{...CODE_FIELD}");
-    const components = source("src/ui/components.tsx");
+    const components = source("src/ui/kit/components.tsx");
     expect(components).toMatch(/EMAIL_FIELD = \{[\s\S]*?autoComplete: "email"[\s\S]*?textContentType: "emailAddress"/);
     expect(components).toMatch(/CODE_FIELD = \{[\s\S]*?autoComplete: "one-time-code"[\s\S]*?textContentType: "oneTimeCode"/);
   });

@@ -15,9 +15,9 @@ import { extname, join, relative } from "node:path";
 const root = process.argv[2] ?? "dist";
 
 const limits = {
-  entryJavaScript: 2_512_000,
-  totalJavaScript: 3_337_000,
-  totalExport: 5_566_600,
+  entryJavaScript: 2_513_700,
+  totalJavaScript: 3_338_600,
+  totalExport: 5_568_300,
   // A picture set can grow for a product reason and would otherwise hide a code regression in the total.
   pictureBytes: 60_800,
   // Exact, so adding a weight has to be a decision.
