@@ -1,8 +1,8 @@
 {
   "src": 990414,
   "srcLines": 24867,
-  "tests": 578270,
-  "testsLines": 12306,
+  "tests": 579483,
+  "testsLines": 12334,
   "raised": [
     {
       "on": "2026-11-30",
@@ -129,6 +129,14 @@
       "tests": 578330,
       "testsLines": 12306,
       "reason": "Kit: the interaction fill is shared with Helix, with its compound-cell hover option"
+    },
+    {
+      "on": "2026-12-06",
+      "src": 990414,
+      "srcLines": 24867,
+      "tests": 579483,
+      "testsLines": 12334,
+      "reason": "The sync seam's own test: what a pulled page tells the app"
     }
   ]
 }
