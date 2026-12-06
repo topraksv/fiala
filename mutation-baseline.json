@@ -90,6 +90,16 @@
       "measuredOn": "acd0ec4702d4562f7ad9f1943b57bdfe6509323c",
       "measuredDate": "2026-10-24"
     },
+    "src/data/reset-parts.ts": {
+      "score": 100,
+      "killed": 13,
+      "timeout": 0,
+      "survived": 0,
+      "noCoverage": 0,
+      "cost": 347,
+      "measuredOn": "9fd41b9f0986c1be6c73dac1869ad765005e3de2",
+      "measuredDate": "2026-12-06"
+    },
     "src/data/reset.ts": {
       "score": 100,
       "killed": 67,
@@ -149,6 +159,16 @@
       "cost": 9484,
       "measuredOn": "acd0ec4702d4562f7ad9f1943b57bdfe6509323c",
       "measuredDate": "2026-10-24"
+    },
+    "src/db/write-parts.ts": {
+      "score": 100,
+      "killed": 30,
+      "timeout": 0,
+      "survived": 0,
+      "noCoverage": 0,
+      "cost": 4163,
+      "measuredOn": "9fd41b9f0986c1be6c73dac1869ad765005e3de2",
+      "measuredDate": "2026-12-06"
     },
     "src/domain/boxes.ts": {
       "score": 100,
@@ -239,6 +259,16 @@
       "cost": 2386,
       "measuredOn": "73333fd7d328b5144869860fe4259222cee01217",
       "measuredDate": "2026-10-23"
+    },
+    "src/domain/user-error.ts": {
+      "score": 100,
+      "killed": 15,
+      "timeout": 0,
+      "survived": 0,
+      "noCoverage": 0,
+      "cost": 87,
+      "measuredOn": "9fd41b9f0986c1be6c73dac1869ad765005e3de2",
+      "measuredDate": "2026-12-06"
     },
     "src/domain/web-security.ts": {
       "score": 100,
