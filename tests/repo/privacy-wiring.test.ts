@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { APP } from "../../src/identity";
+
 import { sourceFiles } from "../source-corpus";
 
 // localStorage on web is readable by any script on the origin; only named
@@ -22,7 +24,7 @@ describe("the device's key-value store", () => {
     expect(keys.length).toBeGreaterThanOrEqual(5);
     for (const key of keys) {
       expect(key).not.toMatch(/token|password|secret|credential|jwt|session/i);
-      expect(key).toMatch(/^("fiala\.[\w.-]+"|[A-Z][A-Z0-9_]*_KEY|(APPEARANCE_)?KEYS\.\w+)$/);
+      expect(key).toMatch(new RegExp(`^("${APP}\\.[\\w.-]+"|[A-Z][A-Z0-9_]*_KEY|(APPEARANCE_)?KEYS\\.\\w+)$`));
     }
   });
 });

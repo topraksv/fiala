@@ -11,19 +11,18 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { Animated, Appearance, Platform, StyleSheet, type ViewStyle } from "react-native";
 import * as SplashScreen from "expo-splash-screen";
 
-import { BrandMark, preloadBrandMark } from "./brand";
+import { BrandMark, LAUNCH_HEIGHT, preloadBrandMark } from "./brand";
 import { useReducedMotion } from "./motion";
 import { brandMark, DEFAULT_PALETTE_ID, motion, PALETTES, useTheme } from "./theme";
 
-/**
- * The drawn mark's height: the staff is tall and narrow, so it is sized by
- * height, as Helix's helix is. The native splash is the bare ground
- * (`assets/brand/splash-blank.png`, transparent: the plugin's Android 12
- * theme names an icon drawable whether or not an image is given): a splash showing the finished mark
- * handed over to this one starting from nothing, so the owner saw the logo
- * twice. Expo Go draws it too: it shows no icon there.
+/*
+ * The native splash is the bare ground (`assets/brand/splash-blank.png`,
+ * transparent: the plugin's Android 12 theme names an icon drawable whether or
+ * not an image is given): a splash showing the finished mark handed over to
+ * this one starting from nothing, so the owner saw the logo twice. Expo Go
+ * draws it too: it shows no icon there. The mark's size is the app's
+ * (`LAUNCH_HEIGHT` in `brand.tsx`).
  */
-const MARK_HEIGHT = 150;
 
 /**
  * The native splash's ground (`app.json`): the default palette's, in the
@@ -46,10 +45,12 @@ function markDrawn() {
 }
 
 /**
- * Whether the mark has finished drawing. The first screen mounts only then:
- * mounted mid-draw, its render held the JavaScript thread for a frame of
- * 80–120 ms (web export, CPU slowed 4×), and the drawing jumped. Mounted in
- * the rest after it, the same work lands while nothing moves.
+ * Whether the first screen may mount. On the web, only once the mark has
+ * finished drawing: mounted mid-draw, its render held the main thread for a
+ * frame of 80–120 ms (CPU slowed 4×), and the drawing jumped; mounted in the
+ * rest after it, the same work lands while nothing moves. On a phone the mark
+ * draws on the UI thread (`mark-intro.native.tsx`), so the first screen mounts
+ * under it while it draws and is ready when it ends.
  */
 export function useMarkDrawn(): boolean {
   return useSyncExternalStore(subscribeMark, () => markDone, () => false);
@@ -73,6 +74,8 @@ export function Launch({ shown, ready }: { shown: boolean; ready: boolean }) {
   // jumping the moment the splash gives way.
   const [from] = useState(splashGround);
   const [ground] = useState(() => new Animated.Value(0));
+  // The palette's ground fades in over the splash's on the native driver: a
+  // colour is not something it animates, an opacity is.
   const turns = from != null && from !== palette.background && !reducedMotion;
   const done = ready && (drawn || reducedMotion);
 
@@ -97,8 +100,9 @@ export function Launch({ shown, ready }: { shown: boolean; ready: boolean }) {
   }, [shown, drawable]);
 
   useEffect(() => {
-    // Reduced motion draws the mark at rest: there is nothing to wait for.
-    if (reducedMotion) markDrawn();
+    // Reduced motion draws the mark at rest: there is nothing to wait for. A
+    // phone's mark draws off the JavaScript thread, so nothing waits there either.
+    if (reducedMotion || Platform.OS !== "web") markDrawn();
     if (!shown || reducedMotion) return;
     // Also ends the hold on the first screen, should the drawing's own clock not report its last frame.
     const timer = setTimeout(() => {
@@ -110,8 +114,7 @@ export function Launch({ shown, ready }: { shown: boolean; ready: boolean }) {
 
   useEffect(() => {
     if (!shown || !turns) return;
-    // Colour is not something the native driver animates.
-    const animation = Animated.timing(ground, { toValue: 1, duration: motion.theme, useNativeDriver: false });
+    const animation = Animated.timing(ground, { toValue: 1, duration: motion.theme, useNativeDriver: true });
     animation.start();
     return () => animation.stop();
   }, [shown, turns, ground]);
@@ -149,7 +152,7 @@ export function Launch({ shown, ready }: { shown: boolean; ready: boolean }) {
         {
           alignItems: "center",
           justifyContent: "center",
-          backgroundColor: turns ? ground.interpolate({ inputRange: [0, 1], outputRange: [from, palette.background] }) : palette.background,
+          backgroundColor: turns ? from : palette.background,
         },
         Platform.OS === "web"
           ? ({
@@ -161,7 +164,8 @@ export function Launch({ shown, ready }: { shown: boolean; ready: boolean }) {
           : { opacity },
       ]}
     >
-      {drawable && <BrandMark height={MARK_HEIGHT} duration={brandMark.launch.draw} named onDrawn={markDrawn} />}
+      {turns && <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: palette.background, opacity: ground }]} />}
+      {drawable && <BrandMark height={LAUNCH_HEIGHT} duration={brandMark.launch.draw} named onDrawn={markDrawn} />}
     </Animated.View>
   );
 }

@@ -627,3 +627,6 @@ export type ThemePreference = "system" | "light" | "dark";
  * (`src/app/+html.tsx`) and by the root layout, so the wrong ground never shows.
  */
 export const APPEARANCE_KEYS = { theme: `${APP}.theme`, palette: `${APP}.palette` } as const;
+
+/** What a brand mark's mask shows through, and what it hides: luminance, never opacity, which a native mask may not read. */
+export const maskInk = { reveal: "#FFFFFF", conceal: "#000000" } as const;

@@ -2,7 +2,7 @@
 
 import type { LucideIcon } from "lucide-react-native";
 import { alpha, circle, controlSize, density, emptyState, font, iconSize, iconStroke, motion, offset, type Palette, radius, spacing, themeShadow, type, useTheme } from "./theme";
-import { Animated, type PressableStateCallbackType, StyleSheet, Text, type TextInputProps, useWindowDimensions, View, type ViewProps, type ViewStyle } from "react-native";
+import { Animated, type PressableStateCallbackType, StyleSheet, Text, type TextInputProps, View, type ViewProps, type ViewStyle } from "react-native";
 import { tr } from "../i18n/tr";
 import type { ReactNode } from "react";
 import type { Pill } from "./expiry-pill";
@@ -10,14 +10,13 @@ import ChevronRight from "lucide-react-native/icons/chevron-right";
 import { Press } from "./press";
 import { interactionBleed, interactionSurface } from "./interaction";
 import Search from "lucide-react-native/icons/search";
-import { tileColumns } from "./responsive";
 import DatabaseZap from "lucide-react-native/icons/database-zap";
 import { useWaitBreath } from "./motion";
 import { FOCUS_BOX } from "./focus-ring";
 import ChevronDown from "lucide-react-native/icons/chevron-down";
 import { radioGroupKeys } from "./keys";
 import Plus from "lucide-react-native/icons/plus";
-import { Body, Button, Card, CheckMark, Notice, TextField, Toggle, cardEdge, radioChoice, rowsOf, screenGutter, usePulledOnce } from "./kit/components";
+import { Body, Button, Card, CheckMark, Notice, TextField, Toggle, cardEdge, radioChoice, rowsOf, usePulledOnce, useTileColumns } from "./kit/components";
 
 export * from "./kit/components";
 
@@ -176,12 +175,6 @@ export function SearchField(props: TextInputProps & { examples?: readonly string
       </View>
     </View>
   );
-}
-
-/** `tileColumns` for the column a `Screen` holds at this window's width and text size. */
-export function useTileColumns(wanted: number, tileWidth?: number): number {
-  const { width, fontScale } = useWindowDimensions();
-  return tileColumns(width - 2 * screenGutter(width), fontScale, wanted, tileWidth);
 }
 
 /**

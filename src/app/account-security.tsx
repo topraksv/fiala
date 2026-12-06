@@ -1,4 +1,4 @@
-/** Account security (SPEC 2.3): e-mail, password, a reset code to one's own address, the data reset
+/** Account security: e-mail, password, a reset code to one's own address, the data reset
  *  and the two endings. A change asks for the current password in its own card, not after the fact;
  *  an e-mailed code is asked for in the card that sent it, not in a dialog over it. */
 

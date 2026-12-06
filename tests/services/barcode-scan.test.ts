@@ -1,5 +1,5 @@
 /**
- * The phone's code scanner (F1.7): iOS asks for the camera and is
+ * The phone's code scanner: iOS asks for the camera and is
  * closed by the app once a code is read; Android asks nothing and closes
  * itself.
  */
@@ -29,13 +29,14 @@ vi.mock("expo-camera", () => ({
 }));
 
 const { launchScanner, onScanned } = await import("../../src/services/barcode-scan.native");
+const { SCAN_CODES } = await import("../../src/identity");
 
 beforeEach(() => Object.assign(phone, { os: "ios", granted: true, launched: [], dismissed: 0, listener: null }));
 
 describe("launchScanner", () => {
-  it("scans a box's karekod and barcode, and on iOS not without the camera", async () => {
+  it("scans only the app's codes, and on iOS not without the camera", async () => {
     expect(await launchScanner()).toBe(true);
-    expect(phone.launched).toEqual([{ barcodeTypes: ["datamatrix", "ean13"] }]);
+    expect(phone.launched).toEqual([{ barcodeTypes: [...SCAN_CODES] }]);
     phone.granted = false;
     expect(await launchScanner()).toBe(false);
     phone.os = "android";
@@ -59,7 +60,7 @@ describe("onScanned", () => {
   });
 });
 
-// The web bundles the stand-in, and the add form hides its scan button on this answer.
+// The web bundles the stand-in, and the screen hides its scan button on this answer.
 describe("on the web", () => {
   it("has no scanner, never opens one, and hears no code", async () => {
     const web = await import("../../src/services/barcode-scan");

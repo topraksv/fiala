@@ -32,7 +32,7 @@ import { useModalAccessibility } from "./accessibility";
 import { Body, Button, SlideUp, TextField } from "./components";
 import { errorNotice } from "./haptics";
 import { KeyboardSafeScrollView } from "./keyboard-safe";
-import { PanelMotion } from "./panel-motion";
+import { PanelMotion } from "./layout-motion";
 import { useDragAway, useReducedMotion } from "./motion";
 import { closeRequest, emptyRequestQueue, enqueueRequest, presenterOf, type OpenModal, type RequestQueue } from "./request-queue";
 import { shouldPresentOptionsAsSheet } from "./responsive";

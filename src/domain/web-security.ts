@@ -12,8 +12,8 @@
  * The one Supabase origin a build may reach, or null: a hosted project by
  * HTTPS, or the local stack `supabase start` serves on this machine, for
  * trying a build before its migrations reach the project. A release never
- * carries the local one: CI's `bundle:check` refuses any URL but a hosted
- * project's.
+ * carries the local one: CI builds every release with the hosted project's
+ * URL (`.github/workflows/ci.yml` `EXPO_PUBLIC_SUPABASE_URL`).
  */
 export function trustedSupabaseOrigin(raw: string | undefined): string | null {
   try {

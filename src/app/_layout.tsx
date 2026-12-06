@@ -17,7 +17,7 @@ import { kv } from "../services/kv";
 import { followReminderTaps, remindersAvailable, replanReminders } from "../services/reminders";
 import { useAccountFrozen, useHouseholds } from "../data/hooks";
 import { scheduleSync, syncNow } from "../sync/engine";
-import { followCabinets, startLive, stopLive } from "../sync/live";
+import { followShared, startLive, stopLive } from "../sync/live";
 import { realtimeAccess } from "../sync/supabase";
 import { heldInvite, holdInvite, inviteFromPage } from "../sync/sharing";
 import { Button, EmptyState } from "../ui/components";
@@ -352,7 +352,7 @@ function LiveRunner({ userId }: { userId: string }) {
     startLive({ ...access, userId, onMoved: () => scheduleSync(userId) }).catch(() => {});
     return stopLive;
   }, [userId, shared]);
-  useEffect(() => followCabinets(cabinets ? cabinets.split(",") : []), [cabinets]);
+  useEffect(() => followShared(cabinets ? cabinets.split(",") : []), [cabinets]);
   return null;
 }
 

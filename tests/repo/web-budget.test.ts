@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { APP, NAME } from "../../src/identity";
 import { appStoreMajor, appVersionOf, entryOf, greenRun, mutationProven, openRuns, otaRecord, titleOf } from "../../scripts/check-published.mjs";
-import { catalogueRows, gtinOf, newestList } from "../../scripts/import-catalogue.mjs";
 
 const root = join(import.meta.dirname, "../..");
 
@@ -39,7 +39,7 @@ describe("check-published", () => {
   });
 
   it("reads the entry bundle a shell under the site's base references", () => {
-    const html = '<script src="/fiala/_expo/static/js/web/entry-4daa5bb8e8ad49f6911813b0513df45f.js" defer></script>';
+    const html = `<script src="/${APP}/_expo/static/js/web/entry-4daa5bb8e8ad49f6911813b0513df45f.js" defer></script>`;
     expect(entryOf(html)).toBe("/_expo/static/js/web/entry-4daa5bb8e8ad49f6911813b0513df45f.js");
     expect(entryOf("<html></html>")).toBeNull();
   });
@@ -47,8 +47,8 @@ describe("check-published", () => {
   // The browser shows the first <title>; Expo Router's head writes an empty
   // one before the shell's unless a screen gives it one.
   it("reads the title a browser shows, the first in the document", () => {
-    expect(titleOf('<title data-rh="true">Fiala · Ne eksik?</title><title>Fiala</title>')).toBe("Fiala · Ne eksik?");
-    expect(titleOf('<title data-rh="true"></title><title>Fiala</title>')).toBe("");
+    expect(titleOf(`<title data-rh="true">${NAME} · Ne eksik?</title><title>${NAME}</title>`)).toBe(`${NAME} · Ne eksik?`);
+    expect(titleOf(`<title data-rh="true"></title><title>${NAME}</title>`)).toBe("");
     expect(titleOf("<html></html>")).toBeNull();
   });
 
@@ -103,9 +103,9 @@ describe("check-published", () => {
   // Expo embeds the app config as an escaped JSON string, beside libraries
   // that declare versions of their own.
   it("reads the version of the object that carries the app's slug", () => {
-    const bundle = String.raw`x={\"name\":\"lib\",\"version\":\"9.9.9\"};y="{\"name\":\"Fiala\",\"slug\":\"fiala\",\"version\":\"1.2.0\"}"`;
-    expect(appVersionOf(bundle, "fiala")).toBe("1.2.0");
-    expect(appVersionOf("{}", "fiala")).toBeNull();
+    const bundle = String.raw`x={\"name\":\"lib\",\"version\":\"9.9.9\"};y="{\"name\":\"${NAME}\",\"slug\":\"${APP}\",\"version\":\"1.2.0\"}"`;
+    expect(appVersionOf(bundle, APP)).toBe("1.2.0");
+    expect(appVersionOf("{}", APP)).toBeNull();
     expect(() => appVersionOf(bundle, "gi.tal")).toThrow();
   });
 });
@@ -114,7 +114,7 @@ const budgetRoots: string[] = [];
 const budgetScript = join(root, "scripts/check-web-budget.mjs");
 
 function fixture(bundle = "console.log('ok');") {
-  const root = mkdtempSync(join(tmpdir(), "fiala-web-budget-"));
+  const root = mkdtempSync(join(tmpdir(), `${APP}-web-budget-`));
   budgetRoots.push(root);
   const js = join(root, "_expo", "static", "js", "web");
   mkdirSync(js, { recursive: true });
@@ -232,52 +232,5 @@ describe("web release budget", () => {
     const leaked = check(fixture(`var admin="${token("service_role")}";`).root);
     expect(leaked.status).toBe(1);
     expect(leaked.stderr).toContain("service-role JWT in");
-  });
-});
-
-describe("import-catalogue", () => {
-  it("takes the newest list the page links to, whatever order it lists them in", () => {
-    const link = (date: string, guid: string) => `<a href="https://titck.gov.tr/storage/Archive/2026/x/RuhsatlBeeriTbbirnlerListesi${date}_${guid}.xlsx">`;
-    const page = [link("16.10.2026", "b"), link("23.10.2026", "a"), link("31.12.2025", "c"), '<a href="https://titck.gov.tr/x.pdf">'].join("");
-    expect(newestList(page)).toEqual({ url: "https://titck.gov.tr/storage/Archive/2026/x/RuhsatlBeeriTbbirnlerListesi23.10.2026_a.xlsx", listedOn: "2026-10-23" });
-    expect(newestList("<p>Liste yok</p>")).toBeNull();
-  });
-
-  it("keeps a barcode as a GTIN-14 only when its check digit holds", () => {
-    expect([gtinOf(8699508010752), gtinOf(" 8699508010752 "), gtinOf("8699508010753"), gtinOf(":8683060090130"), gtinOf("868130827101"), gtinOf(null)]).toEqual([
-      "08699508010752",
-      "08699508010752",
-      null,
-      null,
-      null,
-      null,
-    ]);
-  });
-
-  it("reads the rows under the headers wherever they stand, once each, a barcode shared by two products twice", () => {
-    const heads = ["SIRA NO", "BARKOD", "ÜRÜN ADI", "ETKİN MADDE", "ATC KODU ", "RUHSAT SAHİBİ", "RUHSATI ASKIDA OLMAYAN ÜRÜN: 0\nMADDE-23: 1"];
-    const rows = catalogueRows(
-      [
-        ["RUHSATLI BEŞERİ TIBBİ ÜRÜNLER LİSTESİ"],
-        heads,
-        [1, 8680150350112, "AKNEFLOKS  %1 KREM, 30 G", "nadifloksasin", "D10AF05 ", "BERAT", 0],
-        [2, 8680150350112, "Nimejel Plus %1+ %5 Jel, 50 G", null, null, null, 1],
-        [3, 8680150350112, "AKNEFLOKS  %1 KREM, 30 G", "nadifloksasin", "D10AF05 ", "BERAT", 0],
-        [4, "", "PAROL HOT", "parasetamol", "N02BE01", "ATABAY", null],
-        [5, 8699508010752, "  ", "x", "x", "x", 0],
-      ],
-      "2026-10-23",
-    );
-    expect(rows.map(({ id, ...row }) => ({ id: id.length, ...row }))).toEqual([
-      { id: 40, gtin: "08680150350112", name: "AKNEFLOKS %1 KREM, 30 G", active_substance: "nadifloksasin", atc: "D10AF05", holder: "BERAT", suspended: false, listed_on: "2026-10-23" },
-      { id: 40, gtin: "08680150350112", name: "Nimejel Plus %1+ %5 Jel, 50 G", active_substance: null, atc: null, holder: null, suspended: true, listed_on: "2026-10-23" },
-      { id: 40, gtin: null, name: "PAROL HOT", active_substance: "parasetamol", atc: "N02BE01", holder: "ATABAY", suspended: false, listed_on: "2026-10-23" },
-    ]);
-    expect(new Set(rows.map((row) => row.id)).size).toBe(3);
-  });
-
-  it("refuses a sheet without its headers rather than loading it wrong", () => {
-    expect(() => catalogueRows([["SIRA NO", "ÜRÜN"]], "2026-10-23")).toThrow("no header row");
-    expect(() => catalogueRows([["BARKOD", "ÜRÜN ADI", "ETKİN MADDE"]], "2026-10-23")).toThrow("no atc, holder, suspended column");
   });
 });

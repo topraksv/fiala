@@ -6,18 +6,18 @@
 import { asc, eq } from "drizzle-orm";
 import { getDb } from "../db/client";
 import { findRow, fromDbShape, writeRows } from "../db/mutations";
-import { SYNCED_TABLES, syncDeadLetters, type SyncedTableName } from "../db/schema";
+import { FILE_TABLES, SYNCED_TABLES, syncDeadLetters, type SyncedTableName } from "../db/schema";
 import { giveUp, offerAgain, type FileTable } from "./photos";
 
 export type DeadLetter = Pick<typeof syncDeadLetters.$inferSelect, "id" | "tableName" | "rowId" | "reason" | "quarantinedAt"> & {
-  /** The row as the person would know it — a setting's key — when it has one. */
+  /** The row as the person would know it — a name, a setting's key, or a link — when it has one. */
   subject: string | null;
 };
 
 function subjectOf(payload: string): string | null {
   try {
     const row = JSON.parse(payload) as Record<string, unknown>;
-    const subject = row.key ?? row.name;
+    const subject = row.name ?? row.key ?? row.url;
     return typeof subject === "string" ? subject : null;
   } catch {
     return null;
@@ -58,4 +58,4 @@ export async function dismissDeadLetter(id: number): Promise<void> {
   await getDb().delete(syncDeadLetters).where(eq(syncDeadLetters.id, id));
 }
 
-const isFileTable = (table: string): table is FileTable => table === "photos" || table === "document_files";
+const isFileTable = (table: string): table is FileTable => (FILE_TABLES as readonly string[]).includes(table);

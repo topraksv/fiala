@@ -4,7 +4,7 @@
  * draft without a single failing screen.
  */
 
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -55,7 +55,22 @@ describe("confirmDiscard", () => {
   });
 });
 
+// Every panel that asks: the ones holding a draft call `confirmDiscard`.
+const panels = readdirSync(join(root, "src/ui"))
+  .filter((file) => file.endsWith(".tsx"))
+  .map((file) => `src/ui/${file}`)
+  .filter((path) => path !== "src/ui/dirty-exit.ts" && read(path).includes("confirmDiscard("));
+
 describe("the draft guard's wiring", () => {
+  for (const path of panels) {
+    it(`${path} asks on its scrim, its handle and its Vazgeç`, () => {
+      const source = read(path);
+      expect(source).toMatch(/const close = \(\) => confirmDiscard\(dirty, onClose\)/);
+      expect(source).toMatch(/onDismiss=\{close\}\s+dirty=\{dirty\}/);
+      expect(source).toMatch(/label=\{tr\.common\.cancel\}[^>]*onPress=\{close\}/);
+    });
+  }
+
   it.each(["src/app/feedback.tsx", "src/app/account-security.tsx"])("%s guards its route", (path) => {
     expect(read(path)).toMatch(/useDirtyExitGuard\(/);
   });

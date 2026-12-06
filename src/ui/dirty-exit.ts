@@ -30,6 +30,17 @@ export function confirmDiscard(dirty: boolean, action: () => void): void {
     });
 }
 
+/**
+ * Dirty means the draft differs from what it held when the form opened: typing
+ * 150 over 100 and then 100 again leaves with what it came with. `ready` waits
+ * for values that arrive after the first render.
+ */
+export function useDraftDirty(snapshot: string, ready = true): boolean {
+  const [baseline, setBaseline] = useState<string | null>(ready ? snapshot : null);
+  if (baseline === null && ready) setBaseline(snapshot);
+  return baseline !== null && snapshot !== baseline;
+}
+
 /** A route's guard. `allowExit` runs an action after a save without asking. */
 export function useDirtyExitGuard(dirty: boolean): { allowExit: (action: () => void) => void } {
   const navigation = useNavigation();

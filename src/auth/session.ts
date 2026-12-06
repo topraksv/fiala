@@ -1,5 +1,5 @@
 /**
- * The account session (SPEC 2.1). The last account signed in is kept on the
+ * The account session. The last account signed in is kept on the
  * device, so the app opens offline, and Supabase refreshes the session when it
  * can. Sync runs exactly while an account is open here: this file starts it,
  * and stops it before anything empties the device under it.
@@ -18,13 +18,12 @@ import { recordDeviceLogin, setAccountFrozen } from "../data/settings";
 import { pendingOutboxCount, resetLocalWorkspace } from "../db/mutations";
 import { useSyncStatus } from "../sync/status";
 import { tr } from "../i18n/tr";
+import { APP } from "../identity";
+import { SESSION_PARTS } from "../session-parts";
 import { kv } from "../services/kv";
-import { forgetGuide } from "../services/guide";
-import { forgetReminderPreferences } from "../services/reminder-preferences";
 import { cancelReminders } from "../services/reminders";
 import { flushOutbox, startSyncSession, stopSyncSession } from "../sync/engine";
 import { createRecoveryClient, getSupabase, subscribeSupabaseAuthEvents } from "../sync/supabase";
-import { purgeOwnDocuments, unsentDocumentCount } from "../sync/documents";
 import { purgeOwnPhotos, unsentPhotoCount } from "../sync/photos";
 import { friendlyAuthError } from "./auth-errors";
 import { deviceName } from "../domain/logins";
@@ -50,11 +49,11 @@ export function isValidNewPassword(password: string): boolean {
 /** Compared by identity, so the account screen offers "sign out anyway" instead of an error. */
 export const SIGN_OUT_PENDING_CHANGES = tr.auth.signOutPending;
 
-const LAST_USER_KEY = "fiala.auth.last_user";
+const LAST_USER_KEY = `${APP}.auth.last_user`;
 /** Kept so a password check still knows the address after an offline start. */
-const LAST_EMAIL_KEY = "fiala.auth.last_email";
+const LAST_EMAIL_KEY = `${APP}.auth.last_email`;
 /** Whose rows the database holds; absent means the rows from before accounts. */
-const OWNER_KEY = "fiala.auth.owner";
+const OWNER_KEY = `${APP}.auth.owner`;
 /** A deleted account whose wipe failed: whoever signs in next wipes first. */
 const WIPE_PENDING = "__wipe_pending__";
 
@@ -73,8 +72,12 @@ const signedOut = { userId: null, email: null, previousLoginAt: null } as const;
 /** Catches for the convenience work `claim` describes. */
 const ignore = () => {};
 const absent = () => null;
-/** What only this device holds: writes the server lacks, and photos and files Storage lacks. */
-const unsentCount = async () => (await pendingOutboxCount()) + (await unsentPhotoCount()) + (await unsentDocumentCount());
+/** What only this device holds: writes the server lacks, and photos and the app's other files Storage lacks. */
+async function unsentCount(): Promise<number> {
+  let count = (await pendingOutboxCount()) + (await unsentPhotoCount());
+  for (const unsent of SESSION_PARTS.unsent) count += await unsent();
+  return count;
+}
 
 /** Auth could not be reached, which is not the same as Auth saying no. */
 const unreachable = (error: { name?: string } | null) => error?.name === "AuthRetryableFetchError";
@@ -114,8 +117,7 @@ async function ensureWorkspaceFor(userId: string, takeOver = false): Promise<str
       // an account that cannot come back would hold the device for good.
       if (!takeOver && owner !== WIPE_PENDING && (await unsentCount()) > 0) return tr.auth.errOtherAccountPending;
       await cancelReminders().catch(ignore);
-      await forgetReminderPreferences().catch(ignore);
-      await forgetGuide().catch(ignore);
+      for (const forget of SESSION_PARTS.forget) await forget().catch(ignore);
       await wipeWorkspace();
     } catch {
       return tr.auth.errWorkspaceReset;
@@ -227,7 +229,7 @@ interface SessionStore {
   confirmEmailChange: (newEmail: string, codes: EmailChangeCodes) => Promise<EmailChangeAnswer>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<string | null>;
   /**
-   * Ends the account's session on every other device (`docs/TASKS.md` F1.30);
+   * Ends the account's session on every other device;
    * this one stays. Each finds out at its next token refresh, within the hour,
    * and empties itself as any session Supabase ended does.
    */
@@ -299,7 +301,7 @@ export const useSession = create<SessionStore>((set, get) => ({
             set({ ...signedOut, ready: true });
             return;
           }
-          // Opening the account counts as a sign-in (SPEC 2.6): sessions refresh
+          // Opening the account counts as a sign-in: sessions refresh
           // for good, so waiting for a password sign-in would never advance it.
           // Already open on this account (a sign-in just ran) is not a new open.
           const open = get().ready && get().userId === user.id;
@@ -438,7 +440,7 @@ export const useSession = create<SessionStore>((set, get) => ({
         return tr.auth.errWorkspaceReset;
       }
       // The owner mark goes below, so the next account to sign in meets no switch to forget these at.
-      await Promise.all([forgetReminderPreferences().catch(ignore), forgetGuide().catch(ignore)]);
+      await Promise.all(SESSION_PARTS.forget.map((forget) => forget().catch(ignore)));
       set(signedOut);
       await Promise.all([endAuthSession(supabase, "local"), forgetAccount()]);
       return null;
@@ -471,7 +473,7 @@ export const useSession = create<SessionStore>((set, get) => ({
       let error: { message: string } | null;
       try {
         await purgeOwnPhotos();
-        await purgeOwnDocuments(supabase);
+        for (const purge of SESSION_PARTS.purge) await purge(supabase);
         ({ error } = await supabase.rpc("delete_own_account"));
       } catch (failure) {
         error = { message: failure instanceof Error ? failure.message : String(failure) };

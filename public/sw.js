@@ -1,5 +1,5 @@
 /**
- * Fiala's web service worker: makes the app open on a cold start while
+ * The app's web service worker: makes the app open on a cold start while
  * offline; without it the browser has no assets cached and shows a blank page.
  *
  * Strategy, chosen to NEVER serve stale app code:
@@ -13,12 +13,15 @@
  *     cache-first kept the first copy forever.
  *   - Cross-origin (Supabase, a product page's picture): never intercepted or cached.
  */
+// The app's base, `/<app>/`, from the scope `src/app/+html.tsx` registered it with: the same file serves every member.
+const BASE = new URL(self.registration.scope).pathname;
+const APP = BASE.split("/")[1];
 // Bump the version when the strategy changes; `activate` drops this app's other caches.
 // v2 drops the icons v1 cached for good.
-const CACHE = "fiala-v2";
+const CACHE = `${APP}-v2`;
 // Absolute so the offline fallback matches regardless of the navigated path
 // (a relative "./index.html" resolved against the request, not the shell).
-const SHELL = "/fiala/index.html";
+const SHELL = `${BASE}index.html`;
 
 // Code takes new names every deploy, so it piles up and is capped. Pictures
 // and fonts keep their content hash across deploys, and the catalogue alone
@@ -47,9 +50,9 @@ self.addEventListener("install", (event) => {
 });
 
 self.addEventListener("activate", (event) => {
-  // Helix shares this origin and its cache storage; only touch our own prefix.
+  // The other apps share this origin and its cache storage; only touch our own prefix.
   event.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith("fiala-") && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()),
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith(`${APP}-`) && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()),
   );
 });
 
@@ -89,7 +92,7 @@ self.addEventListener("fetch", (event) => {
           return (
             (await cache.match(SHELL)) ||
             (await cache.match(req, { ignoreSearch: true })) ||
-            new Response("<!doctype html><meta charset=utf-8><title>Fiala</title>", { headers: { "Content-Type": "text/html" } })
+            new Response(`<!doctype html><meta charset=utf-8><title>${APP[0].toUpperCase()}${APP.slice(1)}</title>`, { headers: { "Content-Type": "text/html" } })
           );
         }),
     );

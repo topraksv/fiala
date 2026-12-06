@@ -1,7 +1,6 @@
 /**
- * A photo on a person, a product or a box (`docs/TASKS.md` F1.19, F1.20),
- * kept on the device beside the row that names it (`src/db/schema.ts`
- * `photos`). Gital's.
+ * A photo on a row, kept on the device beside the row that names it
+ * (`src/db/schema.ts` `photos`).
  */
 
 import { uuidv7 } from "uuidv7";
@@ -14,15 +13,19 @@ export interface NewPhoto {
   thumb: string;
 }
 
+/** What a panel's save does to a photo: a new one, `null` to take it off, left out to keep it. */
+export type PhotoChange = NewPhoto | null | undefined;
+
 // Only what the app itself encoded is drawn: a row's photo is an image source,
 // and one arriving by sync must not name a remote address or a script.
 const JPEG_DATA = /^data:image\/jpeg;base64,[A-Za-z0-9+/=_-]+$/;
 
 /**
- * Inside a write's transaction: the column a photo change writes, a new
- * photo stored first and `null` taking it off.
+ * Inside a write's transaction: the column a save writes for its photo
+ * change, storing a new photo first. Nothing is written for a photo left out.
  */
-export async function photoColumn(change: NewPhoto | null): Promise<{ photoId: string | null }> {
+export async function photoColumn(change: PhotoChange): Promise<{ photoId?: string | null }> {
+  if (change === undefined) return {};
   if (change === null) return { photoId: null };
   if (!JPEG_DATA.test(change.data) || !JPEG_DATA.test(change.thumb)) throw new Error("Not a photo the app took");
   const id = uuidv7();
@@ -36,4 +39,3 @@ export async function readPhoto(id: string): Promise<string | null> {
   const sqlite = await getSqliteAsync();
   return (await sqlite.getFirstAsync<{ data: string }>("SELECT data FROM photos WHERE id = ?", [id]))?.data ?? null;
 }
-

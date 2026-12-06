@@ -3,24 +3,43 @@
 import * as Haptics from "expo-haptics";
 import { Platform } from "react-native";
 
-/** An enhancement: unsupported hardware must never turn a tap into an unhandled rejection. */
+export type HapticKind = "none" | "light" | "selection" | "medium" | "success" | "warning" | "error";
+
+// Native feedback is an enhancement: unsupported hardware must not turn a valid action into an unhandled rejection.
 function feel(play: () => Promise<void>): void {
   if (Platform.OS !== "ios") return;
   void Promise.resolve().then(play).catch(() => {});
 }
 
+const PLAY: Record<Exclude<HapticKind, "none">, () => Promise<void>> = {
+  light: () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light),
+  medium: () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium),
+  selection: () => Haptics.selectionAsync(),
+  success: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success),
+  warning: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning),
+  error: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error),
+};
+
+export function haptic(kind: HapticKind): void {
+  if (kind !== "none") feel(PLAY[kind]);
+}
+
 export function selectionTap(): void {
-  feel(() => Haptics.selectionAsync());
+  haptic("selection");
+}
+
+export function mediumTap(): void {
+  haptic("medium");
 }
 
 export function selectionTapIfChanged(previous: string | null | undefined, next: string): void {
   if (previous !== next) selectionTap();
 }
 
-export function mediumTap(): void {
-  feel(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium));
+export function successNotice(): void {
+  haptic("success");
 }
 
 export function errorNotice(): void {
-  feel(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error));
+  haptic("error");
 }

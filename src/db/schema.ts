@@ -417,3 +417,34 @@ export const UNPULLED = "unpulled:";
 export const SYNCED_TABLES = { settings, cabinets, people, locations, products, packages, package_moves: packageMoves, package_changes: packageChanges, tags, product_tags: productTags, documents, document_links: documentLinks, dose_plans: dosePlans, dose_logs: doseLogs, cabinet_members: cabinetMembers } as const;
 
 export type SyncedTableName = keyof typeof SYNCED_TABLES;
+
+/** The local tables holding a file's bytes, sent to Storage beside the rows that name them (`src/sync/photos.ts`). */
+export const FILE_TABLES = ["photos", "document_files"] as const;
+
+/** What a person shares with others — a cabinet, the household, and what is in it — by its table, the column its rows name it by, and its live channel's topic (`src/sync/live.ts`). */
+export const SHARED = { table: "cabinets", column: "cabinet_id", topic: "cabinet" } as const;
+
+/**
+ * The columns a row's key is made of on the server (`src/sync/rows.ts`). A setting is keyed by its person as well
+ * (migration 1). A cabinet and a membership are keyed by their id alone (migration 4): neither id is minted from
+ * anything another account knows. Every other row is a cabinet's (migrations 2 and 4), keyed by its cabinet too: a
+ * product's id may be a hash of its cabinet and GTIN, so anyone who knows the cabinet could mint it elsewhere, and
+ * keyed so, that copy is another row.
+ */
+export const SERVER_KEYS: Record<SyncedTableName, readonly string[]> = {
+  settings: ["user_id", "id"],
+  cabinets: ["id"],
+  cabinet_members: ["id"],
+  people: ["cabinet_id", "id"],
+  locations: ["cabinet_id", "id"],
+  products: ["cabinet_id", "id"],
+  packages: ["cabinet_id", "id"],
+  package_moves: ["cabinet_id", "id"],
+  package_changes: ["cabinet_id", "id"],
+  tags: ["cabinet_id", "id"],
+  product_tags: ["cabinet_id", "id"],
+  documents: ["cabinet_id", "id"],
+  document_links: ["cabinet_id", "id"],
+  dose_plans: ["cabinet_id", "id"],
+  dose_logs: ["cabinet_id", "id"],
+};

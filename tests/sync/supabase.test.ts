@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { APP } from "../../src/identity";
+
 const harness = vi.hoisted(() => {
   const callbacks: ((event: string, session: unknown) => void)[] = [];
   const client = {
@@ -103,13 +105,13 @@ describe("the Supabase clients", () => {
    * supabase-js mirrors a persisted session to every tab over a
    * BroadcastChannel named after its storage key, and opens that channel only
    * for a persisted session — so this keeps the account a reset code belongs
-   * to out of the tab already running Fiala.
+   * to out of the tab already running the app.
    */
   it("redeems reset codes on a client whose session never leaves the tab", async () => {
     const { createClient, createRecoveryClient } = await load();
     expect(createRecoveryClient()).toBe(harness.client);
     expect(createClient).toHaveBeenCalledWith("https://example.supabase.co", "publishable-test-key", {
-      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, flowType: "implicit", storageKey: "fiala-password-recovery" },
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, flowType: "implicit", storageKey: `${APP}-password-recovery` },
     });
   });
 });

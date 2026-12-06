@@ -1,21 +1,13 @@
 import { Tabs } from "expo-router/js-tabs";
-import BookOpen from "lucide-react-native/icons/book-open";
-import BriefcaseMedical from "lucide-react-native/icons/briefcase-medical";
-import House from "lucide-react-native/icons/house";
 import Settings from "lucide-react-native/icons/settings";
-import type { LucideIcon } from "lucide-react-native";
 
 import { tr } from "../../i18n/tr";
 import { selectionTapIfChanged } from "../../ui/haptics";
+import { TABS } from "../../ui/screen-parts";
 import { TabBar } from "../../ui/tab-bar";
 import { useTheme } from "../../ui/theme";
 
-const TABS: readonly { name: string; title: string; Icon: LucideIcon }[] = [
-  { name: "index", title: tr.tabs.status, Icon: House },
-  { name: "cabinet", title: tr.tabs.cabinet, Icon: BriefcaseMedical },
-  { name: "guide", title: tr.tabs.guide, Icon: BookOpen },
-  { name: "settings", title: tr.tabs.settings, Icon: Settings },
-];
+const ALL_TABS = [...TABS, { name: "settings", title: tr.tabs.settings, Icon: Settings }];
 
 export default function TabsLayout() {
   const { palette } = useTheme();
@@ -36,7 +28,7 @@ export default function TabsLayout() {
         sceneStyle: { backgroundColor: palette.background },
       }}
     >
-      {TABS.map(({ name, title, Icon }) => (
+      {ALL_TABS.map(({ name, title, Icon }) => (
         <Tabs.Screen
           key={name}
           name={name}

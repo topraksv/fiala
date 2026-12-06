@@ -7,6 +7,8 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { APP } from "../../src/identity";
+
 const harness = vi.hoisted(() => ({
   open: vi.fn(),
   deleteDatabase: vi.fn(async (_name: string) => {}),
@@ -35,7 +37,7 @@ vi.mock("../../src/services/kv", () => ({
   },
 }));
 
-const REBUILT_KEY = "fiala.database-rebuilt";
+const REBUILT_KEY = `${APP}.database-rebuilt`;
 const corrupt = () => Object.assign(new Error("file is not a database"), { code: "SQLITE_NOTADB" });
 const locked = () => new Error("Invalid VFS state");
 
@@ -81,7 +83,7 @@ describe("opening", () => {
     const { getSqliteAsync } = await load();
 
     await expect(getSqliteAsync()).resolves.toBe(db);
-    expect(harness.open).toHaveBeenCalledWith("fiala.db", { enableChangeListener: true });
+    expect(harness.open).toHaveBeenCalledWith(`${APP}.db`, { enableChangeListener: true });
     expect(db.execAsync.mock.calls.map(([sql]) => sql)).toEqual(["PRAGMA journal_mode = WAL;", "PRAGMA foreign_keys = ON;"]);
   });
 
@@ -160,7 +162,7 @@ describe("a corrupt copy", () => {
     const { getSqliteAsync, takeDatabaseRebuilt } = await load();
 
     await expect(getSqliteAsync()).resolves.toBe(db);
-    expect(harness.deleteDatabase).toHaveBeenCalledWith("fiala.db");
+    expect(harness.deleteDatabase).toHaveBeenCalledWith(`${APP}.db`);
     expect(harness.stored.get(REBUILT_KEY)).toBe("1");
     await expect(takeDatabaseRebuilt()).resolves.toBe(true);
     expect(harness.stored.has(REBUILT_KEY)).toBe(false);

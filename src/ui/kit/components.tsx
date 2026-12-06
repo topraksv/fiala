@@ -3,7 +3,7 @@
 import { createContext, type ReactNode, type Ref, useContext, useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, ActivityIndicator, Animated, Platform, type PressableStateCallbackType, type ScrollViewInstance, type StyleProp, StyleSheet, Text, TextInput, type TextInputInstance, type TextInputProps, type TextStyle, useWindowDimensions, View, type ViewStyle } from "react-native";
 import { useReducedMotion, useSpringTo } from "../motion";
-import { shouldUseWideGutter } from "../responsive";
+import { shouldUseWideGutter, tileColumns } from "../responsive";
 import { alpha, borderWidth, circle, contentWidth, type ContentWidth, controlSize, density, dialog, font, iconSize, iconStroke, maxFontScale, navigationInset, offset, type Palette, progressBar, proseLeading, radius, sectionMark, spacing, stateOpacity, themeShadow, toggleSize, type, useTheme } from "../theme";
 import { type Href, useRouter, useScrollToTop, useSegments } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -98,6 +98,12 @@ export function SuccessPop({ children }: { children: ReactNode }) {
 /** The side padding `Screen` keeps, so a layout that measures its column subtracts the same. */
 export function screenGutter(viewportWidth: number): number {
   return shouldUseWideGutter(viewportWidth) ? spacing.xxl : spacing.lg;
+}
+
+/** `tileColumns` for the column a `Screen` holds at this window's width and text size. */
+export function useTileColumns(wanted: number, tileWidth?: number): number {
+  const { width, fontScale } = useWindowDimensions();
+  return tileColumns(width - 2 * screenGutter(width), fontScale, wanted, tileWidth);
 }
 
 /**

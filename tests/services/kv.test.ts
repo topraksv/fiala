@@ -57,12 +57,12 @@ describe("on the web", () => {
     const backing = installLocalStorage("working");
     const { kv } = await load("web");
 
-    await kv.set("fiala.theme", "dark");
-    expect(backing.get("fiala.theme")).toBe("dark");
-    expect(await kv.get("fiala.theme")).toBe("dark");
-    await kv.remove("fiala.theme");
-    expect(backing.has("fiala.theme")).toBe(false);
-    expect(await kv.get("fiala.theme")).toBeNull();
+    await kv.set("app.theme", "dark");
+    expect(backing.get("app.theme")).toBe("dark");
+    expect(await kv.get("app.theme")).toBe("dark");
+    await kv.remove("app.theme");
+    expect(backing.has("app.theme")).toBe(false);
+    expect(await kv.get("app.theme")).toBeNull();
     expect(secure.getItemAsync).not.toHaveBeenCalled();
     expect(secure.setItemAsync).not.toHaveBeenCalled();
     expect(secure.deleteItemAsync).not.toHaveBeenCalled();
@@ -72,18 +72,18 @@ describe("on the web", () => {
     installLocalStorage("absent");
     const { kv } = await load("web");
 
-    expect(await kv.get("fiala.theme")).toBeNull();
-    await expect(kv.set("fiala.theme", "dark")).resolves.toBeUndefined();
-    await expect(kv.remove("fiala.theme")).resolves.toBeUndefined();
+    expect(await kv.get("app.theme")).toBeNull();
+    await expect(kv.set("app.theme", "dark")).resolves.toBeUndefined();
+    await expect(kv.remove("app.theme")).resolves.toBeUndefined();
   });
 
   it("reads as absent and drops writes when site data is blocked", async () => {
     installLocalStorage("blocked");
     const { kv } = await load("web");
 
-    await expect(kv.get("fiala.theme")).resolves.toBeNull();
-    await expect(kv.set("fiala.theme", "dark")).resolves.toBeUndefined();
-    await expect(kv.remove("fiala.theme")).resolves.toBeUndefined();
+    await expect(kv.get("app.theme")).resolves.toBeNull();
+    await expect(kv.set("app.theme", "dark")).resolves.toBeUndefined();
+    await expect(kv.remove("app.theme")).resolves.toBeUndefined();
     expect(secure.getItemAsync).not.toHaveBeenCalled();
     expect(secure.setItemAsync).not.toHaveBeenCalled();
     expect(secure.deleteItemAsync).not.toHaveBeenCalled();
@@ -95,20 +95,20 @@ describe("on a phone", () => {
     const backing = installLocalStorage("working");
     const { kv } = await load("ios");
 
-    await kv.set("fiala.theme", "dark");
-    expect(secure.setItemAsync).toHaveBeenCalledWith("fiala.theme", "dark");
+    await kv.set("app.theme", "dark");
+    expect(secure.setItemAsync).toHaveBeenCalledWith("app.theme", "dark");
     secure.getItemAsync.mockResolvedValue("dark");
-    expect(await kv.get("fiala.theme")).toBe("dark");
-    expect(secure.getItemAsync).toHaveBeenCalledWith("fiala.theme");
-    await kv.remove("fiala.theme");
-    expect(secure.deleteItemAsync).toHaveBeenCalledWith("fiala.theme");
+    expect(await kv.get("app.theme")).toBe("dark");
+    expect(secure.getItemAsync).toHaveBeenCalledWith("app.theme");
+    await kv.remove("app.theme");
+    expect(secure.deleteItemAsync).toHaveBeenCalledWith("app.theme");
     expect(backing.size).toBe(0);
   });
 
   it("lets a refused keychain write fail the caller", async () => {
     const { kv } = await load("ios");
     secure.setItemAsync.mockRejectedValueOnce(new Error("refused"));
-    await expect(kv.set("fiala.theme", "dark")).rejects.toThrow("refused");
+    await expect(kv.set("app.theme", "dark")).rejects.toThrow("refused");
   });
 });
 
@@ -118,13 +118,13 @@ describe("a switch", () => {
   it("is on until a stored false turns it off, and tells its listeners", async () => {
     secure.getItemAsync.mockResolvedValue("false");
     const { kvSwitch } = await load("ios");
-    const toggle = kvSwitch("fiala.sounds");
+    const toggle = kvSwitch("app.sounds");
     const heard = vi.fn();
     toggle.subscribe(heard);
 
     expect(toggle.get()).toBe(true);
     await settle();
-    expect(secure.getItemAsync).toHaveBeenCalledWith("fiala.sounds");
+    expect(secure.getItemAsync).toHaveBeenCalledWith("app.sounds");
     expect(toggle.get()).toBe(false);
     expect(heard).toHaveBeenCalledTimes(1);
   });
@@ -132,7 +132,7 @@ describe("a switch", () => {
   it("stays on for anything stored but false, without a word to its listeners", async () => {
     secure.getItemAsync.mockResolvedValue("true");
     const { kvSwitch } = await load("ios");
-    const toggle = kvSwitch("fiala.sounds");
+    const toggle = kvSwitch("app.sounds");
     const heard = vi.fn();
     toggle.subscribe(heard);
 
@@ -143,7 +143,7 @@ describe("a switch", () => {
 
   it("changes at once, stores the choice, and stops telling a listener that left", async () => {
     const { kvSwitch } = await load("ios");
-    const toggle = kvSwitch("fiala.sounds");
+    const toggle = kvSwitch("app.sounds");
     const stays = vi.fn();
     const leaves = vi.fn();
     toggle.subscribe(stays);
@@ -154,10 +154,10 @@ describe("a switch", () => {
     expect(toggle.get()).toBe(false);
     expect(stays).toHaveBeenCalledTimes(1);
     expect(leaves).not.toHaveBeenCalled();
-    expect(secure.setItemAsync).toHaveBeenCalledWith("fiala.sounds", "false");
+    expect(secure.setItemAsync).toHaveBeenCalledWith("app.sounds", "false");
     toggle.set(true);
     expect(toggle.get()).toBe(true);
-    expect(secure.setItemAsync).toHaveBeenLastCalledWith("fiala.sounds", "true");
+    expect(secure.setItemAsync).toHaveBeenLastCalledWith("app.sounds", "true");
   });
 });
 
@@ -168,12 +168,12 @@ describe("a remembered list", () => {
   it("reads what was stored, drops what is not an item, and tells its listeners", async () => {
     secure.getItemAsync.mockResolvedValue(JSON.stringify([item("a"), { id: 1, title: "x" }, { id: "b" }, null, item("c")]));
     const { kvList } = await load("ios");
-    const list = kvList("fiala.guide.recentMedicines", 10);
+    const list = kvList("app.guide.recentMedicines", 10);
     const heard = vi.fn();
     list.subscribe(heard);
     expect(list.get()).toEqual([]);
     await settle();
-    expect(secure.getItemAsync).toHaveBeenCalledWith("fiala.guide.recentMedicines");
+    expect(secure.getItemAsync).toHaveBeenCalledWith("app.guide.recentMedicines");
     expect(list.get()).toEqual([item("a"), item("c")]);
     expect(heard).toHaveBeenCalledTimes(1);
   });
@@ -182,7 +182,7 @@ describe("a remembered list", () => {
     for (const stored of [null, "[]", "{", '{"id":"a","title":"A"}']) {
       secure.getItemAsync.mockResolvedValue(stored);
       const { kvList } = await load("ios");
-      const list = kvList("fiala.guide.recentMedicines", 10);
+      const list = kvList("app.guide.recentMedicines", 10);
       const heard = vi.fn();
       list.subscribe(heard);
       await settle();
@@ -193,7 +193,7 @@ describe("a remembered list", () => {
 
   it("puts what is added first and once, keeps at most its cap, stores each change, and stops telling a listener that left", async () => {
     const { kvList } = await load("ios");
-    const list = kvList("fiala.guide.starredPharmacies", 2);
+    const list = kvList("app.guide.starredPharmacies", 2);
     const stays = vi.fn();
     const unsubscribe = list.subscribe(vi.fn());
     list.subscribe(stays);
@@ -210,7 +210,7 @@ describe("a remembered list", () => {
     expect(list.get()).toEqual([item("a")]);
     expect(stays).toHaveBeenCalledTimes(5);
     expect(left).not.toHaveBeenCalled();
-    expect(secure.setItemAsync).toHaveBeenLastCalledWith("fiala.guide.starredPharmacies", JSON.stringify([item("a")]));
+    expect(secure.setItemAsync).toHaveBeenLastCalledWith("app.guide.starredPharmacies", JSON.stringify([item("a")]));
     secure.setItemAsync.mockRejectedValueOnce(new Error("too large"));
     list.add(item("d"));
     await settle();
@@ -219,7 +219,7 @@ describe("a remembered list", () => {
 
   it("moves an item added again to the front instead of keeping it twice", async () => {
     const { kvList } = await load("ios");
-    const list = kvList("fiala.guide.recentPharmacies", 10);
+    const list = kvList("app.guide.recentPharmacies", 10);
     for (const id of "aba") list.add(item(id));
     expect(list.get()).toEqual([item("a"), item("b")]);
   });
@@ -228,7 +228,7 @@ describe("a remembered list", () => {
     let arrive: (value: string) => void = () => {};
     secure.getItemAsync.mockReturnValue(new Promise((resolve) => (arrive = resolve)));
     const { kvList } = await load("ios");
-    const list = kvList("fiala.guide.recentMedicines", 3);
+    const list = kvList("app.guide.recentMedicines", 3);
     list.add(item("b"));
     arrive(JSON.stringify([item("a"), item("b"), item("c"), item("d")]));
     await settle();
@@ -237,7 +237,7 @@ describe("a remembered list", () => {
 
   it("drops the oldest while the stored list would pass SecureStore's 2,048 bytes", async () => {
     const { kvList } = await load("ios");
-    const list = kvList("fiala.guide.starredMedicines", 15);
+    const list = kvList("app.guide.starredMedicines", 15);
     // Two bytes a letter: 150 of them and the rest are about 345 bytes an item, so five fit.
     const long = (id: string) => ({ id: id.repeat(40), title: "Ğ".repeat(100), subtitle: "ş".repeat(50) });
     for (const id of "abcdefg") list.add(long(id));
@@ -255,13 +255,13 @@ describe("a remembered list", () => {
   it("forgets here and in the store", async () => {
     secure.getItemAsync.mockResolvedValue(JSON.stringify([item("a")]));
     const { kvList } = await load("ios");
-    const list = kvList("fiala.guide.recentMedicines", 10);
+    const list = kvList("app.guide.recentMedicines", 10);
     await settle();
     const heard = vi.fn();
     list.subscribe(heard);
     await list.forget();
     expect(list.get()).toEqual([]);
     expect(heard).toHaveBeenCalledTimes(1);
-    expect(secure.deleteItemAsync).toHaveBeenCalledWith("fiala.guide.recentMedicines");
+    expect(secure.deleteItemAsync).toHaveBeenCalledWith("app.guide.recentMedicines");
   });
 });

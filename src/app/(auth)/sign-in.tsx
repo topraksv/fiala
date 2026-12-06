@@ -1,9 +1,6 @@
-import { memo, useEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { Fragment, memo, useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { StyleSheet, Text, View, useWindowDimensions, type TextInputInstance } from "react-native";
-import BellRing from "lucide-react-native/icons/bell-ring";
-import CalendarClock from "lucide-react-native/icons/calendar-clock";
 import CloudOff from "lucide-react-native/icons/cloud-off";
-import PackagePlus from "lucide-react-native/icons/package-plus";
 import type { LucideIcon } from "lucide-react-native";
 import { useRouter } from "expo-router";
 
@@ -17,6 +14,7 @@ import { interactionSurface } from "../../ui/interaction";
 import { Press } from "../../ui/press";
 import { LegalConsentControl, LegalNoticeSheet } from "../../ui/legal-notice";
 import { BrandMark } from "../../ui/brand";
+import { JOURNEY } from "../../ui/screen-parts";
 import { shouldSplitAuthHero } from "../../ui/responsive";
 import { alpha, authHero, contentWidth, controlSize, font, maxFontScale, radius, spacing, type, useTheme } from "../../ui/theme";
 
@@ -67,7 +65,7 @@ function JourneyNode({ icon: Icon, label, active = false }: { icon: LucideIcon; 
   );
 }
 
-/** The picture under the greeting: three steps of a household's medicines. */
+/** The picture under the greeting: the app's three steps (`JOURNEY`). */
 function AuthJourneyArtwork({ compact }: { compact: boolean }) {
   const { palette } = useTheme();
   const { bigBlob, smallBlob, link, bar } = authHero;
@@ -77,7 +75,7 @@ function AuthJourneyArtwork({ compact }: { compact: boolean }) {
     <View
       accessible
       accessibilityRole="image"
-      accessibilityLabel={`${tr.auth.journeyAdd}, ${tr.auth.journeyWatch}, ${tr.auth.journeyRemember}`}
+      accessibilityLabel={JOURNEY.map((step) => step.label).join(", ")}
       style={{
         minHeight: compact ? authHero.art.height : authHero.art.heightWide,
         borderRadius: radius.lg,
@@ -108,11 +106,12 @@ function AuthJourneyArtwork({ compact }: { compact: boolean }) {
         }}
       />
       <View style={{ flexDirection: "row", alignItems: "flex-start", width: "100%" }}>
-        <JourneyNode icon={PackagePlus} label={tr.auth.journeyAdd} active />
-        {joint}
-        <JourneyNode icon={CalendarClock} label={tr.auth.journeyWatch} />
-        {joint}
-        <JourneyNode icon={BellRing} label={tr.auth.journeyRemember} />
+        {JOURNEY.map(({ Icon, label }, at) => (
+          <Fragment key={label}>
+            {at > 0 ? joint : null}
+            <JourneyNode icon={Icon} label={label} active={at === 0} />
+          </Fragment>
+        ))}
       </View>
       {compact ? null : (
         <View style={{ marginTop: spacing.xl, gap: spacing.sm }}>
@@ -251,7 +250,7 @@ function OfflineNote() {
 
 /**
  * A web invitation waits for the sign-in. Saying so keeps the person from
- * going to the app for it, which would ask for the link again (Gital's).
+ * going to the app for it, which would ask for the link again.
  */
 function InviteWaiting() {
   const [invited, setInvited] = useState(false);
@@ -324,7 +323,7 @@ function ModeLinks({ mode, busy, onSwitch, onResend }: { mode: Mode; busy: boole
   );
 }
 
-/** Sign-in (SPEC 2.1): one card in five modes on one skeleton, the notice opened over the form.
+/** Sign-in: one card in five modes on one skeleton, the notice opened over the form.
  *  Success needs no navigation: the root layout's guard swaps this screen out. */
 export default function SignInScreen() {
   const { palette } = useTheme();

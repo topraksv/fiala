@@ -125,9 +125,6 @@ export const brandMark = {
   /** The side leaves' ink, the kit's, the same on every palette; the thread and
    *  the middle leaf take the palette's accent, as Helix's and Gital's marks do. */
   sage: "#8B9583",
-  /** What a mask shows through, and what it hides: luminance, never opacity, which a native mask may not read. */
-  reveal: "#FFFFFF",
-  conceal: "#000000",
 } as const;
 
 /** A screenshot on a report (SPEC 4.1): enough to tell one from another. `edge` is what is sent, where print must read. */

@@ -1,7 +1,6 @@
 /**
- * Taking a photo of a person, a product or a box (`docs/TASKS.md` F1.19,
- * F1.20), or choosing a screenshot for feedback, and shrinking it before it is
- * stored. Its own chunk on the web (`./photo-field.tsx` and
+ * Taking a photo, or choosing a screenshot for feedback, and shrinking it
+ * before it is stored. Its own chunk on the web (`./photo-field.tsx` and
  * `src/app/feedback.tsx` load it), so the entry carries neither library.
  */
 
@@ -35,7 +34,7 @@ async function photoOf(uri: string, width: number, height: number, edge: number)
   return { data, thumb };
 }
 
-/** `edge` is larger for a screenshot, whose print must read in a report (SPEC 4.1). */
+/** `edge` is larger for a screenshot, whose print must read in a report. */
 export default async function takePhoto(from: "camera" | "library", edge = PHOTO_EDGE): Promise<Taken> {
   if (from === "camera" && !(await requestCameraPermissionsAsync()).granted) return "denied";
   // The library needs no permission: the system's own picker hands over only what was chosen.
@@ -46,3 +45,26 @@ export default async function takePhoto(from: "camera" | "library", edge = PHOTO
   return photoOf(asset.uri, asset.width, asset.height, edge);
 }
 
+// A picture larger than any product shot, which a page could point at to spend the phone's data.
+const PICTURE_MAX_BYTES = 8_000_000;
+
+/**
+ * A picture from the web, such as a shop's product picture, fetched by the
+ * phone and shrunk as a taken photo is. It travels as a data URI, which the manipulator reads
+ * without a file system package; a remote address it is not documented to.
+ */
+export async function photoFromWeb(url: string): Promise<NewPhoto> {
+  const response = await fetch(url);
+  const declared = Number(response.headers.get("content-length"));
+  if (!response.ok || !response.headers.get("content-type")?.startsWith("image/") || declared > PICTURE_MAX_BYTES) throw new Error("Not a picture");
+  const blob = await response.blob();
+  if (!blob.type.startsWith("image/") || blob.size > PICTURE_MAX_BYTES) throw new Error("Not a picture");
+  const uri = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error("The picture was not read"));
+    reader.readAsDataURL(blob);
+  });
+  const { width, height } = await ImageManipulator.manipulate(uri).renderAsync();
+  return photoOf(uri, width, height, PHOTO_EDGE);
+}

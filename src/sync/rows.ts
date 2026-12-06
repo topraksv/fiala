@@ -7,28 +7,15 @@
  */
 
 import { getTableColumns } from "drizzle-orm";
-import { SYNCED_TABLES, type SyncedTableName } from "../db/schema";
+import { SERVER_KEYS, SYNCED_TABLES, type SyncedTableName } from "../db/schema";
 import { isUuidShaped } from "./merge-policy";
 
-/**
- * Keyed by their person as well as the id on the server (migration 1): such a
- * row carries no `user_id` on the device, which holds one account's rows, and
- * gets it here. Every other table is a cabinet, a membership of one, or a
- * cabinet's row (migrations 2 and 4): the device writes the cabinet itself,
- * and RLS decides whose it may be.
- */
-const PERSONAL_TABLES: ReadonlySet<SyncedTableName> = new Set(["settings"]);
-/** A cabinet and a membership are keyed by their id alone (migration 4): neither id is minted from anything another account knows. */
-const ID_KEYED: ReadonlySet<SyncedTableName> = new Set(["cabinets", "cabinet_members"]);
+/** A personal row is keyed by its person as well, carries no `user_id` on the device, which holds one account's rows, and gets it here. */
+const isPersonal = (table: SyncedTableName) => SERVER_KEYS[table].includes("user_id");
 
-/**
- * The columns a row's server key is made of. A product's id may be a hash of
- * its cabinet and GTIN, so anyone who knows the cabinet could mint it
- * elsewhere; keyed by the cabinet too, that copy is another row.
- */
+/** The columns a row's server key is made of: the schema's `SERVER_KEYS`. */
 export function keyColumns(table: SyncedTableName): readonly string[] {
-  if (ID_KEYED.has(table)) return ["id"];
-  return PERSONAL_TABLES.has(table) ? ["user_id", "id"] : ["cabinet_id", "id"];
+  return SERVER_KEYS[table];
 }
 
 interface Column {
@@ -99,7 +86,7 @@ export function toServerRow(
     out[name] = sent;
   }
   if (Number(out.tombstone_version) < 0) return null;
-  if (PERSONAL_TABLES.has(table)) out.user_id = owner;
+  if (isPersonal(table)) out.user_id = owner;
   return out;
 }
 
@@ -118,7 +105,7 @@ function canonicalTimestamp(value: unknown): unknown {
  * id becomes the pull's keyset cursor, so its shape is checked.
  */
 export function toLocalRow(table: SyncedTableName, raw: Record<string, unknown>, owner: string): Record<string, unknown> {
-  if (PERSONAL_TABLES.has(table) && raw.user_id !== owner) throw new Error(`pull ${table}: another owner's row`);
+  if (isPersonal(table) && raw.user_id !== owner) throw new Error(`pull ${table}: another owner's row`);
   if (!isUuidShaped(raw.id) || typeof raw.updated_at !== "string") throw new Error(`pull ${table}: invalid server row`);
   const out: Record<string, unknown> = {};
   for (const [name, column] of COLUMNS.get(table)!) {

@@ -31,7 +31,7 @@ export function PhotoViewer({ uri, label, onClose }: PhotoViewerProps) {
   const heldY = useSharedValue(0);
 
   // Springs home inside the bounds the scale now allows; ReduceMotion.System
-  // makes the setting jump instead (`list-motion.native.tsx`).
+  // makes the setting jump instead (`layout-motion.native.tsx`).
   const settle = () => {
     "worklet";
     heldX.value = clampPan(x.value, shownWidth, width, scale.value);

@@ -1,5 +1,5 @@
 /**
- * Where the account last signed in (SPEC 2.6). Each device keeps one setting
+ * Where the account last signed in. Each device keeps one setting
  * of its own, `login.<device>`, so two devices signing in at once never write
  * the same row, and the account screen reads them all: another device's
  * latest sign-in, or this device's one before the present session.
@@ -73,7 +73,7 @@ export function lastLogin(
   return remembered && (!latest || remembered > latest.at) ? { at: remembered, device: null, here: false } : latest;
 }
 
-/** Every device the account signed in on, newest sign-in first, this one's being its present session (F1.30). */
+/** Every device the account signed in on, newest sign-in first, this one's being its present session. */
 export function deviceLogins(settings: readonly { key: string; value: string }[], thisDevice: string | null): { at: string; device: string | null; here: boolean }[] {
   return settings
     .flatMap(({ key, value }) => {

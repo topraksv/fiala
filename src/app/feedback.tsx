@@ -1,4 +1,4 @@
-/** Reporting a problem (SPEC 4.1). Categories are tiles, since each carries the sentence that makes
+/** Reporting a problem. Categories are tiles, since each carries the sentence that makes
  *  reporter and owner mean one thing. Signed out, it asks an address and takes no screenshots. */
 
 import { useState } from "react";

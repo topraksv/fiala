@@ -1,0 +1,25 @@
+/** What the family's shared screens draw that is this app's own: a value changes here, never in a kit file. */
+
+import BellRing from "lucide-react-native/icons/bell-ring";
+import BookOpen from "lucide-react-native/icons/book-open";
+import BriefcaseMedical from "lucide-react-native/icons/briefcase-medical";
+import CalendarClock from "lucide-react-native/icons/calendar-clock";
+import House from "lucide-react-native/icons/house";
+import PackagePlus from "lucide-react-native/icons/package-plus";
+import type { LucideIcon } from "lucide-react-native";
+
+import { tr } from "../i18n/tr";
+
+/** The tabs before Settings, which every app ends on. */
+export const TABS: readonly { name: string; title: string; Icon: LucideIcon }[] = [
+  { name: "index", title: tr.tabs.status, Icon: House },
+  { name: "cabinet", title: tr.tabs.cabinet, Icon: BriefcaseMedical },
+  { name: "guide", title: tr.tabs.guide, Icon: BookOpen },
+];
+
+/** The picture under the sign-in greeting: three steps of a household's medicines, the first one lit. */
+export const JOURNEY: readonly { Icon: LucideIcon; label: string }[] = [
+  { Icon: PackagePlus, label: tr.auth.journeyAdd },
+  { Icon: CalendarClock, label: tr.auth.journeyWatch },
+  { Icon: BellRing, label: tr.auth.journeyRemember },
+];

@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
-// The pure rule never reaches the database or the server; both clients are mocked only to keep react-native out.
-vi.mock("../../src/db/client", () => ({ getSqliteAsync: async () => null }));
+// The pure rules never reach the server; the database is a stub answering one read.
+const sqlite = vi.hoisted(() => ({ getAllAsync: vi.fn(async (_sql: string): Promise<{ row_id: string }[]> => []) }));
+vi.mock("../../src/db/client", () => ({ getSqliteAsync: async () => sqlite }));
 vi.mock("../../src/sync/supabase", () => ({ getSupabase: () => null }));
 
-const { refuse, refusedFiles, refusedForGood } = await import("../../src/sync/photos");
+const { FILE_TABLES } = await import("../../src/db/schema");
+const { refuse, refusedFiles, refusedForGood, rememberRefused } = await import("../../src/sync/photos");
 
 describe("refusedForGood", () => {
   it("tells a photo refused for good from a token Storage would take once renewed", () => {
@@ -34,5 +36,15 @@ describe("a file refused for good", () => {
     stop();
     refuse("f2");
     expect(heard).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a relaunch", () => {
+  it("marks again every file a clue still holds, reading the clues of the file tables alone", async () => {
+    sqlite.getAllAsync.mockResolvedValueOnce([{ row_id: "kept-1" }, { row_id: "kept-2" }]);
+    await rememberRefused();
+    expect([refusedFiles.has("kept-1"), refusedFiles.has("kept-2")]).toEqual([true, true]);
+    const [sql] = sqlite.getAllAsync.mock.calls.at(-1)!;
+    expect(sql).toContain(`table_name IN (${FILE_TABLES.map((table) => `'${table}'`).join(", ")})`);
   });
 });

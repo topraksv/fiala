@@ -11,7 +11,7 @@ const root = join(import.meta.dirname, "../..");
 
 describe("mutation scope", () => {
   it("mutates the in-scope files the range changed", () => {
-    const repository = mkdtempSync(join(tmpdir(), "fiala-mutation-scope-"));
+    const repository = mkdtempSync(join(tmpdir(), "mutation-scope-"));
     const git = (...args: string[]) => execFileSync("git", args, { cwd: repository, encoding: "utf8" }).trim();
     try {
       git("init", "--quiet");

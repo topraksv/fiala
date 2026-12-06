@@ -1,14 +1,15 @@
 /**
- * Photos beside the rows, Gital's (`docs/ARCHITECTURE.md` "A photo is two
- * shrunk copies in a local table, mirrored to Storage"): each is two JPEGs in
+ * Photos beside the rows (`docs/ARCHITECTURE.md` "A photo is two shrunk
+ * copies in a local table, mirrored to Storage"): each is two JPEGs in
  * the private `photos` bucket, `<photo id>/full.jpg` and `…/thumb.jpg`, which
  * whoever can read a row naming it may read. A photo is never edited — a new
  * one is a new id — so each is sent once and fetched once.
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { getTableColumns } from "drizzle-orm";
 import { getSqliteAsync } from "../db/client";
-import type { SyncedTableName } from "../db/schema";
+import { FILE_TABLES, SYNCED_TABLES, type SyncedTableName } from "../db/schema";
 import { nowIso } from "../db/mutations";
 import { isUuidShaped } from "./merge-policy";
 import { SessionEpochCancelledError } from "./session-epoch";
@@ -20,8 +21,10 @@ const SIZES = [
   ["thumb", "thumb"],
 ] as const;
 
-/** The tables whose rows name a photo: a person, a product, a box, a household. */
-export const PHOTO_TABLES: ReadonlySet<SyncedTableName> = new Set(["people", "products", "packages", "cabinets"]);
+const columnsOf = (table: SyncedTableName) => new Set(Object.values(getTableColumns(SYNCED_TABLES[table])).map((column) => column.name));
+
+/** The tables whose rows name a photo: those with a `photo_id`, read from the schema rather than listed again. */
+export const PHOTO_TABLES: ReadonlySet<SyncedTableName> = new Set((Object.keys(SYNCED_TABLES) as SyncedTableName[]).filter((table) => columnsOf(table).has("photo_id")));
 
 /** The photos a live row of those tables names. */
 const NAMED = [...PHOTO_TABLES].map((table) => `SELECT photo_id FROM ${table} WHERE deleted_at IS NULL`).join(" UNION ");
@@ -30,7 +33,7 @@ const NAMED = [...PHOTO_TABLES].map((table) => `SELECT photo_id FROM ${table} WH
 const unavailable = new Set<string>();
 /**
  * Photos and document files Storage refused for good, by id, while this
- * launch runs. The row's screen says so (F7.10); "Bekleyen Kayıtlar" keeps
+ * launch runs. The row's screen says so; "Bekleyen Kayıtlar" keeps
  * the clue across launches (`setAside`).
  */
 const refused = new Set<string>();
@@ -46,8 +49,8 @@ function unrefuse(id: string): void {
   for (const listener of heard) listener();
 }
 
-/** The local tables holding a file's bytes; a refused one's clue names its table. */
-export type FileTable = "photos" | "document_files";
+/** The local tables holding a file's bytes (`FILE_TABLES`); a refused one's clue names its table. */
+export type FileTable = (typeof FILE_TABLES)[number];
 
 /**
  * A file Storage refused for good waits aside as a refused row does, under
@@ -86,7 +89,7 @@ export async function forgetStaleClues(table: FileTable, named: string): Promise
 export async function rememberRefused(): Promise<void> {
   const sqlite = await getSqliteAsync();
   const letters = await sqlite.getAllAsync<{ row_id: string }>(
-    "SELECT row_id FROM sync_dead_letters WHERE table_name IN ('photos', 'document_files')",
+    `SELECT row_id FROM sync_dead_letters WHERE table_name IN (${FILE_TABLES.map((table) => `'${table}'`).join(", ")})`,
   );
   for (const { row_id } of letters) refuse(row_id);
 }
@@ -189,14 +192,15 @@ export async function sendPendingPhotos(supabase: SupabaseClient, signal: AbortS
   for (const photo of pending) {
     if (await sendPhoto(supabase, photo, signal)) await sqlite.runAsync("UPDATE photos SET uploaded_at = ? WHERE id = ?", [nowIso(), photo.id]);
     else {
-      const named = await sqlite.getFirstAsync<{ name: string }>(SUBJECT, [photo.id, photo.id]);
+      const named = SUBJECT ? await sqlite.getFirstAsync<{ name: string }>(SUBJECT, SUBJECT_TABLES.map(() => photo.id)) : null;
       await setAside("photos", photo.id, named?.name ?? null);
     }
   }
 }
 
-/** The name of a live person or medicine showing the photo, so the screen can say whose it is. */
-const SUBJECT = "SELECT name FROM people WHERE photo_id = ? AND deleted_at IS NULL UNION ALL SELECT name FROM products WHERE photo_id = ? AND deleted_at IS NULL";
+/** The name of a live row showing the photo, so the screen can say whose it is: from each photo table with a `name`. */
+const SUBJECT_TABLES = [...PHOTO_TABLES].filter((table) => columnsOf(table).has("name"));
+const SUBJECT = SUBJECT_TABLES.map((table) => `SELECT name FROM ${table} WHERE photo_id = ? AND deleted_at IS NULL`).join(" UNION ALL ");
 
 /** Photos a live row names that Storage does not have, and none waits aside: this device holds the only copy. */
 export async function unsentPhotoCount(): Promise<number> {
@@ -237,7 +241,7 @@ export async function fetchMissingPhotos(supabase: SupabaseClient, signal: Abort
   }
 }
 
-/** How long a photo no row names is kept: a device may hold the row naming it unsent (migration 2). */
+/** How long a photo no row names is kept: a device may hold the row naming it unsent. */
 const UNNAMED_KEPT_MS = 30 * 86_400_000;
 const swept = new WeakSet<AbortSignal>();
 

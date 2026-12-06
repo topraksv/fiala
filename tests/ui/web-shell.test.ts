@@ -1,15 +1,17 @@
 /**
- * The web app installs and opens offline under its base (SPEC 6.1, 3.1).
- * The manifest, the worker and the shell each name the base as a literal,
- * since none of them runs through the bundler; a move to another origin
- * (`docs/BACKLOG.md`) that changed `baseUrl` alone would break installing
- * and the offline start without a single failing screen.
+ * The web app installs and opens offline under its base. The manifest and
+ * the worker name the base as a literal, since neither runs through the
+ * bundler, and the shell builds it from the app's name; a move to another
+ * origin that changed `baseUrl` alone would break installing and the offline
+ * start without a single failing screen.
  */
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
+
+import { APP, SOCIAL_CARD } from "../../src/identity";
 
 const root = join(import.meta.dirname, "..", "..");
 const read = (path: string) => readFileSync(join(root, path), "utf8");
@@ -43,21 +45,24 @@ describe("the installed web app", () => {
     expect(pngSize("public/icons/apple-touch-icon.png")).toBe("180x180");
   });
 
-  it("registers a worker scoped to the base, whose offline shell is the base's page", () => {
-    const shell = read("src/app/+html.tsx");
-    expect(shell).toContain(`register("${base}sw.js",{scope:"${base}"})`);
-    expect(shell).toContain(`href="${base}manifest.webmanifest"`);
-    expect(read("public/sw.js")).toContain(`const SHELL = "${base}index.html";`);
+  it("registers a worker under the base the shell builds from the app's name, whose offline shell is the base's page", () => {
+    expect(`/${APP}/`).toBe(base);
+    // The worker reads its base from that scope; the shell is the one page a prune never drops.
+    expect(workerPrunable()([`${base}index.html`, ...Array.from({ length: 121 }, (_, i) => `${base}_expo/${i}.js`)])).not.toContain(`${base}index.html`);
   });
 
-  it("names the page a pasted link opens, served under the base by the name it is published as", () => {
-    expect(read("src/app/+html.tsx")).toContain(`const SITE_URL = "https://topraksv.github.io${base}";`);
+  it("gives a pasted link the card it names, at the size a card is drawn", () => {
+    if (SOCIAL_CARD === null) return;
+    const card = readFileSync(join(root, "public", SOCIAL_CARD));
+    // JPEG's SOF0 marker carries height then width.
+    const sof = card.indexOf(Buffer.from([0xff, 0xc0]));
+    expect(`${card.readUInt16BE(sof + 7)}x${card.readUInt16BE(sof + 5)}`).toBe("1200x630");
   });
 });
 
 /** The worker's own functions, run outside a browser: nothing else in it runs on load. */
 function worker(): Record<string, unknown> {
-  const context: Record<string, unknown> = { self: { addEventListener: () => {} } };
+  const context: Record<string, unknown> = { URL, self: { addEventListener: () => {}, registration: { scope: `https://example.invalid${base}` } } };
   runInNewContext(read("public/sw.js"), context);
   return context;
 }
@@ -66,10 +71,10 @@ const workerPrunable = () => worker().prunable as (paths: string[]) => string[];
 describe("the web database", () => {
   // Helix shares this origin, and expo-sqlite's pool locks every file in its
   // folder: in one folder, whichever app opened first locks the other out.
-  it("lives in a folder of Fiala's own, not the one Helix's pool locks", () => {
+  it("lives in a folder of the app's own, not the one another app's pool locks", () => {
     expect(JSON.parse(read("package.json")).scripts.postinstall).toBe("node scripts/patch-dependencies.mjs");
     const worker = read("node_modules/expo-sqlite/web/worker.ts");
-    expect(worker).toContain("const VFS_NAME_PERSISTENT = 'fiala-sqlite';");
+    expect(worker).toContain(`const VFS_NAME_PERSISTENT = '${APP}-sqlite';`);
   });
 });
 

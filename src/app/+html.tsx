@@ -3,6 +3,7 @@ import type { PropsWithChildren } from "react";
 
 import { contentSecurityPolicy } from "../domain/web-security";
 import { tr } from "../i18n/tr";
+import { APP, NAME, SOCIAL_CARD } from "../identity";
 import { focusRingCss } from "../ui/focus-ring";
 import { APPEARANCE_KEYS, DEFAULT_PALETTE_ID, PALETTES } from "../ui/theme";
 
@@ -22,15 +23,16 @@ const PAINT_GROUND = [
 ].join("");
 
 // Only under the deployed base: the dev server serves the root, where a worker scoped to
-// `/fiala/` would never control a page.
+// `/<app>/` would never control a page.
+const BASE = `/${APP}/`;
 const REGISTER_WORKER = [
-  `if("serviceWorker" in navigator&&location.pathname.indexOf("/fiala/")===0){`,
-  `addEventListener("load",function(){navigator.serviceWorker.register("/fiala/sw.js",{scope:"/fiala/"}).catch(function(){})})}`,
+  `if("serviceWorker" in navigator&&location.pathname.indexOf("${BASE}")===0){`,
+  `addEventListener("load",function(){navigator.serviceWorker.register("${BASE}sw.js",{scope:"${BASE}"}).catch(function(){})})}`,
 ].join("");
 
 const { light, dark } = PALETTES[DEFAULT_PALETTE_ID];
 
-const SITE_URL = "https://topraksv.github.io/fiala/";
+const SITE_URL = `https://topraksv.github.io${BASE}`;
 
 /** One static document for every visitor: the script paints the stored ground before the bundle
  *  loads. `viewport-fit=cover` gives iOS Safari real safe-area insets. */
@@ -52,19 +54,22 @@ export default function Root({ children }: PropsWithChildren) {
         <title>{tr.meta.title}</title>
         <meta name="description" content={tr.meta.social} />
         <meta property="og:type" content="website" />
-        <meta property="og:site_name" content="Fiala" />
+        <meta property="og:site_name" content={NAME} />
         <meta property="og:locale" content="tr_TR" />
         <meta property="og:title" content={tr.meta.title} />
         <meta property="og:description" content={tr.meta.social} />
         <meta property="og:url" content={SITE_URL} />
-        <meta name="twitter:card" content="summary" />
-        {/* Installing to the home screen (SPEC 6.1). The browser's chrome
+        {SOCIAL_CARD ? <meta property="og:image" content={`${SITE_URL}${SOCIAL_CARD}`} /> : null}
+        {SOCIAL_CARD ? <meta property="og:image:width" content="1200" /> : null}
+        {SOCIAL_CARD ? <meta property="og:image:height" content="630" /> : null}
+        <meta name="twitter:card" content={SOCIAL_CARD ? "summary_large_image" : "summary"} />
+        {/* Installing to the home screen. The browser's chrome
             takes the default palette's ground per scheme on the first paint;
             the root layout then writes the chosen palette's over both. */}
-        <link rel="manifest" href="/fiala/manifest.webmanifest" />
-        <link rel="apple-touch-icon" href="/fiala/icons/apple-touch-icon.png" />
+        <link rel="manifest" href={`${BASE}manifest.webmanifest`} />
+        <link rel="apple-touch-icon" href={`${BASE}icons/apple-touch-icon.png`} />
         <meta name="apple-mobile-web-app-capable" content="yes" />
-        <meta name="apple-mobile-web-app-title" content="Fiala" />
+        <meta name="apple-mobile-web-app-title" content={NAME} />
         <meta name="theme-color" media="(prefers-color-scheme: light)" content={light.background} />
         <meta name="theme-color" media="(prefers-color-scheme: dark)" content={dark.background} />
         <ScrollViewStyleReset />
