@@ -1,8 +1,8 @@
 /** The primitives every screen is built from: screens, cards, fields, rows, tiles, buttons and notices. */
 
 import type { LucideIcon } from "lucide-react-native";
-import { alpha, circle, controlSize, density, emptyState, font, iconSize, iconStroke, motion, offset, type Palette, radius, spacing, themeShadow, type, useTheme } from "./theme";
-import { Animated, type PressableStateCallbackType, StyleSheet, Text, type TextInputProps, View, type ViewProps, type ViewStyle } from "react-native";
+import { alpha, controlSize, font, iconSize, iconStroke, offset, type Palette, radius, spacing, themeShadow, type, useTheme } from "./theme";
+import { type PressableStateCallbackType, StyleSheet, Text, type TextInputProps, View, type ViewProps, type ViewStyle } from "react-native";
 import { tr } from "../i18n/tr";
 import type { ReactNode } from "react";
 import type { Pill } from "./expiry-pill";
@@ -10,13 +10,11 @@ import ChevronRight from "lucide-react-native/icons/chevron-right";
 import { Press } from "./press";
 import { interactionBleed, interactionSurface } from "./interaction";
 import Search from "lucide-react-native/icons/search";
-import DatabaseZap from "lucide-react-native/icons/database-zap";
-import { useWaitBreath } from "./motion";
 import { FOCUS_BOX } from "./focus-ring";
 import ChevronDown from "lucide-react-native/icons/chevron-down";
 import { radioGroupKeys } from "./keys";
 import Plus from "lucide-react-native/icons/plus";
-import { Body, Button, Card, CheckMark, Notice, TextField, Toggle, cardEdge, radioChoice, rowsOf, usePulledOnce, useTileColumns } from "./kit/components";
+import { Body, Button, Card, CheckMark, TextField, Toggle, cardEdge, radioChoice, rowsOf, useTileColumns } from "./kit/components";
 
 export * from "./kit/components";
 
@@ -173,107 +171,6 @@ export function SearchField(props: TextInputProps & { examples?: readonly string
       <View pointerEvents="none" accessible={false} style={{ position: "absolute", left: spacing.md, top: 0, bottom: 0, justifyContent: "center" }}>
         <Search accessible={false} size={iconSize.control} color={palette.textSecondary} strokeWidth={iconStroke.regular} />
       </View>
-    </View>
-  );
-}
-
-/**
- * What a screen shows while its reads keep failing (Gital's): the live
- * queries retry on their own; the button retries now.
- */
-export function ReadFailed({ queries }: { queries: readonly { retry: () => void }[] }) {
-  return (
-    <EmptyState
-      icon={DatabaseZap}
-      title={tr.errors.readFailedTitle}
-      hint={tr.errors.readFailedHint}
-      action={<Button label={tr.common.retry} onPress={() => queries.forEach((query) => query.retry())} />}
-    />
-  );
-}
-
-/** A record's screen once its read has answered without it: the record is gone, which an empty screen would not say (Fiala's). */
-export function Missing({ query, text, found = false }: { query: { status: string; retry: () => void }; text: string; /** The record is there and only waits on the rest of the screen. */ found?: boolean }) {
-  if (found || query.status === "loading") return null;
-  return query.status === "error" ? <ReadFailed queries={[query]} /> : <Notice tone="error" text={text} />;
-}
-
-/**
- * The shape a tab's cards keep while a signed-in device's first pull runs,
- * where "nothing yet" would be a lie (`docs/UI.md` §7 rule 4). Nothing for 350 ms, then three
- * cards that pulse slowly, held still under Reduce Motion, since the shape is
- * the message. Scenery to a screen reader.
- */
-function CardsSkeleton() {
-  const { palette } = useTheme();
-  const pulse = useWaitBreath(motion.skeleton.pulse, 0);
-  if (!pulse) return null;
-  const block = (width: number | `${number}%`, height: number, corner: number) => (
-    <Animated.View
-      style={{ width, height, borderRadius: corner, backgroundColor: palette.surfaceAlt, opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [...motion.skeleton.opacity] }) }}
-    />
-  );
-  return (
-    <View accessible={false} aria-hidden style={{ gap: density.list.rowGap }}>
-      {[0, 1, 2].map((row) => (
-        <View key={row} style={{ ...cardEdge(palette), flexDirection: "row", alignItems: "center", gap: spacing.md }}>
-          {block(controlSize.compact, controlSize.compact, radius.md)}
-          <View style={{ flex: 1, gap: spacing.xs }}>
-            {block(motion.skeleton.lines[0], type.body.fontSize, radius.sm)}
-            {block(motion.skeleton.lines[1], type.small.fontSize, radius.sm)}
-          </View>
-        </View>
-      ))}
-    </View>
-  );
-}
-
-/**
- * What a screen says when it has nothing to show, and the way out of it. It
- * grows to centre itself, so on a tall window the sentence is not left against
- * the header with the page empty beneath it; on a phone it is the padded block
- * it would have been anyway. It does not animate in: it is what a page is,
- * and a page does not replay an entrance on every visit (`docs/UI.md` §7).
- */
-export function EmptyState({
-  icon: Icon,
-  title,
-  hint,
-  action,
-  skeleton,
-}: {
-  icon: LucideIcon;
-  title: string;
-  hint: string;
-  action?: ReactNode;
-  /** A tab's: until this device's first pull, the cards it waits for, not "nothing". */
-  skeleton?: boolean;
-}) {
-  const { palette } = useTheme();
-  const pulled = usePulledOnce();
-  if (skeleton && !pulled) return <CardsSkeleton />;
-  return (
-    <View style={{ flexGrow: 1, justifyContent: "center", padding: spacing.xxl, alignItems: "center", gap: spacing.sm }}>
-      <View
-        style={{
-          width: emptyState.disc,
-          height: emptyState.disc,
-          borderRadius: circle(emptyState.disc),
-          backgroundColor: palette.surfaceAlt,
-          alignItems: "center",
-          justifyContent: "center",
-          marginBottom: spacing.xs,
-        }}
-      >
-        <Icon accessible={false} size={emptyState.icon} color={palette.textSecondary} strokeWidth={iconStroke.quiet} />
-      </View>
-      <Text accessibilityRole="header" aria-level={2} style={[type.heading, { color: palette.text, textAlign: "center" }]}>
-        {title}
-      </Text>
-      <Body muted style={{ textAlign: "center" }}>
-        {hint}
-      </Body>
-      {action ? <View style={{ marginTop: spacing.md }}>{action}</View> : null}
     </View>
   );
 }
