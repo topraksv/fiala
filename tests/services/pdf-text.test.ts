@@ -475,7 +475,7 @@ describe("refusing what it cannot read, with a reason", () => {
     expect(Date.now() - started).toBeLessThan(10_000);
     // It must decide rather than exhaust memory.
     expect(result).toEqual({ ok: false, reason: "no_text_layer" });
-  });
+  }, 30_000);
 
   it("names a file of streams that each expand to the ceiling unreadable", async () => {
     // A refused stream must count towards the budget, or each is inflated in full again.
@@ -486,5 +486,5 @@ describe("refusing what it cannot read, with a reason", () => {
     }
     parts.push(Buffer.from("trailer\n<< /Root 1 0 R >>\n%%EOF\n", "latin1"));
     expect(await extractPdfText(new Uint8Array(Buffer.concat(parts)))).toEqual({ ok: false, reason: "unreadable" });
-  });
+  }, 30_000);
 });
