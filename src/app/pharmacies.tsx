@@ -15,7 +15,7 @@ import { tr } from "../i18n/tr";
 import { boxAround, pharmaciesIn, pharmaciesOf, pharmaciesShown, pharmacyPlaces, readLocationOn, readPlace, savePlace, type Box, type Pharmacy, type Point } from "../services/guide";
 import { Body, Button, Card, ChoiceTile, ListRow, Notice, ReadFailed, Screen, SectionHeader, TextField } from "../ui/components";
 import { PharmacyRow, useAnswer } from "../ui/guide";
-import { radioGroupKeys } from "../ui/keys";
+import { radioGroupKeys } from "../kit/ui/keys";
 import { HAS_MAP, PharmacyMap } from "../ui/pharmacy-map";
 import { controlSize, spacing } from "../ui/theme";
 

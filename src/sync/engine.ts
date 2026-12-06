@@ -12,26 +12,26 @@
  * cursor; and photos travel beside the rows, before the row naming one.
  */
 
-import { type SyncedTableName, UNPULLED } from "../db/schema";
+import { type SyncedTableName, UNPULLED } from "../parts/schema";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { SessionEpochCancelledError, type SessionEpochToken } from "./session-epoch";
-import { getSqliteAsync, withTransaction } from "../db/client";
-import { cursorIsAtServerHead, isUuidShaped, parsePullCursor, type PullCursor } from "./merge-policy";
-import { fetchMissingPhotos, rememberRefused, sendPendingPhotos, sweepUnnamedPhotos } from "./photos";
-import { nowIso, onLocalWrite } from "../db/mutations";
+import { SessionEpochCancelledError, type SessionEpochToken } from "../kit/sync/session-epoch";
+import { getSqliteAsync, withTransaction } from "../kit/db/client";
+import { cursorIsAtServerHead, isUuidShaped, parsePullCursor, type PullCursor } from "../kit/sync/merge-policy";
+import { fetchMissingPhotos, rememberRefused, sendPendingPhotos, sweepUnnamedPhotos } from "../kit/sync/photos";
+import { nowIso, onLocalWrite } from "../kit/db/mutations";
 import { forgetOffers, listOffers, useOffers } from "./sharing";
-import { retryDeadLetter } from "./dead-letters";
+import { retryDeadLetter } from "../kit/sync/dead-letters";
 import { readHouseholds, writes } from "../data/cabinet";
 import { settleDoseMoves } from "../data/doses";
-import { ASKS_THE_PERSON } from "../db/write-parts";
-import { classifyRefreshFailure, completedSyncState, useSyncStatus } from "./status";
-import { getSupabase } from "./supabase";
+import { ASKS_THE_PERSON } from "../parts/write-parts";
+import { classifyRefreshFailure, completedSyncState, useSyncStatus } from "../kit/sync/status";
+import { getSupabase } from "../kit/sync/supabase";
 import { sendPendingDocuments, sweepUnnamedDocuments } from "./documents";
 import { tr } from "../i18n/tr";
-import { prefetch, pullTable, pushTable, FROM_START, type LocalDatabase, PURGE_AFTER_MS, SWEEP_LIMIT, type ServerHead, SessionMismatchError, TABLES, asideBeforeUpdate, assertActive, assertSessionIs, friendlySyncError, isAuthError, retryAside, sessionEpoch, tryRefreshSession } from "./kit/engine";
-import { SETTLE } from "./sync-parts";
+import { prefetch, pullTable, pushTable, FROM_START, type LocalDatabase, PURGE_AFTER_MS, SWEEP_LIMIT, type ServerHead, SessionMismatchError, TABLES, asideBeforeUpdate, assertActive, assertSessionIs, friendlySyncError, isAuthError, retryAside, sessionEpoch, tryRefreshSession } from "../kit/sync/engine";
+import { SETTLE } from "../parts/sync-parts";
 
-export * from "./kit/engine";
+export * from "../kit/sync/engine";
 
 let rerunRequestedFor: string | null = null;
 let debounceTimer: ReturnType<typeof setTimeout> | undefined;
@@ -334,7 +334,7 @@ async function runSync(userId: string, token: SessionEpochToken, allowRefresh: b
   }
 }
 
-/** Open sync for the signed-in account; only `src/auth/session.ts` calls it. */
+/** Open sync for the signed-in account; only `src/kit/auth/session.ts` calls it. */
 export function startSyncSession(userId: string): void {
   sessionEpoch.start(userId);
   changeProbeUnavailable = false;

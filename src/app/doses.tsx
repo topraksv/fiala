@@ -18,15 +18,15 @@ import Plus from "lucide-react-native/icons/plus";
 
 import type { CabinetDosePlan, ReadDoseAnswer } from "../data/doses";
 import { useDoseAnswers, useDosePlans, useHouseholds, usePeople } from "../data/hooks";
-import type { DoseStatus } from "../db/schema";
+import type { DoseStatus } from "../parts/schema";
 import { formatDay, localDay } from "../domain/boxes";
 import { dosesOfDay, shiftDay, weekdayOf, type DayDose } from "../domain/doses";
 import { tr } from "../i18n/tr";
 import { Body, Button, Card, ChoiceTile, EmptyState, IconButton, ListRow, ReadFailed, rowsOf, Screen, SectionHeader, useTileColumns } from "../ui/components";
 import { answerWithUndo, doseAmount, PlanRows } from "../ui/doses";
 import { Tiles } from "../ui/documents";
-import { radioGroupKeys } from "../ui/keys";
-import { WEEKDAY_TILE_WIDTH } from "../ui/responsive";
+import { radioGroupKeys } from "../kit/ui/keys";
+import { WEEKDAY_TILE_WIDTH } from "../kit/ui/responsive";
 import { useWriter } from "../ui/named-choices";
 import { controlSize, spacing, useTheme } from "../ui/theme";
 

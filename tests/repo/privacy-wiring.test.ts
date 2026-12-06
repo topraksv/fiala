@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { APP } from "../../src/identity";
+import { APP } from "../../src/parts/identity";
 
 import { sourceFiles } from "../source-corpus";
 
@@ -14,7 +14,7 @@ describe("the device's key-value store", () => {
   it("holds only named, non-secret keys", () => {
     // `kvSwitch` and `kvList` forward their key to `kv.set`, so that forwarding is the
     // one variable allowed, and each one's key is read where it is made.
-    const forwarding = join("src", "services", "kv.ts");
+    const forwarding = join("src", "kit", "services", "kv.ts");
     const keys = sourceFiles("src", { atLeast: 60 }).flatMap((file) =>
       [...readFileSync(join(process.cwd(), file), "utf8").matchAll(/(?<!function )(?:kv\.set|kvSwitch|kvList)\(\s*([^,)]+)[,)]/g)]
         .map((match) => match[1]!.trim())

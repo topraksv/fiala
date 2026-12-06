@@ -12,7 +12,7 @@ import { useNavigationContainerRef } from "expo-router";
 import * as LocalAuthentication from "expo-local-authentication";
 
 import { tr } from "../i18n/tr";
-import { kv } from "../services/kv";
+import { kv } from "../kit/services/kv";
 
 /** On this device only, as in Helix: the lock is how one phone is held, not the account. */
 export const LOCK_KEY = "fiala.lock";

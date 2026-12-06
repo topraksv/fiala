@@ -13,12 +13,12 @@ import UserPlus from "lucide-react-native/icons/user-plus";
 
 import type { BoxChange, Named, Person } from "../data/cabinet";
 import { useHouseholds } from "../data/hooks";
-import { PERSON_COLORS, type PACKAGE_DISPOSITIONS } from "../db/schema";
+import { PERSON_COLORS, type PACKAGE_DISPOSITIONS } from "../parts/schema";
 import { formatAmount, formatDay } from "../domain/boxes";
 import { tr } from "../i18n/tr";
 import { Body, Button, ChoiceTile, SectionHeader, rowsOf, useTileColumns } from "./components";
-import { appError, appPrompt } from "./dialog";
-import { radioGroupKeys } from "./keys";
+import { appError, appPrompt } from "../kit/ui/dialog";
+import { radioGroupKeys } from "../kit/ui/keys";
 import { circle, controlSize, font, personColors, personMark, spacing, type, useTheme } from "./theme";
 
 /** The colour of a person given none: the one their id falls on, so it is the same on every device. */

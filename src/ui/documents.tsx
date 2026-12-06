@@ -13,12 +13,12 @@ import Plus from "lucide-react-native/icons/plus";
 
 import type { CabinetDocument } from "../data/documents";
 import type { Leaflet } from "../domain/leaflet";
-import { DOCUMENT_KINDS } from "../db/schema";
+import { DOCUMENT_KINDS } from "../parts/schema";
 import { useDocuments, usePeople } from "../data/hooks";
 import { formatDay } from "../domain/boxes";
 import { tr } from "../i18n/tr";
 import { AddPrompt, Body, Button, Card, ChoiceTile, ListRow, rowsOf, useTileColumns, SectionHeader } from "./components";
-import { radioGroupKeys } from "./keys";
+import { radioGroupKeys } from "../kit/ui/keys";
 import { controlSize, spacing } from "./theme";
 
 export const KINDS = DOCUMENT_KINDS.map((id) => ({ id, name: tr.documents.kinds[id] }));

@@ -28,8 +28,8 @@ vi.mock("expo-camera", () => ({
   },
 }));
 
-const { launchScanner, onScanned } = await import("../../src/services/barcode-scan.native");
-const { SCAN_CODES } = await import("../../src/identity");
+const { launchScanner, onScanned } = await import("../../src/kit/services/barcode-scan.native");
+const { SCAN_CODES } = await import("../../src/parts/identity");
 
 beforeEach(() => Object.assign(phone, { os: "ios", granted: true, launched: [], dismissed: 0, listener: null }));
 
@@ -63,7 +63,7 @@ describe("onScanned", () => {
 // The web bundles the stand-in, and the screen hides its scan button on this answer.
 describe("on the web", () => {
   it("has no scanner, never opens one, and hears no code", async () => {
-    const web = await import("../../src/services/barcode-scan");
+    const web = await import("../../src/kit/services/barcode-scan");
     const read = vi.fn();
     expect(web.canScan).toBe(false);
     await expect(web.launchScanner()).resolves.toBe(false);

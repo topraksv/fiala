@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const harness = vi.hoisted(() => ({ db: null as DatabaseSync | null }));
 
-vi.mock("../../src/db/client", async () => {
+vi.mock("../../src/kit/db/client", async () => {
   const { sqliteClientMock } = await import("../helpers");
   return sqliteClientMock(() => harness.db!);
 });
@@ -18,7 +18,7 @@ vi.mock("expo-crypto", async () => (await import("../helpers")).expoCryptoMock);
 
 const { addDosePlan, answerDose, deleteDosePlans, editDosePlan, readDoseAnswers, readDosePlans, settleDoseMoves } = await import("../../src/data/doses");
 const { addPackage, moveBox, openHousehold } = await import("../../src/data/cabinet");
-const { deleteRows, undoRows } = await import("../../src/db/mutations");
+const { deleteRows, undoRows } = await import("../../src/kit/db/mutations");
 const { migratedDatabase } = await import("../helpers");
 
 const all = (sql: string) => harness.db!.prepare(sql).all() as Record<string, unknown>[];

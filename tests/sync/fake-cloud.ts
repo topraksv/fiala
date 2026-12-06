@@ -89,7 +89,7 @@ export class FakeCloud {
   }
 
   /**
-   * Written again rather than imported from `src/sync/rows.ts`, so a key the
+   * Written again rather than imported from `src/kit/sync/rows.ts`, so a key the
    * client gets wrong is one this server does not have.
    */
   private keyOf(table: string, row: Row): string {

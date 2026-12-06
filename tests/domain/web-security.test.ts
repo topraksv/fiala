@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { contentSecurityPolicy, trustedSupabaseOrigin } from "../../src/domain/web-security";
+import { contentSecurityPolicy, trustedSupabaseOrigin } from "../../src/kit/domain/web-security";
 
 const directive = (policy: string, name: string) => policy.split("; ").find((part) => part.startsWith(`${name} `)) ?? "";
 

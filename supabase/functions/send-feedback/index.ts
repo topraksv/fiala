@@ -1,7 +1,7 @@
 /**
  * Mails a feedback report to the owner (SPEC 4.1). Server-side because the
  * mail password must never reach a client, and the Supabase origin is already
- * in the CSP `connect-src`. It re-checks every rule `src/domain/feedback.ts` states.
+ * in the CSP `connect-src`. It re-checks every rule `src/kit/domain/feedback.ts` states.
  */
 
 import { feedbackSubject } from "./subject.ts";

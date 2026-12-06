@@ -18,19 +18,19 @@ import ListChecks from "lucide-react-native/icons/list-checks";
 
 import { addNamed, addTo, correctTo, deleteBoxes, editBoxes, moveBox, setPhoto, takeFrom, type CabinetBox, type CabinetProduct, type Member, type Named } from "../../data/cabinet";
 import { useCabinet, useChanges, useHouseholds, useLocations, useMoves, usePeople } from "../../data/hooks";
-import { undoRows } from "../../db/mutations";
+import { undoRows } from "../../kit/db/mutations";
 import { boxExpiry, formatAmount, formatDay, lastOpenDay, localDay, parseAmount, parseDay, parseDays, SOON_DAYS, WARN_DAYS_MAX } from "../../domain/boxes";
-import type { PACKAGE_DISPOSITIONS } from "../../db/schema";
-import type { NewPhoto } from "../../data/photos";
+import type { PACKAGE_DISPOSITIONS } from "../../parts/schema";
+import type { NewPhoto } from "../../kit/data/photos";
 import { tr } from "../../i18n/tr";
 import { Body, Button, Card, IconButton, ListRow, Missing, ReadFailed, Screen, SectionHeader } from "../../ui/components";
-import { appConfirm, appError, appPrompt } from "../../ui/dialog";
+import { appConfirm, appError, appPrompt } from "../../kit/ui/dialog";
 import { LinkedDocuments } from "../../ui/documents";
 import { CabinetChoice, changeLines, NamedChoices, useWriter, ViewOnly } from "../../ui/named-choices";
-import { navigateBack } from "../../ui/navigation";
-import { PhotoField } from "../../ui/photo-field";
+import { navigateBack } from "../../kit/ui/navigation";
+import { PhotoField } from "../../kit/ui/photo-field";
 import { spacing, type, useTheme } from "../../ui/theme";
-import { showNotice, showUndo } from "../../ui/undo";
+import { showNotice, showUndo } from "../../kit/ui/undo";
 
 /** What each of a box's detail rows reads: its value, or that it was not given. */
 function said(product: CabinetProduct, box: CabinetBox, unit: string) {

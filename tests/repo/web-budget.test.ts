@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { APP, NAME } from "../../src/identity";
+import { APP, NAME } from "../../src/parts/identity";
 import { appStoreMajor, appVersionOf, entryOf, greenRun, mutationProven, openRuns, otaRecord, titleOf } from "../../scripts/check-published.mjs";
 
 const root = join(import.meta.dirname, "../..");

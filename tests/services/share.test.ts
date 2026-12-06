@@ -23,7 +23,7 @@ vi.mock("react-native", () => ({
   },
 }));
 
-const { shareText } = await import("../../src/services/share");
+const { shareText } = await import("../../src/kit/services/share");
 
 function browser(withShare: boolean) {
   Object.defineProperty(globalThis, "navigator", {

@@ -17,27 +17,27 @@ import ShieldCheck from "lucide-react-native/icons/shield-check";
 import EyeOff from "lucide-react-native/icons/eye-off";
 import ScanFace from "lucide-react-native/icons/scan-face";
 
-import { useSession } from "../../auth/session";
+import { useSession } from "../../kit/auth/session";
 import { useHouseholds, usePeople, useSettings } from "../../data/hooks";
 import { profileChoice } from "../../data/settings";
-import { partOfDay } from "../../domain/dates";
+import { partOfDay } from "../../kit/domain/dates";
 import { tr } from "../../i18n/tr";
 import { REMINDER_DEFAULTS, REMINDER_HOURS, readReminderPreferences, saveReminderHour, saveReminderMuted, saveReminderNames, type ReminderPreferences } from "../../services/reminder-preferences";
 import { REMINDER_GROUPS, type ReminderGroup } from "../../domain/reminders";
 import { disableReminders, enableReminders, remindersAvailable, replanReminders } from "../../services/reminders";
 import { forgetPlace, readLocationOn, readPlace, saveLocationOn } from "../../services/guide";
-import { kv } from "../../services/kv";
-import { isSupabaseConfigured } from "../../sync/supabase";
+import { kv } from "../../kit/services/kv";
+import { isSupabaseConfigured } from "../../kit/sync/supabase";
 import { LOCK_KEY, lockName } from "../../ui/app-lock";
 import { BrandMark } from "../../ui/brand";
 import { PersonMark } from "../../ui/named-choices";
 import { Body, Card, ChoiceTile, ListRow, Screen, SectionHeader, ToggleRow } from "../../ui/components";
-import { appError } from "../../ui/dialog";
+import { appError } from "../../kit/ui/dialog";
 import { authHero, controlSize, spacing, type, useTheme } from "../../ui/theme";
-import { radioGroupKeys } from "../../ui/keys";
-import { leaveAccount } from "../../ui/operation-wait";
-import { TourModal } from "../../ui/tour";
-import { Appearance, SyncCard } from "../../ui/settings-blocks";
+import { radioGroupKeys } from "../../kit/ui/keys";
+import { leaveAccount } from "../../kit/ui/operation-wait";
+import { TourModal } from "../../kit/ui/tour";
+import { Appearance, SyncCard } from "../../kit/ui/settings-blocks";
 
 /** Cards of rows, each a mark, a name, a line and its control at the trailing edge (`docs/UI.md`
  *  section 1); what changes the account lives a row away, on Hesap Güvenliği. */

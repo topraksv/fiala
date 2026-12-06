@@ -10,8 +10,8 @@ import MapPin from "lucide-react-native/icons/map-pin";
 
 import { tr } from "../i18n/tr";
 import { distanceKm, type Pharmacy, type Point } from "../services/guide";
-import type { kvList } from "../services/kv";
-import { appError } from "./dialog";
+import type { kvList } from "../kit/services/kv";
+import { appError } from "../kit/ui/dialog";
 import { ListRow } from "./components";
 
 export interface Answer<T> {

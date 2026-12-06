@@ -5,12 +5,12 @@
  */
 
 import { isNull } from "drizzle-orm";
-import { getDb } from "../db/client";
+import { getDb } from "../kit/db/client";
 import { deterministicId, naturalKeys } from "../db/ids";
-import { editRow, findRow, nowIso, writeRows, type RowWrite } from "../db/mutations";
-import { settings } from "../db/schema";
-import { LOGIN_KEY_PREFIX, type DeviceLogin } from "../domain/logins";
-import type { LiveResult } from "./live-query";
+import { editRow, findRow, nowIso, writeRows, type RowWrite } from "../kit/db/mutations";
+import { settings } from "../parts/schema";
+import { LOGIN_KEY_PREFIX, type DeviceLogin } from "../kit/domain/logins";
+import type { LiveResult } from "../kit/data/live-query";
 
 const ACCOUNT_FROZEN = "account_frozen";
 /** Explicit consent to keep health data (KVKK m. 6), apart from the notice's acceptance at sign-up. */

@@ -2,9 +2,9 @@ import { Tabs } from "expo-router/js-tabs";
 import Settings from "lucide-react-native/icons/settings";
 
 import { tr } from "../../i18n/tr";
-import { selectionTapIfChanged } from "../../ui/haptics";
-import { TABS } from "../../ui/screen-parts";
-import { TabBar } from "../../ui/tab-bar";
+import { selectionTapIfChanged } from "../../kit/ui/haptics";
+import { TABS } from "../../parts/screen-parts";
+import { TabBar } from "../../kit/ui/tab-bar";
 import { useTheme } from "../../ui/theme";
 
 const ALL_TABS = [...TABS, { name: "settings", title: tr.tabs.settings, Icon: Settings }];

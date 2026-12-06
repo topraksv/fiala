@@ -16,19 +16,19 @@ import TriangleAlert from "lucide-react-native/icons/triangle-alert";
 import { hasBox, importBoxes } from "../data/cabinet";
 import { useSettings } from "../data/hooks";
 import { giveHealthConsent, hasHealthConsent } from "../data/settings";
-import { PACKAGE_UNITS } from "../db/schema";
-import { undoRows } from "../db/mutations";
+import { PACKAGE_UNITS } from "../parts/schema";
+import { undoRows } from "../kit/db/mutations";
 import { formatAmount, formatDay } from "../domain/boxes";
 import { checkImportRow, readImportFile, repeatedInFile, type ImportField, type ImportRaw } from "../domain/import";
 import { tr } from "../i18n/tr";
-import { UserFacingError } from "../domain/user-error";
-import { readPickedText } from "../services/picked-file";
+import { UserFacingError } from "../kit/domain/user-error";
+import { readPickedText } from "../kit/services/picked-file";
 import { Body, Button, Card, ListRow, Notice, Screen, SectionHeader } from "../ui/components";
-import { appConfirm, appPrompt } from "../ui/dialog";
+import { appConfirm, appPrompt } from "../kit/ui/dialog";
 import { CabinetChoice, useCabinetChoice } from "../ui/named-choices";
-import { navigateBack } from "../ui/navigation";
+import { navigateBack } from "../kit/ui/navigation";
 import { spacing } from "../ui/theme";
-import { showUndo } from "../ui/undo";
+import { showUndo } from "../kit/ui/undo";
 
 const MAX_BYTES = 2_000_000;
 /** Rows shown of those ready: past this the list is the file again, and the count says the rest. */

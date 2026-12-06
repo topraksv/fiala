@@ -41,14 +41,14 @@ import {
 } from "../domain/boxes";
 import { runsOn, timesOf } from "../domain/doses";
 import { tr } from "../i18n/tr";
-import { shareText } from "../services/share";
+import { shareText } from "../kit/services/share";
 import { Body, Button, Card, ChipRow, Chips, ChoiceTile, DisclosureChip, EmptyState, ListRow, ReadFailed, rowsOf, Screen, Segmented, SectionHeader, TileGrid, useTileColumns } from "../ui/components";
-import { appError } from "../ui/dialog";
+import { appError } from "../kit/ui/dialog";
 import { daysOf, doseAmount } from "../ui/doses";
-import { radioGroupKeys } from "../ui/keys";
+import { radioGroupKeys } from "../kit/ui/keys";
 import { changeLines, useWriter } from "../ui/named-choices";
 import { alpha, controlSize, radius, spacing, type, useTheme } from "../ui/theme";
-import { showNotice } from "../ui/undo";
+import { showNotice } from "../kit/ui/undo";
 
 /** All the thousand latest entries: a year of a household's use reads as one list, and the counts are of what was read. */
 const READ_LIMIT = 1000;

@@ -3,10 +3,10 @@
 import { describe, expect, it, vi } from "vitest";
 
 const sqlite = vi.hoisted(() => ({ runAsync: vi.fn(async () => {}), getFirstAsync: vi.fn(async () => null) }));
-vi.mock("../../src/db/client", () => ({ getSqliteAsync: async () => sqlite }));
-vi.mock("../../src/db/mutations", () => ({ nowIso: () => "2026-12-06T00:00:00.000Z" }));
+vi.mock("../../src/kit/db/client", () => ({ getSqliteAsync: async () => sqlite }));
+vi.mock("../../src/kit/db/mutations", () => ({ nowIso: () => "2026-12-06T00:00:00.000Z" }));
 
-const { photoColumn } = await import("../../src/data/photos");
+const { photoColumn } = await import("../../src/kit/data/photos");
 
 describe("photoColumn", () => {
   it("writes no column for a photo left out, and stores nothing", async () => {

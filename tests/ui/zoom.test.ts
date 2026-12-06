@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { photoViewer } from "../../src/ui/theme";
-import { clampPan, clampScale } from "../../src/ui/zoom";
+import { clampPan, clampScale } from "../../src/kit/ui/zoom";
 
 describe("clampScale", () => {
   it("holds a pinch between the whole photo and the largest zoom", () => {

@@ -8,14 +8,14 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 
 import { addNamed, editBoxes } from "../data/cabinet";
 import { useCabinet, useLocations, usePeople } from "../data/hooks";
-import { undoRows } from "../db/mutations";
+import { undoRows } from "../kit/db/mutations";
 import { tr } from "../i18n/tr";
 import { Body, Screen } from "../ui/components";
-import { appError } from "../ui/dialog";
+import { appError } from "../kit/ui/dialog";
 import { NamedChoices } from "../ui/named-choices";
-import { navigateBack } from "../ui/navigation";
+import { navigateBack } from "../kit/ui/navigation";
 import { spacing } from "../ui/theme";
-import { showUndo } from "../ui/undo";
+import { showUndo } from "../kit/ui/undo";
 
 type Patch = { personId: string | null } | { locationId: string | null };
 

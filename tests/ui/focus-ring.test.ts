@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { FOCUS_BOX, FOCUS_PROPERTY, focusRingCss } from "../../src/ui/focus-ring";
+import { FOCUS_BOX, FOCUS_PROPERTY, focusRingCss } from "../../src/kit/ui/focus-ring";
 import { DEFAULT_PALETTE_ID, PALETTES } from "../../src/ui/theme";
 
 const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");

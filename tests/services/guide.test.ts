@@ -9,14 +9,14 @@ const cloud = {
 };
 const stored = new Map<string, string>();
 
-vi.mock("../../src/services/kv", async () => {
+vi.mock("../../src/kit/services/kv", async () => {
   const kv = { get: async (key: string) => stored.get(key) ?? null, set: async (key: string, value: string) => void stored.set(key, value), remove: async (key: string) => void stored.delete(key) };
   // `kvList` is kv.ts's own, tested there; here only what forgetting reaches.
   const forgotten: string[] = [];
   return { kv, kvList: (key: string) => ({ forget: async () => void (forgotten.push(key), stored.delete(key)) }), forgotten };
 });
 
-vi.mock("../../src/sync/supabase", () => ({
+vi.mock("../../src/kit/sync/supabase", () => ({
   getSupabase: () =>
     cloud.configured
       ? {
@@ -183,7 +183,7 @@ describe("using the location", () => {
     expect(await readLocationOn()).toBe(true);
     expect(stored.has("fiala.guide.location"), "on is the absence of the key").toBe(false);
     await saveLocationOn(false);
-    const { kv } = await import("../../src/services/kv");
+    const { kv } = await import("../../src/kit/services/kv");
     vi.spyOn(kv, "get").mockRejectedValueOnce(new Error("locked"));
     expect(await readLocationOn(), "a store that cannot be read").toBe(true);
   });
@@ -216,7 +216,7 @@ describe("the place chosen by hand", () => {
     await forgetGuide();
     expect(stored.has("fiala.guide.place")).toBe(false);
     expect(await readLocationOn(), "the location is on again").toBe(true);
-    const { forgotten } = (await import("../../src/services/kv")) as unknown as { forgotten: string[] };
+    const { forgotten } = (await import("../../src/kit/services/kv")) as unknown as { forgotten: string[] };
     expect(forgotten).toEqual(["fiala.guide.recentMedicines", "fiala.guide.starredMedicines", "fiala.guide.recentPharmacies", "fiala.guide.starredPharmacies"]);
   });
 });

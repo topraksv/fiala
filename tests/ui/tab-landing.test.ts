@@ -6,7 +6,7 @@
 
 import { describe, expect, it, vi } from "vitest";
 
-import { flightTo, landTab, onLanding, placeTabs, tabCentre } from "../../src/ui/tab-landing";
+import { flightTo, landTab, onLanding, placeTabs, tabCentre } from "../../src/kit/ui/tab-landing";
 
 describe("placeTabs", () => {
   it("puts each tab at the middle of its slot, inside the bar's edge", () => {

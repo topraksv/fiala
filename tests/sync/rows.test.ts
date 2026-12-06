@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { keyColumns, toLocalRow, toServerRow } from "../../src/sync/rows";
+import { keyColumns, toLocalRow, toServerRow } from "../../src/kit/sync/rows";
 
 describe("a row crossing to the server and back", () => {
   const USER = "11111111-1111-4111-8111-111111111111";

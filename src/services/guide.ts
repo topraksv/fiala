@@ -13,8 +13,8 @@
  */
 
 import { tr } from "../i18n/tr";
-import { getSupabase } from "../sync/supabase";
-import { kv, kvList } from "./kv";
+import { getSupabase } from "../kit/sync/supabase";
+import { kv, kvList } from "../kit/services/kv";
 
 export interface CatalogueEntry {
   id: string;

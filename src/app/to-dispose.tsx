@@ -12,13 +12,13 @@ import PackageX from "lucide-react-native/icons/package-x";
 import { editBoxes, type CabinetBox, type CabinetProduct } from "../data/cabinet";
 import { useHouseholds, useShownCabinet } from "../data/hooks";
 import { SOON_DAYS, expiryState, formatDay, isEmpty, localDay } from "../domain/boxes";
-import { undoRows } from "../db/mutations";
+import { undoRows } from "../kit/db/mutations";
 import { tr } from "../i18n/tr";
 import { Body, Button, Card, EmptyState, IconButton, ListRow, ReadFailed, Screen, SectionHeader } from "../ui/components";
-import { appError } from "../ui/dialog";
+import { appError } from "../kit/ui/dialog";
 import { openLink } from "../ui/guide";
 import { spacing, useTheme } from "../ui/theme";
-import { showUndo } from "../ui/undo";
+import { showUndo } from "../kit/ui/undo";
 
 type Held = { product: CabinetProduct; box: CabinetBox };
 

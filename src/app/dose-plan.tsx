@@ -22,19 +22,19 @@ import { addNamed, type CabinetBox, type CabinetProduct } from "../data/cabinet"
 import { addDosePlan, deleteDosePlans, editDosePlan, type CabinetDosePlan } from "../data/doses";
 import { useCabinet, useDosePlans, useHouseholds, usePeople, useSettings } from "../data/hooks";
 import { giveHealthConsent, hasHealthConsent } from "../data/settings";
-import { undoRows } from "../db/mutations";
+import { undoRows } from "../kit/db/mutations";
 import { formatAmount, formatDay, localDay, parseAmount, parseDay } from "../domain/boxes";
 import { EVERY_DAY, isTime, TIMES_MAX, timesOf } from "../domain/doses";
 import { tr } from "../i18n/tr";
 import { readDoseRinging, ringsHere, saveDoseRinging } from "../services/reminder-preferences";
 import { Body, Button, Card, IconButton, ListRow, Missing, Notice, Screen, SectionHeader, TextField, ToggleRow } from "../ui/components";
-import { appConfirm, appError } from "../ui/dialog";
-import { useDirtyExitGuard } from "../ui/dirty-exit";
+import { appConfirm, appError } from "../kit/ui/dialog";
+import { useDirtyExitGuard } from "../kit/ui/dirty-exit";
 import { daysOf, doseAmount } from "../ui/doses";
 import { NamedChoices, ViewOnly } from "../ui/named-choices";
-import { navigateBack } from "../ui/navigation";
+import { navigateBack } from "../kit/ui/navigation";
 import { spacing } from "../ui/theme";
-import { showNotice, showUndo } from "../ui/undo";
+import { showNotice, showUndo } from "../kit/ui/undo";
 
 const WEEKDAYS = tr.doses.weekdays.map((_, at) => 1 << at);
 

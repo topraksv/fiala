@@ -8,9 +8,9 @@
 
 import { create } from "zustand";
 import { tr } from "../i18n/tr";
-import { kv } from "../services/kv";
-import { isNetworkFailure } from "./status";
-import { getSupabase } from "./supabase";
+import { kv } from "../kit/services/kv";
+import { isNetworkFailure } from "../kit/sync/status";
+import { getSupabase } from "../kit/sync/supabase";
 
 export type InviteRole = "editor" | "viewer";
 

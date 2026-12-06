@@ -13,7 +13,7 @@ config.resolver.assetExts.push("wasm");
  */
 const SERVER_ENVIRONMENTS = new Set(["node", "react-server"]);
 
-const SERVER_SQLITE_STUB = path.resolve(__dirname, "src/db/expo-sqlite.server.js");
+const SERVER_SQLITE_STUB = path.resolve(__dirname, "src/kit/db/expo-sqlite.server.js");
 
 /**
  * Supabase's Realtime transport, as supabase-js imports it: it builds one
@@ -21,7 +21,7 @@ const SERVER_SQLITE_STUB = path.resolve(__dirname, "src/db/expo-sqlite.server.js
  * here subscribes, so the stub keeps the transport out of the entry bundle; a
  * feature that does imports the real one lazily, into a chunk of its own.
  */
-const REALTIME_STUB = path.resolve(__dirname, "src/sync/realtime-absent.js");
+const REALTIME_STUB = path.resolve(__dirname, "src/kit/sync/realtime-absent.js");
 
 /**
  * A server render has no database, so its bundle does not carry the driver.

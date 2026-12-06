@@ -8,8 +8,8 @@
 
 import { Platform } from "react-native";
 
-import type { DocumentFileType } from "../db/schema";
-import { bytesOf } from "../sync/photos";
+import type { DocumentFileType } from "../parts/schema";
+import { bytesOf } from "../kit/sync/photos";
 
 /** A document's file, or one the app writes for the person to keep: a backup, an inventory (F4.3, F4.5, F4.10). */
 type FileType = DocumentFileType | "json" | "xlsx" | "zip";

@@ -7,13 +7,13 @@
  */
 
 import { uuidv7 } from "uuidv7";
-import { getSqliteAsync } from "../db/client";
+import { getSqliteAsync } from "../kit/db/client";
 import { deterministicId, naturalKeys } from "../db/ids";
-import { editRow, findRow, fromDbShape, nowIso, writeRows, writeUndoable, type RowsWritten, type RowWrite } from "../db/mutations";
-import type { MemberRole, MOVE_REASONS, PACKAGE_DISPOSITIONS, PACKAGE_UNITS, PERSON_COLORS, PERSON_KINDS } from "../db/schema";
+import { editRow, findRow, fromDbShape, nowIso, writeRows, writeUndoable, type RowsWritten, type RowWrite } from "../kit/db/mutations";
+import type { MemberRole, MOVE_REASONS, PACKAGE_DISPOSITIONS, PACKAGE_UNITS, PERSON_COLORS, PERSON_KINDS } from "../parts/schema";
 import { foldName } from "../domain/boxes";
 import type { ImportedBox } from "../domain/import";
-import { photoColumn, type NewPhoto } from "./photos";
+import { photoColumn, type NewPhoto } from "../kit/data/photos";
 
 export interface ProductFields {
   name: string;

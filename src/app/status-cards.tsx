@@ -11,7 +11,7 @@ import ArrowUp from "lucide-react-native/icons/arrow-up";
 
 import { tr } from "../i18n/tr";
 import { Body, Card, IconButton, ListRow, Screen, Toggle } from "../ui/components";
-import { appError } from "../ui/dialog";
+import { appError } from "../kit/ui/dialog";
 import { layoutFrom, moveCard, readCardLayout, saveCardLayout, type CardLayout, type StatusCard } from "../ui/status-cards";
 import { spacing } from "../ui/theme";
 

@@ -7,7 +7,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { APP } from "../../src/identity";
+import { APP } from "../../src/parts/identity";
 
 const harness = vi.hoisted(() => ({
   open: vi.fn(),
@@ -20,7 +20,7 @@ const harness = vi.hoisted(() => ({
 
 vi.mock("react-native", () => ({ Platform: harness.platform }));
 vi.mock("expo-sqlite", () => ({ openDatabaseAsync: harness.open, deleteDatabaseAsync: harness.deleteDatabase }));
-vi.mock("../../src/services/kv", () => ({
+vi.mock("../../src/kit/services/kv", () => ({
   kv: {
     get: async (key: string) => {
       if (harness.kvFails) throw new Error("keychain locked");
@@ -59,7 +59,7 @@ function fakeDatabase(rows: unknown[][] = []) {
 /** A fresh module: its handle and its transaction queue start empty. */
 async function load() {
   vi.resetModules();
-  return import("../../src/db/client");
+  return import("../../src/kit/db/client");
 }
 
 beforeEach(() => {

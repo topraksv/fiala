@@ -14,19 +14,19 @@ import Trash from "lucide-react-native/icons/trash";
 import { editPerson, renameNamed, setPhoto } from "../../data/cabinet";
 import { useCabinet, useHouseholds, usePeople, useSettings } from "../../data/hooks";
 import { giveHealthConsent, hasHealthConsent } from "../../data/settings";
-import { PERSON_COLORS } from "../../db/schema";
-import { deleteRows, undoRows } from "../../db/mutations";
+import { PERSON_COLORS } from "../../parts/schema";
+import { deleteRows, undoRows } from "../../kit/db/mutations";
 import { parseDays, SOON_DAYS, WARN_DAYS_MAX } from "../../domain/boxes";
 import { tr } from "../../i18n/tr";
 import { Body, Card, ChoiceTile, IconButton, ListRow, Missing, rowsOf, Screen, SectionHeader, useTileColumns } from "../../ui/components";
-import { appConfirm, appError, appPrompt } from "../../ui/dialog";
-import { radioGroupKeys } from "../../ui/keys";
+import { appConfirm, appError, appPrompt } from "../../kit/ui/dialog";
+import { radioGroupKeys } from "../../kit/ui/keys";
 import { PersonMark, ViewOnly } from "../../ui/named-choices";
-import { navigateBack } from "../../ui/navigation";
+import { navigateBack } from "../../kit/ui/navigation";
 import { openCabinet } from "../../ui/cabinet-link";
-import { PhotoField } from "../../ui/photo-field";
+import { PhotoField } from "../../kit/ui/photo-field";
 import { controlSize, personMark, spacing } from "../../ui/theme";
-import { showUndo } from "../../ui/undo";
+import { showUndo } from "../../kit/ui/undo";
 
 const COLORS = [null, ...PERSON_COLORS] as const;
 // The server's bound on both columns (migration 19).

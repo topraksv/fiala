@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { TILE_WIDTH, WEEKDAY_TILE_WIDTH, tabLabelsFit, tileColumns, tooWide } from "../../src/ui/responsive";
+import { TILE_WIDTH, WEEKDAY_TILE_WIDTH, tabLabelsFit, tileColumns, tooWide } from "../../src/kit/ui/responsive";
 
 describe("the floating tab bar's labels", () => {
   // Labels must render once to be measured, so "not measured" reads as fits.

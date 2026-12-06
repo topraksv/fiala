@@ -19,8 +19,8 @@ import { useId } from "react";
 import { View } from "react-native";
 import Svg, { Defs, Mask, Path } from "react-native-svg";
 
-import { DrawStroke, Unfold, useIntro, WrittenName } from "./mark-intro";
-import { lazyArt, MARK_HIDDEN } from "./mark-parts";
+import { DrawStroke, Unfold, useIntro, WrittenName } from "../kit/ui/mark-intro";
+import { lazyArt, MARK_HIDDEN } from "../kit/ui/mark-parts";
 import { brandMark, PALETTES, useTheme } from "./theme";
 
 /** The drawing's width over its height (`ASPECT` in `brand-art.ts`), known before its chunk arrives. */

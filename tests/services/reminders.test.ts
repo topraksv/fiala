@@ -43,7 +43,7 @@ vi.mock("expo-notifications", () => ({
     payloads.push(request.content.data);
   },
 }));
-vi.mock("../../src/services/kv", () => ({
+vi.mock("../../src/kit/services/kv", () => ({
   kv: { get: async (key: string) => phone.stored.get(key) ?? null, set: async (key: string, value: string) => void phone.stored.set(key, value) },
 }));
 vi.mock("../../src/data/cabinet", () => ({

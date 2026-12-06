@@ -57,12 +57,12 @@ vi.mock("react-native", () => ({
     },
   },
 }));
-vi.mock("../../src/db/client", async () => {
+vi.mock("../../src/kit/db/client", async () => {
   const { sqliteClientMock } = await import("../helpers");
   return sqliteClientMock(() => harness.db!);
 });
 vi.mock("expo-crypto", async () => (await import("../helpers")).expoCryptoMock);
-vi.mock("../../src/services/kv", () => {
+vi.mock("../../src/kit/services/kv", () => {
   const reach = (key: string) => {
     if ([...device.failing].some((prefix) => key.startsWith(prefix))) throw new Error("keychain locked");
   };
@@ -101,8 +101,8 @@ vi.mock("../../src/sync/engine", () => ({
     harness.db!.exec("DELETE FROM outbox");
   },
 }));
-vi.mock("../../src/sync/photos", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../src/sync/photos")>()),
+vi.mock("../../src/kit/sync/photos", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../src/kit/sync/photos")>()),
   purgeOwnPhotos: async () => {
     cloud.calls.push("photos:purge");
     if (sync.purgeFails) throw new Error("Failed to fetch");
@@ -114,7 +114,7 @@ vi.mock("../../src/sync/documents", async (importOriginal) => ({
     cloud.calls.push("documents:purge");
   },
 }));
-vi.mock("../../src/sync/supabase", () => {
+vi.mock("../../src/kit/sync/supabase", () => {
   const user = (found: CloudUser) => ({ id: found.id, email: found.email, last_sign_in_at: "2026-09-26T09:00:00.000Z" });
   const client = {
     auth: {
@@ -214,16 +214,16 @@ vi.mock("../../src/sync/supabase", () => {
   };
 });
 
-const { LOCAL_USER_ID, SIGN_OUT_PENDING_CHANGES, useSession } = await import("../../src/auth/session");
-const { VERIFY_COOLDOWN_MS, VERIFY_MAX_FAILURES } = await import("../../src/auth/verification-brake");
+const { LOCAL_USER_ID, SIGN_OUT_PENDING_CHANGES, useSession } = await import("../../src/kit/auth/session");
+const { VERIFY_COOLDOWN_MS, VERIFY_MAX_FAILURES } = await import("../../src/kit/auth/verification-brake");
 const { frozenFrom, isFrozen, readSettings, setAccountFrozen, writeSetting } = await import("../../src/data/settings");
 const { openHousehold, setPhoto } = await import("../../src/data/cabinet");
 const { addDocument } = await import("../../src/data/documents");
-const { deviceId } = await import("../../src/auth/login-history");
-const { lastLogin } = await import("../../src/domain/logins");
-const { kv: harnessKv } = await import("../../src/services/kv");
+const { deviceId } = await import("../../src/kit/auth/login-history");
+const { lastLogin } = await import("../../src/kit/domain/logins");
+const { kv: harnessKv } = await import("../../src/kit/services/kv");
 const { tr } = await import("../../src/i18n/tr");
-const { pulledOnce, useSyncStatus } = await import("../../src/sync/status");
+const { pulledOnce, useSyncStatus } = await import("../../src/kit/sync/status");
 const { migratedDatabase } = await import("../helpers");
 
 const OWNER = "fiala.auth.owner";

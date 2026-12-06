@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { addDaysISO, addMonthsToKey, daysBetweenISO, isISODate, monthCells, monthKeyOf, partOfDay, todayISO } from "../../src/domain/dates";
+import { addDaysISO, addMonthsToKey, daysBetweenISO, isISODate, monthCells, monthKeyOf, partOfDay, todayISO } from "../../src/kit/domain/dates";
 
 describe("dates", () => {
   it("reads a real day and refuses one that is not", () => {

@@ -17,7 +17,7 @@ async function load(os: "web" | "ios") {
   vi.resetModules();
   vi.doMock("react-native", () => ({ Platform: { OS: os } }));
   vi.doMock("expo-secure-store", () => secure);
-  return import("../../src/services/kv");
+  return import("../../src/kit/services/kv");
 }
 
 /** A blocked browser throws on reading `localStorage` itself, which `?.` does not guard. */

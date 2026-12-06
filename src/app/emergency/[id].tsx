@@ -14,12 +14,12 @@ import { useDosePlans, usePeople } from "../../data/hooks";
 import { localDay } from "../../domain/boxes";
 import { runsOn, timesOf } from "../../domain/doses";
 import { tr } from "../../i18n/tr";
-import { shareText } from "../../services/share";
+import { shareText } from "../../kit/services/share";
 import { Body, Button, Card, Missing, Screen, SectionHeader } from "../../ui/components";
-import { appError } from "../../ui/dialog";
+import { appError } from "../../kit/ui/dialog";
 import { doseAmount } from "../../ui/doses";
 import { spacing, type } from "../../ui/theme";
-import { showNotice } from "../../ui/undo";
+import { showNotice } from "../../kit/ui/undo";
 
 export default function EmergencyCardScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();

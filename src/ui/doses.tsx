@@ -14,11 +14,11 @@ import { useDosePlans, usePeople } from "../data/hooks";
 import { formatAmount, formatDay, localDay } from "../domain/boxes";
 import { EVERY_DAY, timesOf } from "../domain/doses";
 import { tr } from "../i18n/tr";
-import type { DoseStatus } from "../db/schema";
-import { undoRows } from "../db/mutations";
+import type { DoseStatus } from "../parts/schema";
+import { undoRows } from "../kit/db/mutations";
 import { AddPrompt, Button, Card, ListRow, SectionHeader } from "./components";
-import { appError } from "./dialog";
-import { showUndo } from "./undo";
+import { appError } from "../kit/ui/dialog";
+import { showUndo } from "../kit/ui/undo";
 import { spacing } from "./theme";
 
 /** A plan's days as a reader says them: every day, or the days by name. */

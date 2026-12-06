@@ -24,7 +24,7 @@ export function migratedDatabase(): DatabaseSync {
 type Bind = (string | number | null)[];
 
 /**
- * The `src/db/client` surface over a real `node:sqlite` database, so the write
+ * The `src/kit/db/client` surface over a real `node:sqlite` database, so the write
  * layer, its SQL and Drizzle's queries run as the app runs them; only the
  * driver underneath is Node's.
  *

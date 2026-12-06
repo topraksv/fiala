@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { sourceFiles } from "../source-corpus";
-import { PERSON_COLORS } from "../../src/db/schema";
+import { PERSON_COLORS } from "../../src/parts/schema";
 import {
   alpha,
   composite,
@@ -222,8 +222,8 @@ describe("the floating tab bar", () => {
 describe("theme.ts holds the only literals", () => {
   // `brand-art.ts` is generated from the brand kit: its widths are pen weights
   // in the drawing's own viewBox units, not sizes on a screen.
-  // The family's core theme (`src/ui/kit/theme.ts`) is this file's other half.
-  const sources = sourceFiles("src", { atLeast: 60 }).filter((path) => ![join("src", "ui", "theme.ts"), join("src", "ui", "kit", "theme.ts"), join("src", "ui", "brand-art.ts")].includes(path));
+  // The family's core theme (`src/kit/ui/theme.ts`) is this file's other half.
+  const sources = sourceFiles("src", { atLeast: 60 }).filter((path) => ![join("src", "ui", "theme.ts"), join("src", "kit", "ui", "theme.ts"), join("src", "ui", "brand-art.ts")].includes(path));
 
   // A pair of hex digits appended to a palette colour is an alpha channel; a
   // quoted pair alone is not, or every "01" and "20" in a parser would be one.

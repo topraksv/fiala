@@ -10,7 +10,7 @@ const cloud = {
 
 vi.mock("react-native", () => ({ Platform: { OS: "ios" } }));
 vi.mock("expo-constants", () => ({ default: { expoConfig: { version: "1.0.0" } } }));
-vi.mock("../../src/sync/supabase", () => ({
+vi.mock("../../src/kit/sync/supabase", () => ({
   getSupabase: () =>
     cloud.configured
       ? {
@@ -26,7 +26,7 @@ vi.mock("../../src/sync/supabase", () => ({
       : null,
 }));
 
-const { sendFeedback } = await import("../../src/services/feedback");
+const { sendFeedback } = await import("../../src/kit/services/feedback");
 
 const report = { category: "functional" as const, message: "  Süt işaretlenmiyor  ", images: ["data:image/jpeg;base64,QUJD"] };
 

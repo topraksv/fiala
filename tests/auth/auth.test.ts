@@ -8,9 +8,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { friendlyAuthError } from "../../src/auth/auth-errors";
-import { deviceId, loadPreviousLogin, recordSuccessfulLogin, startLoginHistory, type LoginHistoryStorage } from "../../src/auth/login-history";
-import { APP } from "../../src/identity";
+import { friendlyAuthError } from "../../src/kit/auth/auth-errors";
+import { deviceId, loadPreviousLogin, recordSuccessfulLogin, startLoginHistory, type LoginHistoryStorage } from "../../src/kit/auth/login-history";
+import { APP } from "../../src/parts/identity";
 import { tr } from "../../src/i18n/tr";
 
 function memoryStorage(values = new Map<string, string>()): LoginHistoryStorage {

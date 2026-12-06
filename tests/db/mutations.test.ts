@@ -9,12 +9,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const harness = vi.hoisted(() => ({ db: null as DatabaseSync | null }));
 
-vi.mock("../../src/db/client", async () => {
+vi.mock("../../src/kit/db/client", async () => {
   const { sqliteClientMock } = await import("../helpers");
   return sqliteClientMock(() => harness.db!);
 });
 
-const { deleteRows, editRow, findRow, fromDbShape, nowIso, onLocalWrite, pendingOutboxCount, readLiveRow, resetLocalWorkspace, undoRows, writeRows } = await import("../../src/db/mutations");
+const { deleteRows, editRow, findRow, fromDbShape, nowIso, onLocalWrite, pendingOutboxCount, readLiveRow, resetLocalWorkspace, undoRows, writeRows } = await import("../../src/kit/db/mutations");
 const { migratedDatabase } = await import("../helpers");
 
 const ID = "019f6bba-2c65-7ea8-a6c9-96d891155e01";

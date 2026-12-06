@@ -15,10 +15,10 @@ import { editProduct, type CabinetProduct } from "../data/cabinet";
 import { useHouseholds, useShownCabinet } from "../data/hooks";
 import { isEmpty, isLow } from "../domain/boxes";
 import { tr } from "../i18n/tr";
-import { shareText } from "../services/share";
+import { shareText } from "../kit/services/share";
 import { Card, EmptyState, IconButton, ListRow, ReadFailed, Screen, SectionHeader } from "../ui/components";
-import { appError } from "../ui/dialog";
-import { showNotice, showUndo } from "../ui/undo";
+import { appError } from "../kit/ui/dialog";
+import { showNotice, showUndo } from "../kit/ui/undo";
 
 const titleOf = (product: CabinetProduct) => tr.common.joined(product.name, product.strength ?? undefined);
 

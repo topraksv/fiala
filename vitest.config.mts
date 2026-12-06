@@ -12,11 +12,11 @@ export default defineConfig({
       // here — their rules are owned by contract tests, not by line counts.
       // The write layer and its ids are named alone: the rest of `src/db`
       // opens the native driver or imports `.sql`, which Vitest cannot load.
-      include: ["src/domain/**/*.ts", "src/data/**/*.ts", "src/db/mutations.ts", "src/db/ids.ts", "src/auth/**/*.ts", "src/sync/**/*.ts"],
+      include: ["src/domain/**/*.ts", "src/data/**/*.ts", "src/db/ids.ts", "src/auth/**/*.ts", "src/sync/**/*.ts", "src/kit/domain/**/*.ts", "src/kit/data/**/*.ts", "src/kit/db/mutations.ts", "src/kit/auth/**/*.ts", "src/kit/sync/**/*.ts", "src/parts/sync-parts.ts", "src/parts/write-parts.ts", "src/parts/reset-parts.ts"],
       // React's binding over the live stores: one hook call per store, and
       // what it would decide is `live-query.ts`, which is gated. `supabase.ts`
       // only builds the client, which every test replaces.
-      exclude: ["src/data/hooks.ts", "src/sync/supabase.ts"],
+      exclude: ["src/data/hooks.ts", "src/kit/sync/supabase.ts"],
       reportsDirectory: "coverage",
       reporter: ["text", "json-summary"],
       thresholds: {

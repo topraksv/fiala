@@ -8,8 +8,8 @@ import { describe, expect, it, vi } from "vitest";
 const kv = vi.hoisted(() => new Map<string, string>());
 
 // The pure rules never reach the server; the client is mocked only to keep react-native out.
-vi.mock("../../src/sync/supabase", () => ({ getSupabase: () => null }));
-vi.mock("../../src/services/kv", () => ({
+vi.mock("../../src/kit/sync/supabase", () => ({ getSupabase: () => null }));
+vi.mock("../../src/kit/services/kv", () => ({
   kv: {
     get: async (key: string) => kv.get(key) ?? null,
     set: async (key: string, value: string) => void kv.set(key, value),

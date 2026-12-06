@@ -1,7 +1,7 @@
 import { getTableColumns, getTableName } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
-import { outbox, SYNCED_TABLES } from "../../src/db/schema";
+import { outbox, SYNCED_TABLES } from "../../src/parts/schema";
 import { migratedDatabase } from "../helpers";
 
 /**

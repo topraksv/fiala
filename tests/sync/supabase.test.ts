@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { APP } from "../../src/identity";
+import { APP } from "../../src/parts/identity";
 
 const harness = vi.hoisted(() => {
   const callbacks: ((event: string, session: unknown) => void)[] = [];
@@ -30,7 +30,7 @@ async function load(env: { url?: string; key?: string } = { url: "https://exampl
   harness.callbacks.length = 0;
   vi.stubEnv("EXPO_PUBLIC_SUPABASE_URL", env.url ?? "");
   vi.stubEnv("EXPO_PUBLIC_SUPABASE_ANON_KEY", env.key ?? "");
-  const module = await import("../../src/sync/supabase");
+  const module = await import("../../src/kit/sync/supabase");
   const { createClient } = await import("@supabase/supabase-js");
   vi.mocked(createClient).mockClear();
   return { ...module, createClient: vi.mocked(createClient) };

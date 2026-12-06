@@ -28,7 +28,7 @@ import { useDoseAnswers, useDosePlans, useHouseholds, usePeople, useShownCabinet
 import { OPENED_SOON_DAYS, SOON_DAYS, expiryState, formatAmount, formatDay, inView, isEmpty, isLow, lastOpenDay, localDay, type BoxView, type ExpiryState } from "../../domain/boxes";
 import { dosesOfDay, type DayDose } from "../../domain/doses";
 import { tr } from "../../i18n/tr";
-import { canScan } from "../../services/barcode-scan";
+import { canScan } from "../../kit/services/barcode-scan";
 import { Attention } from "../../ui/attention";
 import { openCabinet } from "../../ui/cabinet-link";
 import { ActionTile, Body, Button, Card, CountTile, EmptyState, IconButton, ListRow, Notice, ReadFailed, Screen, SectionHeader, TileGrid } from "../../ui/components";
@@ -38,7 +38,7 @@ import { answerWithUndo } from "../../ui/doses";
 import { useNotices } from "../../ui/notices";
 import { readCardLayout, layoutFrom, type CardLayout, type StatusCard } from "../../ui/status-cards";
 import { spacing, type, useTheme } from "../../ui/theme";
-import { FirstRunTour } from "../../ui/tour";
+import { FirstRunTour } from "../../kit/ui/tour";
 import { WorkspaceGrid } from "../../ui/workspace-layout";
 
 type Held = { product: CabinetProduct; box: CabinetBox };

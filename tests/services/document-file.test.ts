@@ -18,7 +18,7 @@ const device = vi.hoisted(() => ({
 }));
 
 vi.mock("react-native", () => ({ Platform: { get OS() { return device.os; } } }));
-vi.mock("../../src/sync/photos", () => ({ bytesOf: (base64: string) => new Uint8Array(Buffer.from(base64, "base64")) }));
+vi.mock("../../src/kit/sync/photos", () => ({ bytesOf: (base64: string) => new Uint8Array(Buffer.from(base64, "base64")) }));
 vi.mock("expo-file-system", () => ({
   Paths: { cache: "cache:" },
   File: class {

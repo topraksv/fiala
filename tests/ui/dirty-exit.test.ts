@@ -12,10 +12,10 @@ const confirm = vi.fn<(title: string, message: string, label: string) => Promise
 vi.mock("react-native", () => ({ Platform: { OS: "ios" } }));
 vi.mock("expo-router", () => ({ useIsFocused: vi.fn(), useNavigation: vi.fn() }));
 vi.mock("expo-router/react-navigation", () => ({ usePreventRemove: vi.fn() }));
-vi.mock("../../src/ui/dialog", () => ({ appConfirm: (...args: [string, string, string]) => confirm(...args) }));
-vi.mock("../../src/ui/navigation", () => ({ registerDirtyExitFallback: vi.fn() }));
+vi.mock("../../src/kit/ui/dialog", () => ({ appConfirm: (...args: [string, string, string]) => confirm(...args) }));
+vi.mock("../../src/kit/ui/navigation", () => ({ registerDirtyExitFallback: vi.fn() }));
 
-const { confirmDiscard } = await import("../../src/ui/dirty-exit");
+const { confirmDiscard } = await import("../../src/kit/ui/dirty-exit");
 
 const root = join(import.meta.dirname, "..", "..");
 const read = (path: string) => readFileSync(join(root, path), "utf8");
@@ -59,7 +59,7 @@ describe("confirmDiscard", () => {
 const panels = readdirSync(join(root, "src/ui"))
   .filter((file) => file.endsWith(".tsx"))
   .map((file) => `src/ui/${file}`)
-  .filter((path) => path !== "src/ui/dirty-exit.ts" && read(path).includes("confirmDiscard("));
+  .filter((path) => path !== "src/kit/ui/dirty-exit.ts" && read(path).includes("confirmDiscard("));
 
 describe("the draft guard's wiring", () => {
   for (const path of panels) {

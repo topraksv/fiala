@@ -5,14 +5,14 @@ import { useEffect, useState } from "react";
 import { View } from "react-native";
 import Eraser from "lucide-react-native/icons/eraser";
 
-import { useSession } from "../auth/session";
-import { countDataReset, resetData } from "../data/reset";
-import { HELD_HINT, heldScopes, RESET_SCOPES, type ResetScope } from "../data/reset-parts";
+import { useSession } from "../kit/auth/session";
+import { countDataReset, resetData } from "../kit/data/reset";
+import { HELD_HINT, heldScopes, RESET_SCOPES, type ResetScope } from "../parts/reset-parts";
 import { tr } from "../i18n/tr";
 import { Body, Button, Card, Divider, Screen, ToggleRow } from "../ui/components";
-import { appConfirm, appError, appPrompt } from "../ui/dialog";
+import { appConfirm, appError, appPrompt } from "../kit/ui/dialog";
 import { spacing } from "../ui/theme";
-import { showNotice } from "../ui/undo";
+import { showNotice } from "../kit/ui/undo";
 
 export default function DataResetScreen() {
   const verifyPassword = useSession((s) => s.verifyPassword);

@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { NAME } from "../../src/identity";
+import { NAME } from "../../src/parts/identity";
 import { feedbackSubject } from "../../supabase/functions/send-feedback/subject";
 import {
   FEEDBACK_CATEGORIES,
@@ -13,7 +13,7 @@ import {
   FEEDBACK_MESSAGE_MIN,
   feedbackMessageRejection,
   isFeedbackCategory,
-} from "../../src/domain/feedback";
+} from "../../src/kit/domain/feedback";
 
 describe("a feedback report", () => {
   it("offers the shared repair vocabulary and nothing else", () => {

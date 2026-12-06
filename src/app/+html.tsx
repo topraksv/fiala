@@ -1,10 +1,10 @@
 import { ScrollViewStyleReset, useServerDocumentContext } from "expo-router/html";
 import type { PropsWithChildren } from "react";
 
-import { contentSecurityPolicy } from "../domain/web-security";
+import { contentSecurityPolicy } from "../kit/domain/web-security";
 import { tr } from "../i18n/tr";
-import { APP, NAME, SOCIAL_CARD } from "../identity";
-import { focusRingCss } from "../ui/focus-ring";
+import { APP, NAME, SOCIAL_CARD } from "../parts/identity";
+import { focusRingCss } from "../kit/ui/focus-ring";
 import { APPEARANCE_KEYS, DEFAULT_PALETTE_ID, PALETTES } from "../ui/theme";
 
 const GROUNDS = Object.fromEntries(

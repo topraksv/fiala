@@ -7,7 +7,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { useFocusEffect } from "expo-router";
 
-import { useSession } from "../auth/session";
+import { useSession } from "../kit/auth/session";
 import { useCabinet, useHouseholdEvents } from "../data/hooks";
 import type { HouseholdEvent } from "../data/cabinet";
 import { pastReminders, type Reminder } from "../domain/reminders";

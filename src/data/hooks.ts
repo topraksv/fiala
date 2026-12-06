@@ -1,8 +1,8 @@
 /** React's side of the live stores; what they decide lives in `live-query.ts`. */
 
 import { useMemo, useSyncExternalStore } from "react";
-import { liveStore, type LiveStore } from "./live-query";
-import { useSession } from "../auth/session";
+import { liveStore, type LiveStore } from "../kit/data/live-query";
+import { useSession } from "../kit/auth/session";
 import { readActivity, readCabinet, readHouseholdEvents, readChanges, readHouseholds, readMoves, readNamed, readPeople, writes } from "./cabinet";
 import { readDocuments } from "./documents";
 import { readDoseAnswers, readDosePlans } from "./doses";

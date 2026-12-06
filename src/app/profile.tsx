@@ -13,7 +13,7 @@ import { useHouseholds, useLocations, usePeople, useSettings } from "../data/hoo
 import { chooseProfile, profileChoice, type ProfileChoice } from "../data/settings";
 import { tr } from "../i18n/tr";
 import { Body, Screen } from "../ui/components";
-import { appError } from "../ui/dialog";
+import { appError } from "../kit/ui/dialog";
 import { NamedChoices } from "../ui/named-choices";
 import { spacing } from "../ui/theme";
 

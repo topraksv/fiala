@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { SessionEpoch, SessionEpochCancelledError } from "../../src/sync/session-epoch";
+import { SessionEpoch, SessionEpochCancelledError } from "../../src/kit/sync/session-epoch";
 
 describe("the session epoch", () => {
   it("aborts one account's epoch when another account starts", () => {

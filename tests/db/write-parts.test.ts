@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { asStored, unmade } from "../../src/db/write-parts";
+import { asStored, unmade } from "../../src/parts/write-parts";
 
 const ID = "019f6bba-2c65-7ea8-a6c9-96d891155e01";
 

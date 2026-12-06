@@ -5,7 +5,7 @@
  * button, and a Durum without it would have no way in.
  */
 
-import { kv } from "../services/kv";
+import { kv } from "../kit/services/kv";
 
 export const STATUS_CARDS = ["doses", "lists", "expired", "soon", "opened", "stock", "undated", "boxes", "people", "recent"] as const;
 export type StatusCard = (typeof STATUS_CARDS)[number];

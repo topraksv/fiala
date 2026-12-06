@@ -10,7 +10,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const harness = vi.hoisted(() => ({ db: null as DatabaseSync | null }));
 
-vi.mock("../../src/db/client", async () => {
+vi.mock("../../src/kit/db/client", async () => {
   const { sqliteClientMock } = await import("../helpers");
   return sqliteClientMock(() => harness.db!);
 });
@@ -19,7 +19,7 @@ vi.mock("expo-crypto", async () => (await import("../helpers")).expoCryptoMock);
 
 const { addDocument, archiveDocuments, byteSizeOf, chosenFor, deleteDocuments, DOCUMENT_BYTES, editDocument, fileTypeOf, linkDocument, movableBy, moveDocument, readDocumentFile, readDocuments, readersOf } = await import("../../src/data/documents");
 const { addNamed, addPackage, moveBox, openHousehold } = await import("../../src/data/cabinet");
-const { undoRows } = await import("../../src/db/mutations");
+const { undoRows } = await import("../../src/kit/db/mutations");
 const { migratedDatabase } = await import("../helpers");
 
 const PDF = Buffer.from("%PDF-1.7 reçete").toString("base64");

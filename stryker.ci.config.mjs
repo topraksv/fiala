@@ -24,15 +24,15 @@ import { resolve } from "node:path";
  * that every runner reaches in under a minute, enough to prove the runner
  * still kills mutants.
  */
-const SENTINEL_SCOPE = ["src/domain/feedback.ts", "src/domain/names.ts", "src/domain/dates.ts"];
+const SENTINEL_SCOPE = ["src/kit/domain/feedback.ts", "src/kit/domain/names.ts", "src/kit/domain/dates.ts"];
 
 // `src/data/hooks.ts` is React glue over the repository and stays out.
-const MUTATION_RELEVANT = /^src\/(?:domain|data|db|sync|auth|services)\/.*\.(?:[cm]?js|tsx?)$/;
+const MUTATION_RELEVANT = /^src\/(?:(?:kit\/)?(?:domain|data|db|sync|auth|services)\/.*\.(?:[cm]?js|tsx?)|parts\/(?:sync|write|reset)-parts\.ts)$/;
 
 // Files in that scope with no logic to mutate: generated migrations; the schema and its shared tables,
 // whose mutants are all static and test a mirror of what Postgres enforces;
 // server and web stand-ins that only throw.
-const MUTATION_EXCLUDED = /^src\/(?:db\/(?:migrations\/|schema\.ts$|sync-tables\.ts$|expo-sqlite\.server\.js$)|data\/hooks\.ts$|sync\/realtime-absent\.js$)/;
+const MUTATION_EXCLUDED = /^src\/(?:db\/migrations\/|kit\/db\/(?:sync-tables\.ts|expo-sqlite\.server\.js)$|data\/hooks\.ts$|kit\/sync\/realtime-absent\.js$)/;
 
 // Everything below is the same file in both repositories.
 

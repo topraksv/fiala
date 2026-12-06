@@ -2,7 +2,7 @@
 // statement must be reported with a reason the review flow can act on, never half-read.
 import { deflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { MAX_PDF_BYTES, extractPdfText } from "../../src/services/pdf-text";
+import { MAX_PDF_BYTES, extractPdfText } from "../../src/kit/services/pdf-text";
 
 function makePdf(
   lines: string[],

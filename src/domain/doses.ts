@@ -5,7 +5,7 @@
  * is at 08:00 wherever the phone is.
  */
 
-import type { DoseStatus } from "../db/schema";
+import type { DoseStatus } from "../parts/schema";
 import { localDay } from "./boxes";
 
 /** All seven weekdays, Monday's bit first. */

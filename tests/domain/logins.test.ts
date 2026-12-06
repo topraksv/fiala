@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { LOGIN_KEY_PREFIX, deviceFromAgent, deviceLogins, deviceName, lastLogin } from "../../src/domain/logins";
+import { LOGIN_KEY_PREFIX, deviceFromAgent, deviceLogins, deviceName, lastLogin } from "../../src/kit/domain/logins";
 
 const row = (device: string, login: unknown) => ({ key: LOGIN_KEY_PREFIX + device, value: JSON.stringify(login) });
 

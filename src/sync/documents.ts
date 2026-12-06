@@ -8,13 +8,13 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { getSqliteAsync } from "../db/client";
-import { nowIso } from "../db/mutations";
-import type { DocumentFileType } from "../db/schema";
+import { getSqliteAsync } from "../kit/db/client";
+import { nowIso } from "../kit/db/mutations";
+import type { DocumentFileType } from "../parts/schema";
 import { fileTypeOf } from "../data/documents";
-import { isUuidShaped } from "./merge-policy";
-import { aside, base64OfBlob, bytesOf, checkActive, forgetStaleClues, refusedForGood, setAside } from "./photos";
-import { getSupabase } from "./supabase";
+import { isUuidShaped } from "../kit/sync/merge-policy";
+import { aside, base64OfBlob, bytesOf, checkActive, forgetStaleClues, refusedForGood, setAside } from "../kit/sync/photos";
+import { getSupabase } from "../kit/sync/supabase";
 
 const BUCKET = "documents";
 const FILE = { pdf: ["pdf", "application/pdf"], jpeg: ["jpg", "image/jpeg"] } as const satisfies Record<DocumentFileType, readonly [string, string]>;

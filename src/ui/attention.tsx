@@ -11,7 +11,7 @@ import HousePlus from "lucide-react-native/icons/house-plus";
 
 import { tr } from "../i18n/tr";
 import { useOffers } from "../sync/sharing";
-import { useSyncStatus } from "../sync/status";
+import { useSyncStatus } from "../kit/sync/status";
 import { Card, ListRow, SectionHeader } from "./components";
 import { useTheme } from "./theme";
 

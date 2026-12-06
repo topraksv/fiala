@@ -7,16 +7,16 @@ import { tr } from "../i18n/tr";
 import type { ReactNode } from "react";
 import type { Pill } from "./expiry-pill";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
-import { Press } from "./press";
-import { interactionBleed, interactionSurface } from "./interaction";
+import { Press } from "../kit/ui/press";
+import { interactionBleed, interactionSurface } from "../kit/ui/interaction";
 import Search from "lucide-react-native/icons/search";
-import { FOCUS_BOX } from "./focus-ring";
+import { FOCUS_BOX } from "../kit/ui/focus-ring";
 import ChevronDown from "lucide-react-native/icons/chevron-down";
-import { radioGroupKeys } from "./keys";
+import { radioGroupKeys } from "../kit/ui/keys";
 import Plus from "lucide-react-native/icons/plus";
-import { Body, Button, Card, CheckMark, TextField, Toggle, cardEdge, radioChoice, rowsOf, useTileColumns } from "./kit/components";
+import { Body, Button, Card, CheckMark, TextField, Toggle, cardEdge, radioChoice, rowsOf, useTileColumns } from "../kit/ui/components";
 
-export * from "./kit/components";
+export * from "../kit/ui/components";
 
 /**
  * The soft square an icon sits in, on a card heading and at the head of every row: the brand's soft fill,

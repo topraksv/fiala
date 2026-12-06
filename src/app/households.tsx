@@ -17,7 +17,7 @@ import { useHouseholds } from "../data/hooks";
 import { chooseHousehold } from "../data/settings";
 import { tr } from "../i18n/tr";
 import { Body, Button, Card, IconButton, ListRow, Screen } from "../ui/components";
-import { appError, appPrompt } from "../ui/dialog";
+import { appError, appPrompt } from "../kit/ui/dialog";
 import { PersonMark } from "../ui/named-choices";
 import { spacing } from "../ui/theme";
 

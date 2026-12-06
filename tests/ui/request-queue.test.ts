@@ -11,7 +11,7 @@ import {
   enqueueRequest,
   presenterOf,
   type RequestQueue,
-} from "../../src/ui/request-queue";
+} from "../../src/kit/ui/request-queue";
 
 interface Request<T> {
   id: string;

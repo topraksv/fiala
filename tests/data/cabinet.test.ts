@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const harness = vi.hoisted(() => ({ db: null as DatabaseSync | null }));
 
-vi.mock("../../src/db/client", async () => {
+vi.mock("../../src/kit/db/client", async () => {
   const { sqliteClientMock } = await import("../helpers");
   return sqliteClientMock(() => harness.db!);
 });
@@ -16,9 +16,9 @@ vi.mock("../../src/db/client", async () => {
 vi.mock("expo-crypto", async () => (await import("../helpers")).expoCryptoMock);
 
 const { addNamed, addPackage, addTo, correctTo, deleteBoxes, editBoxes, editPerson, editProduct, findProduct, hasBox, importBoxes, moveBox, openHousehold, readCabinet, readHouseholds, removeMember, setMemberRole, writes, readActivity, readChanges, readHouseholdEvents, readMoves, readNamed, readPeople, remainingMilli, renameNamed, setPhoto, tagProduct, takeFrom } = await import("../../src/data/cabinet");
-const { deleteRows, undoRows } = await import("../../src/db/mutations");
+const { deleteRows, undoRows } = await import("../../src/kit/db/mutations");
 const { migratedDatabase } = await import("../helpers");
-const { readPhoto } = await import("../../src/data/photos");
+const { readPhoto } = await import("../../src/kit/data/photos");
 
 const PAROL = { name: "Parol", strength: "500 mg", gtin: "8699546090112" };
 const PHOTO = { data: "data:image/jpeg;base64,RlVMTA==", thumb: "data:image/jpeg;base64,VEhVTUI=" };

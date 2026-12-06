@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 
 const navigated = vi.hoisted(() => [] as string[]);
 vi.mock("expo-router", () => ({ router: { navigate: (to: string) => void navigated.push(to) } }));
-vi.mock("../../src/services/kv", () => {
+vi.mock("../../src/kit/services/kv", () => {
   const stored = new Map<string, string>();
   return { kv: { get: async (key: string) => stored.get(key) ?? null, set: async (key: string, value: string) => void stored.set(key, value) } };
 });

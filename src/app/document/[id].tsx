@@ -25,27 +25,27 @@ import Unlink from "lucide-react-native/icons/unlink";
 import { addNamed } from "../../data/cabinet";
 import { archiveDocuments, chosenFor, deleteDocuments, editDocument, linkDocument, movableBy, moveDocument, readersOf, type CabinetDocument, type DocumentFields } from "../../data/documents";
 import { useCabinet, useDocuments, useHouseholds, usePeople } from "../../data/hooks";
-import { undoRows } from "../../db/mutations";
+import { undoRows } from "../../kit/db/mutations";
 import { formatDay, matchesSearch, parseDay } from "../../domain/boxes";
 import { leafletOf, type Leaflet } from "../../domain/leaflet";
 import { tr } from "../../i18n/tr";
 import { openingTab, shareDocument, showPdf } from "../../services/document-file";
 import { fetchDocumentFile } from "../../sync/documents";
-import { bytesOf } from "../../sync/photos";
+import { bytesOf } from "../../kit/sync/photos";
 import { Body, Button, Card, IconButton, ListRow, Missing, Screen, SectionHeader, TextField } from "../../ui/components";
-import { appConfirm, appError, appPrompt } from "../../ui/dialog";
+import { appConfirm, appError, appPrompt } from "../../kit/ui/dialog";
 import { documentTitle, KINDS, LeafletSections, Tiles } from "../../ui/documents";
 import { NamedChoices, ViewOnly } from "../../ui/named-choices";
-import { navigateBack } from "../../ui/navigation";
-import { RefusedFile } from "../../ui/photo-field";
-import { PhotoViewer } from "../../ui/photo-viewer";
-import { Press } from "../../ui/press";
+import { navigateBack } from "../../kit/ui/navigation";
+import { RefusedFile } from "../../kit/ui/photo-field";
+import { PhotoViewer } from "../../kit/ui/photo-viewer";
+import { Press } from "../../kit/ui/press";
 import { photoPreview, radius, spacing, useTheme } from "../../ui/theme";
-import { showUndo } from "../../ui/undo";
+import { showUndo } from "../../kit/ui/undo";
 
 /** A PDF's leaflet sections, or none. The reader and its inflater are loaded on the tap, out of every other page's bytes. */
 async function leafletIn(base64: string): Promise<Leaflet | null> {
-  const { extractPdfText } = await import("../../services/pdf-text");
+  const { extractPdfText } = await import("../../kit/services/pdf-text");
   const text = await extractPdfText(bytesOf(base64));
   return text.ok ? leafletOf(text.text) : null;
 }

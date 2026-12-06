@@ -2,9 +2,9 @@
 
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("../../src/db/mutations", () => ({ nowIso: () => "2026-12-06T10:00:00.000Z" }));
+vi.mock("../../src/kit/db/mutations", () => ({ nowIso: () => "2026-12-06T10:00:00.000Z" }));
 
-const { CONTAINER, pulledRows, SETTLE } = await import("../../src/sync/sync-parts");
+const { CONTAINER, pulledRows, SETTLE } = await import("../../src/parts/sync-parts");
 type Sqlite = Parameters<typeof pulledRows>[0];
 
 function recorder() {

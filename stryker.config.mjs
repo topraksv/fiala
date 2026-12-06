@@ -3,7 +3,7 @@
  * `scripts/stryker-vitest-files.mjs`, which says why.
  */
 export default {
-  mutate: ["src/domain/**/*.ts"],
+  mutate: ["src/domain/**/*.ts", "src/kit/domain/**/*.ts"],
   ignorePatterns: ["/android/**", "/ios/**", "/dist/**", "/dist-e2e/**", "/.expo/**", "/.claude/**", "/docs/**", "/coverage/**", "/playwright-report/**", "/test-results/**", "/reports/**"],
   plugins: ["@stryker-mutator/vitest-runner", "./scripts/stryker-vitest-files.mjs"],
   testRunner: "vitest-files",

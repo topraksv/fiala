@@ -7,15 +7,15 @@ import CloudCheck from "lucide-react-native/icons/cloud-check";
 import RefreshCw from "lucide-react-native/icons/refresh-cw";
 import X from "lucide-react-native/icons/x";
 
-import { useSession } from "../auth/session";
+import { useSession } from "../kit/auth/session";
 import { tr } from "../i18n/tr";
-import { dismissDeadLetter, readDeadLetters, retryDeadLetter, type DeadLetter } from "../sync/dead-letters";
+import { dismissDeadLetter, readDeadLetters, retryDeadLetter, type DeadLetter } from "../kit/sync/dead-letters";
 import { syncNow } from "../sync/engine";
-import { useSyncStatus } from "../sync/status";
+import { useSyncStatus } from "../kit/sync/status";
 import { Body, Button, Card, EmptyState, IconButton, Screen } from "../ui/components";
-import { appConfirm, appError } from "../ui/dialog";
+import { appConfirm, appError } from "../kit/ui/dialog";
 import { spacing } from "../ui/theme";
-import { showNotice } from "../ui/undo";
+import { showNotice } from "../kit/ui/undo";
 
 export default function SyncIssuesScreen() {
   const userId = useSession((s) => s.userId);

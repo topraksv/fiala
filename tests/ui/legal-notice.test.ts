@@ -35,7 +35,7 @@ describe("the privacy notice", () => {
   });
 
   it("is one body in two frames, so the copy read before consent is the copy Ayarlar shows", () => {
-    for (const file of ["src/app/privacy.tsx", "src/ui/legal-notice.tsx"]) expect(read(file), file).toContain("<LegalNoticeBody");
+    for (const file of ["src/app/privacy.tsx", "src/kit/ui/legal-notice.tsx"]) expect(read(file), file).toContain("<LegalNoticeBody");
     expect(read("src/app/privacy.tsx")).not.toContain("tr.legal.");
   });
 
@@ -45,8 +45,8 @@ describe("the privacy notice", () => {
     expect(signIn).toContain("<LegalConsentControl");
     // Consent belongs to the attempt: the form holds it, and a mode switch drops it.
     expect(signIn).toMatch(/useState\(false\)[\s\S]*consented/);
-    expect(read("src/auth/session.ts")).not.toMatch(/consented/);
-    const notice = read("src/ui/legal-notice.tsx");
+    expect(read("src/kit/auth/session.ts")).not.toMatch(/consented/);
+    const notice = read("src/kit/ui/legal-notice.tsx");
     expect(notice.indexOf("tr.legal.consentLabel")).toBeGreaterThan(notice.indexOf("<LegalNoticeBody />"));
     expect(tr.legal.signUpNotice).toMatch(/hesap oluşturduğunda/i);
   });
@@ -63,7 +63,7 @@ describe("the privacy notice", () => {
   });
 
   it("letters the Article 11 rights as the statute does", () => {
-    expect(read("src/ui/legal-notice.tsx")).toContain('["a", "b", "c", "ç", "d", "e", "f", "g"]');
+    expect(read("src/kit/ui/legal-notice.tsx")).toContain('["a", "b", "c", "ç", "d", "e", "f", "g"]');
     expect(tr.legal.rights).toHaveLength(8);
   });
 
@@ -79,7 +79,7 @@ describe("the privacy notice", () => {
 
   it("names every party the code sends data to, and where the store is", () => {
     const hosts = new Set<string>();
-    for (const file of ["src/app/+html.tsx", "src/domain/web-security.ts"]) {
+    for (const file of ["src/app/+html.tsx", "src/kit/domain/web-security.ts"]) {
       for (const [, host] of read(file).matchAll(/https:\/\/([A-Za-z0-9.-]+\.[a-z]{2,})/g)) hosts.add(host!);
     }
     expect(hosts.size, "discovery stopped finding the URLs").toBeGreaterThanOrEqual(1);

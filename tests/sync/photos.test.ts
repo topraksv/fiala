@@ -2,11 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 
 // The pure rules never reach the server; the database is a stub answering one read.
 const sqlite = vi.hoisted(() => ({ getAllAsync: vi.fn(async (_sql: string): Promise<{ row_id: string }[]> => []) }));
-vi.mock("../../src/db/client", () => ({ getSqliteAsync: async () => sqlite }));
-vi.mock("../../src/sync/supabase", () => ({ getSupabase: () => null }));
+vi.mock("../../src/kit/db/client", () => ({ getSqliteAsync: async () => sqlite }));
+vi.mock("../../src/kit/sync/supabase", () => ({ getSupabase: () => null }));
 
-const { FILE_TABLES } = await import("../../src/db/schema");
-const { refuse, refusedFiles, refusedForGood, rememberRefused } = await import("../../src/sync/photos");
+const { FILE_TABLES } = await import("../../src/parts/schema");
+const { refuse, refusedFiles, refusedForGood, rememberRefused } = await import("../../src/kit/sync/photos");
 
 describe("refusedForGood", () => {
   it("tells a photo refused for good from a token Storage would take once renewed", () => {

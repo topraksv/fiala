@@ -21,21 +21,21 @@ import { addNamed } from "../data/cabinet";
 import { addDocument, byteSizeOf, DOCUMENT_BYTES, fileTypeOf, type NewDocumentFile } from "../data/documents";
 import { usePeople, useSettings } from "../data/hooks";
 import { giveHealthConsent, hasHealthConsent, profileChoice } from "../data/settings";
-import type { DocumentKind } from "../db/schema";
+import type { DocumentKind } from "../parts/schema";
 import { parseDay } from "../domain/boxes";
 import { tr } from "../i18n/tr";
-import { UserFacingError } from "../domain/user-error";
-import { readPickedBytes } from "../services/picked-file";
-import { base64Of } from "../sync/photos";
+import { UserFacingError } from "../kit/domain/user-error";
+import { readPickedBytes } from "../kit/services/picked-file";
+import { base64Of } from "../kit/sync/photos";
 import { Body, Button, Card, IconButton, ListRow, Notice, Screen, SectionHeader, TextField } from "../ui/components";
 import { KINDS, Tiles } from "../ui/documents";
-import { appConfirm, appError } from "../ui/dialog";
-import { useDirtyExitGuard } from "../ui/dirty-exit";
+import { appConfirm, appError } from "../kit/ui/dialog";
+import { useDirtyExitGuard } from "../kit/ui/dirty-exit";
 import { CabinetChoice, NamedChoices, useCabinetChoice } from "../ui/named-choices";
-import { navigateBack } from "../ui/navigation";
-import { Source } from "../ui/photo-field";
+import { navigateBack } from "../kit/ui/navigation";
+import { Source } from "../kit/ui/photo-field";
 import { photoPreview, radius, spacing, useTheme } from "../ui/theme";
-import { showNotice } from "../ui/undo";
+import { showNotice } from "../kit/ui/undo";
 
 /** A page's print still reads at this edge, and the file stays far below Storage's 10 MB. */
 const DOCUMENT_EDGE = 2000;
@@ -50,7 +50,7 @@ const orNull = (text: string) => text.trim() || null;
 type Take = () => Promise<NewDocumentFile | "cancelled" | "denied">;
 
 async function photoFile(from: "camera" | "library"): Promise<NewDocumentFile | "cancelled" | "denied"> {
-  const takePhoto = (await import("../ui/photo-take")).default;
+  const takePhoto = (await import("../kit/ui/photo-take")).default;
   const taken = await takePhoto(from, DOCUMENT_EDGE);
   if (typeof taken === "string") return taken;
   return { base64: taken.data.slice(taken.data.indexOf(",") + 1), type: "jpeg" };

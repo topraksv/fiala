@@ -9,7 +9,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("react-native", () => ({ AppState: { currentState: "active" }, Platform: { OS: "ios" } }));
 vi.mock("expo-router", () => ({ useNavigationContainerRef: () => null }));
 vi.mock("expo-local-authentication", () => ({}));
-vi.mock("../../src/services/kv", () => ({ kv: {} }));
+vi.mock("../../src/kit/services/kv", () => ({ kv: {} }));
 
 const { lockName } = await import("../../src/ui/app-lock");
 

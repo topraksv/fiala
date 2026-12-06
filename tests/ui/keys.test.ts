@@ -1,12 +1,12 @@
 /**
- * The keys react-native-web leaves out (`src/ui/keys.ts`): Space on a
+ * The keys react-native-web leaves out (`src/kit/ui/keys.ts`): Space on a
  * checkbox or a switch, the arrows on a sort grip. A key the map names is
  * taken, so the page does not scroll under it; any other passes through.
  */
 
 import { describe, expect, it, vi } from "vitest";
 
-import { keyHandler, radioGroupHandler } from "../../src/ui/keys";
+import { keyHandler, radioGroupHandler } from "../../src/kit/ui/keys";
 
 const press = (key: string, extra: Partial<{ altKey: boolean; ctrlKey: boolean; metaKey: boolean; repeat: boolean }> = {}) => ({
   key,

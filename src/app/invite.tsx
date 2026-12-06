@@ -17,11 +17,11 @@ import { tr } from "../i18n/tr";
 import { syncNow } from "../sync/engine";
 import { acceptInvite, answerOffer, inviteFromPage, inviteTokenFrom, peekInvite, useOffers, type CabinetOffer, type InvitePeek } from "../sync/sharing";
 import { Body, Button, Notice, Screen, TextField } from "../ui/components";
-import { appError } from "../ui/dialog";
-import { selectionTap } from "../ui/haptics";
-import { navigateBack } from "../ui/navigation";
+import { appError } from "../kit/ui/dialog";
+import { selectionTap } from "../kit/ui/haptics";
+import { navigateBack } from "../kit/ui/navigation";
 import { spacing } from "../ui/theme";
-import { showNotice } from "../ui/undo";
+import { showNotice } from "../kit/ui/undo";
 
 type Peeked = Awaited<ReturnType<typeof peekInvite>>;
 type Accept = (name: string) => Promise<{ cabinetId: string } | { refused: string }>;

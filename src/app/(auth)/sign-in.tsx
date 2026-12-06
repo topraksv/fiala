@@ -4,18 +4,18 @@ import CloudOff from "lucide-react-native/icons/cloud-off";
 import type { LucideIcon } from "lucide-react-native";
 import { useRouter } from "expo-router";
 
-import { isValidNewPassword, useSession } from "../../auth/session";
-import { isEmail } from "../../domain/names";
+import { isValidNewPassword, useSession } from "../../kit/auth/session";
+import { isEmail } from "../../kit/domain/names";
 import { tr } from "../../i18n/tr";
 import { heldInvite } from "../../sync/sharing";
 import { Body, Button, Card, CODE_FIELD, CODE_LENGTH, EMAIL_FIELD, Notice, Screen, TextField } from "../../ui/components";
-import { appConfirm } from "../../ui/dialog";
-import { interactionSurface } from "../../ui/interaction";
-import { Press } from "../../ui/press";
-import { LegalConsentControl, LegalNoticeSheet } from "../../ui/legal-notice";
+import { appConfirm } from "../../kit/ui/dialog";
+import { interactionSurface } from "../../kit/ui/interaction";
+import { Press } from "../../kit/ui/press";
+import { LegalConsentControl, LegalNoticeSheet } from "../../kit/ui/legal-notice";
 import { BrandMark } from "../../ui/brand";
-import { JOURNEY } from "../../ui/screen-parts";
-import { shouldSplitAuthHero } from "../../ui/responsive";
+import { JOURNEY } from "../../parts/screen-parts";
+import { shouldSplitAuthHero } from "../../kit/ui/responsive";
 import { alpha, authHero, contentWidth, controlSize, font, maxFontScale, radius, spacing, type, useTheme } from "../../ui/theme";
 
 /** `confirm` and `reset` take the code the e-mail of `signUp` and `forgot` carries. */

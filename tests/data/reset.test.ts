@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const harness = vi.hoisted(() => ({ db: null as DatabaseSync | null }));
 
-vi.mock("../../src/db/client", async () => {
+vi.mock("../../src/kit/db/client", async () => {
   const { sqliteClientMock } = await import("../helpers");
   return sqliteClientMock(() => harness.db!);
 });
@@ -16,8 +16,8 @@ vi.mock("../../src/db/client", async () => {
 vi.mock("expo-crypto", async () => (await import("../helpers")).expoCryptoMock);
 
 const { HEALTH_CONSENT, chooseHousehold, chooseProfile, giveHealthConsent, hasHealthConsent, isFrozen, openHouseholdOf, profileChoice, readSettings, setAccountFrozen, writeSetting } = await import("../../src/data/settings");
-const { countDataReset, resetData } = await import("../../src/data/reset");
-const { HELD_HINT, RESET_SCOPES, heldScopes } = await import("../../src/data/reset-parts");
+const { countDataReset, resetData } = await import("../../src/kit/data/reset");
+const { HELD_HINT, RESET_SCOPES, heldScopes } = await import("../../src/parts/reset-parts");
 const { addPackage, takeFrom } = await import("../../src/data/cabinet");
 const { migratedDatabase } = await import("../helpers");
 

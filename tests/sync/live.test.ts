@@ -56,8 +56,8 @@ class FakeClient {
 
 vi.mock("@supabase/realtime-js", () => ({ RealtimeClient: FakeClient }));
 
-const { followShared, startLive, stopLive } = await import("../../src/sync/live");
-const { SHARED } = await import("../../src/db/schema");
+const { followShared, startLive, stopLive } = await import("../../src/kit/sync/live");
+const { SHARED } = await import("../../src/parts/schema");
 
 const ME = "10000000-0000-4000-8000-000000000001";
 const HER = "20000000-0000-4000-8000-000000000002";

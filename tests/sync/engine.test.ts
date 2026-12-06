@@ -17,15 +17,15 @@ import { FakeCloud } from "./fake-cloud";
 
 const harness = vi.hoisted(() => ({ db: null as DatabaseSync | null, cloud: null as unknown as { client(): unknown }, version: "1.4.1", kv: new Map<string, string>(), update: "SELECT 1" }));
 
-vi.mock("../../src/db/client", async () => {
+vi.mock("../../src/kit/db/client", async () => {
   const { sqliteClientMock } = await import("../helpers");
   return sqliteClientMock(() => harness.db!);
 });
 vi.mock("expo-crypto", async () => (await import("../helpers")).expoCryptoMock);
 // The update's own migration is the test's; what `migrateDb` does after any is the code's.
 vi.mock("../../src/db/migrations/migrations", () => ({ default: { journal: { entries: [{ idx: 0, when: 1, tag: "update" }] }, migrations: { get m0000() { return harness.update; } } } }));
-vi.mock("../../src/sync/supabase", () => ({ getSupabase: () => harness.cloud.client() }));
-vi.mock("../../src/services/kv", () => ({
+vi.mock("../../src/kit/sync/supabase", () => ({ getSupabase: () => harness.cloud.client() }));
+vi.mock("../../src/kit/services/kv", () => ({
   kv: {
     get: async (key: string) => harness.kv.get(key) ?? null,
     set: async (key: string, value: string) => void harness.kv.set(key, value),
@@ -41,18 +41,18 @@ vi.mock("expo-constants", () => ({
 }));
 
 const { isFrozen, readSettings, setAccountFrozen, writeSetting } = await import("../../src/data/settings");
-const { deleteRows, pendingOutboxCount, undoRows, writeRows } = await import("../../src/db/mutations");
+const { deleteRows, pendingOutboxCount, undoRows, writeRows } = await import("../../src/kit/db/mutations");
 const { flushOutbox, scheduleSync, startSyncSession, stopSyncSession, syncNow } = await import("../../src/sync/engine");
-const { dismissDeadLetter, readDeadLetters, retryDeadLetter } = await import("../../src/sync/dead-letters");
-const { pulledOnce, useSyncStatus } = await import("../../src/sync/status");
+const { dismissDeadLetter, readDeadLetters, retryDeadLetter } = await import("../../src/kit/sync/dead-letters");
+const { pulledOnce, useSyncStatus } = await import("../../src/kit/sync/status");
 const { tr } = await import("../../src/i18n/tr");
 const { migratedDatabase } = await import("../helpers");
-const { migrateDb } = await import("../../src/db/migrate");
+const { migrateDb } = await import("../../src/kit/db/migrate");
 const { deterministicId, naturalKeys } = await import("../../src/db/ids");
 const { addNamed, addPackage, openHousehold, readCabinet, remainingMilli, setPhoto, takeFrom } = await import("../../src/data/cabinet");
-const { readPhoto } = await import("../../src/data/photos");
-const { fetchMissingPhotos, purgeOwnPhotos, refusedFiles, sendPendingPhotos, sweepUnnamedPhotos, unsentPhotoCount } = await import("../../src/sync/photos");
-const { SessionEpochCancelledError } = await import("../../src/sync/session-epoch");
+const { readPhoto } = await import("../../src/kit/data/photos");
+const { fetchMissingPhotos, purgeOwnPhotos, refusedFiles, sendPendingPhotos, sweepUnnamedPhotos, unsentPhotoCount } = await import("../../src/kit/sync/photos");
+const { SessionEpochCancelledError } = await import("../../src/kit/sync/session-epoch");
 const { addDocument, moveDocument, readDocuments } = await import("../../src/data/documents");
 const { fetchDocumentFile, purgeOwnDocuments, sendPendingDocuments, sweepUnnamedDocuments, unsentDocumentCount } = await import("../../src/sync/documents");
 const nowIsoOf = () => new Date().toISOString();
@@ -1077,7 +1077,7 @@ describe("photos", () => {
       await boxWithPhoto();
       const other = await addPackage(USER, { name: "Arveles" }, { unit: "tablet" }, 1000);
       // What another build could send: the server takes any uuid here, and the device any text.
-      const { fromDbShape } = await import("../../src/db/mutations");
+      const { fromDbShape } = await import("../../src/kit/db/mutations");
       await writeRows([{ table: "packages", row: { ...fromDbShape("packages", devices.A.prepare("SELECT * FROM packages WHERE id = ?").get(other) as Record<string, unknown>), photoId: "../../avatars/someone" } }]);
       await sync();
     });

@@ -57,15 +57,15 @@ describe("mutation scope", () => {
   it("fails closed on a push it cannot measure", () => {
     expect(() => selectMutationScope({ base: "0".repeat(40), head: "HEAD", cwd: root })).toThrow(/zero SHA/);
     expect(() => selectMutationScope({ base: "", head: "HEAD", eventName: "push", cwd: root })).toThrow(/missing mutation diff/i);
-    expect(selectMutationScope({ base: "", head: "", eventName: "workflow_dispatch", cwd: root })).toContain("src/domain/names.ts");
+    expect(selectMutationScope({ base: "", head: "", eventName: "workflow_dispatch", cwd: root })).toContain("src/kit/domain/names.ts");
   });
 
   // Every directory with logic; never what carries none.
   it("mutates storage, sync, sign-in and services, never what has nothing to mutate", () => {
-    for (const file of ["src/domain/items.ts", "src/data/items.ts", "src/db/mutations.ts", "src/sync/engine.ts", "src/auth/session.ts", "src/services/reminders.native.ts"]) {
+    for (const file of ["src/domain/items.ts", "src/data/items.ts", "src/kit/db/mutations.ts", "src/sync/engine.ts", "src/kit/auth/session.ts", "src/services/reminders.native.ts"]) {
       expect(isMutationScoped(file), file).toBe(true);
     }
-    for (const file of ["src/db/schema.ts", "src/db/sync-tables.ts", "src/db/migrations/migrations.js", "src/db/expo-sqlite.server.js", "src/sync/realtime-absent.js", "src/data/hooks.ts", "src/ui/theme.ts", "src/app/index.tsx"]) {
+    for (const file of ["src/parts/schema.ts", "src/kit/db/sync-tables.ts", "src/db/migrations/migrations.js", "src/kit/db/expo-sqlite.server.js", "src/kit/sync/realtime-absent.js", "src/data/hooks.ts", "src/ui/theme.ts", "src/app/index.tsx"]) {
       expect(isMutationScoped(file), file).toBe(false);
     }
   });

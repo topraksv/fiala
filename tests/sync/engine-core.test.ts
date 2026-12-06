@@ -10,12 +10,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const harness = vi.hoisted(() => ({ db: null as DatabaseSync | null, version: undefined as string | undefined }));
 
-vi.mock("../../src/db/client", async () => {
+vi.mock("../../src/kit/db/client", async () => {
   const { sqliteClientMock } = await import("../helpers");
   return sqliteClientMock(() => harness.db!);
 });
-vi.mock("../../src/sync/supabase", () => ({ getSupabase: () => null }));
-vi.mock("../../src/services/kv", () => ({ kv: { get: async () => null, set: async () => {}, remove: async () => {} } }));
+vi.mock("../../src/kit/sync/supabase", () => ({ getSupabase: () => null }));
+vi.mock("../../src/kit/services/kv", () => ({ kv: { get: async () => null, set: async () => {}, remove: async () => {} } }));
 vi.mock("expo-constants", () => ({
   default: {
     get expoConfig() {
@@ -24,7 +24,7 @@ vi.mock("expo-constants", () => ({
   },
 }));
 
-const { asideBeforeUpdate, retryAside, sendRows, sessionEpoch } = await import("../../src/sync/kit/engine");
+const { asideBeforeUpdate, retryAside, sendRows, sessionEpoch } = await import("../../src/kit/sync/engine");
 const { migratedDatabase } = await import("../helpers");
 
 const ID = "019f6bba-2c65-7ea8-a6c9-96d891155e01";

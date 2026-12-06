@@ -4,7 +4,7 @@ import {
   MAX_AUTH_CHUNKS,
   SECURE_STORAGE_CHUNK_SIZE,
   type SecureStorageBackend,
-} from "../../src/sync/secure-chunked-storage";
+} from "../../src/kit/sync/secure-chunked-storage";
 
 function memoryBackend(initial: Record<string, string> = {}) {
   const values = new Map(Object.entries(initial));

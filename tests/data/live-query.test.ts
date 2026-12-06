@@ -11,7 +11,7 @@ vi.mock("expo-sqlite", () => ({
   },
 }));
 
-const { liveStore, retryDelayMs } = await import("../../src/data/live-query");
+const { liveStore, retryDelayMs } = await import("../../src/kit/data/live-query");
 
 function change(tableName?: string) {
   for (const listener of sqlite.listeners) listener({ tableName });

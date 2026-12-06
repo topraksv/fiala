@@ -1,14 +1,14 @@
 {
-  "src": 990414,
+  "src": 992145,
   "srcLines": 24867,
-  "tests": 580658,
+  "tests": 581164,
   "testsLines": 12367,
   "raised": [
     {
       "on": "2026-11-30",
       "src": 24173,
       "tests": 11967,
-      "reason": "Shared code from the kit: the app's name in src/identity.ts, and the test that kills login-history's two survivors"
+      "reason": "Shared code from the kit: the app's name in src/parts/identity.ts, and the test that kills login-history's two survivors"
     },
     {
       "on": "2026-12-01",
@@ -145,6 +145,14 @@
       "tests": 580658,
       "testsLines": 12367,
       "reason": "sync engine test: the retry waits 5 s, then 10 s"
+    },
+    {
+      "on": "2026-12-06",
+      "src": 992145,
+      "srcLines": 24867,
+      "tests": 581164,
+      "testsLines": 12367,
+      "reason": "the family layout: kit files under src/kit, the app's answers to the kit under src/parts"
     }
   ]
 }

@@ -16,13 +16,13 @@ import UserPlus from "lucide-react-native/icons/user-plus";
 
 import { addNamed, renameNamed, type NamedTable } from "../../data/cabinet";
 import { useHouseholds, useLocations, usePeople, useTags } from "../../data/hooks";
-import { deleteRows, undoRows } from "../../db/mutations";
+import { deleteRows, undoRows } from "../../kit/db/mutations";
 import { tr } from "../../i18n/tr";
 import { Body, Button, Card, IconButton, ListRow, Screen, SectionHeader } from "../../ui/components";
-import { appConfirm, appError, appPrompt } from "../../ui/dialog";
+import { appConfirm, appError, appPrompt } from "../../kit/ui/dialog";
 import { PersonMark } from "../../ui/named-choices";
 import { spacing } from "../../ui/theme";
-import { showUndo } from "../../ui/undo";
+import { showUndo } from "../../kit/ui/undo";
 
 const TABLES: readonly NamedTable[] = ["people", "locations", "tags"];
 const ICONS = { people: UserPlus, locations: MapPinPlus, tags: TagPlus };

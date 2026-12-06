@@ -2,7 +2,7 @@
 
 import { formatAmount } from "../domain/boxes";
 import type { ReminderKind } from "../domain/reminders";
-import { dateTimeLabel, shared } from "./shared";
+import { dateTimeLabel, shared } from "../kit/i18n/shared";
 
 /** "14:05" on the device's clock, for a row under its day's heading. */
 const TIME = new Intl.DateTimeFormat("tr-TR", { timeStyle: "short" });

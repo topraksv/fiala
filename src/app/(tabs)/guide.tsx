@@ -6,7 +6,7 @@ import Star from "lucide-react-native/icons/star";
 
 import { tr } from "../../i18n/tr";
 import { recentMedicines, recentPharmacies, starredMedicines, starredPharmacies } from "../../services/guide";
-import type { Remembered } from "../../services/kv";
+import type { Remembered } from "../../kit/services/kv";
 import { CatalogueSearch } from "../../ui/catalogue";
 import { Body, Card, ListRow, Screen, SectionHeader } from "../../ui/components";
 import { openLink, useRemembered } from "../../ui/guide";

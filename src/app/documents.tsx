@@ -12,7 +12,7 @@ import Plus from "lucide-react-native/icons/plus";
 
 import type { CabinetDocument } from "../data/documents";
 import { useDocuments, useHouseholds, usePeople } from "../data/hooks";
-import { DOCUMENT_KINDS } from "../db/schema";
+import { DOCUMENT_KINDS } from "../parts/schema";
 import { matchesSearch } from "../domain/boxes";
 import { tr } from "../i18n/tr";
 import { Body, Button, EmptyState, IconButton, ReadFailed, Screen, TextField } from "../ui/components";

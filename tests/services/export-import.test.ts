@@ -17,13 +17,13 @@ const harness = vi.hoisted(() => ({
   noServer: false,
 }));
 
-vi.mock("../../src/db/client", async () => {
+vi.mock("../../src/kit/db/client", async () => {
   const { sqliteClientMock } = await import("../helpers");
   return sqliteClientMock(() => harness.db!);
 });
 
 vi.mock("expo-crypto", async () => (await import("../helpers")).expoCryptoMock);
-vi.mock("../../src/sync/supabase", () => ({
+vi.mock("../../src/kit/sync/supabase", () => ({
   getSupabase: () => (harness.noServer ? null : {
     storage: {
       from: (bucket: string) => ({

@@ -13,19 +13,19 @@ import RotateCcw from "lucide-react-native/icons/rotate-ccw";
 import Snowflake from "lucide-react-native/icons/snowflake";
 import Trash from "lucide-react-native/icons/trash";
 
-import { deviceId } from "../auth/login-history";
-import { isValidNewPassword, useSession, type EmailChangeCodes } from "../auth/session";
-import { isEmail } from "../domain/names";
+import { deviceId } from "../kit/auth/login-history";
+import { isValidNewPassword, useSession, type EmailChangeCodes } from "../kit/auth/session";
+import { isEmail } from "../kit/domain/names";
 import { useSettings } from "../data/hooks";
-import { deviceLogins, lastLogin } from "../domain/logins";
+import { deviceLogins, lastLogin } from "../kit/domain/logins";
 import { tr } from "../i18n/tr";
-import { kv } from "../services/kv";
-import { isSupabaseConfigured } from "../sync/supabase";
+import { kv } from "../kit/services/kv";
+import { isSupabaseConfigured } from "../kit/sync/supabase";
 import { Body, Button, Card, CODE_FIELD, CODE_LENGTH, Divider, EMAIL_FIELD, ListRow, PanelHeader, Screen, TextField } from "../ui/components";
-import { appConfirm, appError, appPrompt } from "../ui/dialog";
-import { useDirtyExitGuard } from "../ui/dirty-exit";
+import { appConfirm, appError, appPrompt } from "../kit/ui/dialog";
+import { useDirtyExitGuard } from "../kit/ui/dirty-exit";
 import { spacing, type, useTheme } from "../ui/theme";
-import { showNotice } from "../ui/undo";
+import { showNotice } from "../kit/ui/undo";
 
 export default function AccountSecurityScreen() {
   // A device with no project has no account to secure.

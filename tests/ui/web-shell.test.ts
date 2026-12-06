@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 
-import { APP, SOCIAL_CARD } from "../../src/identity";
+import { APP, SOCIAL_CARD } from "../../src/parts/identity";
 
 const root = join(import.meta.dirname, "..", "..");
 const read = (path: string) => readFileSync(join(root, path), "utf8");

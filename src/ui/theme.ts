@@ -7,9 +7,9 @@
  */
 
 import { createContext, useContext } from "react";
-import { type Palette, type ThemePreference, amberDark, amberLight, darkSemanticColors, lightSemanticColors, petrolDark, petrolLight, serviDark, serviLight } from "./kit/theme";
+import { type Palette, type ThemePreference, amberDark, amberLight, darkSemanticColors, lightSemanticColors, petrolDark, petrolLight, serviDark, serviLight } from "../kit/ui/theme";
 
-export * from "./kit/theme";
+export * from "../kit/ui/theme";
 
 // Adaçayı — Fiala's own: sage-washed linen, the kit's deep teal, olive and a
 // warm clay counterweight. The brand kit names one accent, `#3F6B62`; the ramp
@@ -157,7 +157,7 @@ export function useTheme(): Theme {
 export const photoPreview = { height: 220, source: 108, disc: 44, icon: 22 } as const;
 
 /**
- * A person's colour (`PERSON_COLORS` in `src/db/schema.ts`): the disc of their
+ * A person's colour (`PERSON_COLORS` in `src/parts/schema.ts`): the disc of their
  * mark, with the scheme's surface as its initial's ink. Deep in light, bright
  * in dark, each 4.5:1 from every family's surface, so the initial reads.
  */

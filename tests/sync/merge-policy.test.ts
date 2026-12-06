@@ -15,8 +15,8 @@ import {
   PULL_EPOCH,
   remoteWinsLww,
   shouldApplyServerAck,
-} from "../../src/sync/merge-policy";
-import { classifyRefreshFailure, completedSyncState } from "../../src/sync/status";
+} from "../../src/kit/sync/merge-policy";
+import { classifyRefreshFailure, completedSyncState } from "../../src/kit/sync/status";
 
 describe("the outbox batch", () => {
   it("sends the newest event per row, and never an older one behind a corrupt newer one", () => {

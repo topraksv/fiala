@@ -7,10 +7,10 @@
  */
 
 import { uuidv7 } from "uuidv7";
-import { getSqliteAsync } from "../db/client";
+import { getSqliteAsync } from "../kit/db/client";
 import { deterministicId, naturalKeys } from "../db/ids";
-import { deleteRows, editRow, findRow, fromDbShape, nowIso, writeRows, writeUndoable, type RowsWritten, type RowWrite } from "../db/mutations";
-import type { DocumentFileType, DocumentKind } from "../db/schema";
+import { deleteRows, editRow, findRow, fromDbShape, nowIso, writeRows, writeUndoable, type RowsWritten, type RowWrite } from "../kit/db/mutations";
+import type { DocumentFileType, DocumentKind } from "../parts/schema";
 import { inLiveCabinet, nameThere, relinked } from "./cabinet";
 
 /** Storage's limit on one file (migration 14). */

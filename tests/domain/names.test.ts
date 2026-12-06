@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { NAME_MAX, initialOf, isEmail, nameFrom, tileTone } from "../../src/domain/names";
+import { NAME_MAX, initialOf, isEmail, nameFrom, tileTone } from "../../src/kit/domain/names";
 
 describe("nameFrom", () => {
   it.each([

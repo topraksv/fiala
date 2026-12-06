@@ -41,7 +41,7 @@ vi.mock("expo-file-system", () => ({
   },
 }));
 
-import { pickedChunks, readPickedBytes, readPickedText } from "../../src/services/picked-file";
+import { pickedChunks, readPickedBytes, readPickedText } from "../../src/kit/services/picked-file";
 
 /** 2.5 MB of counted bytes: two whole chunks and half of one. */
 const LARGE = new Uint8Array(2.5 * 1024 * 1024).map((_, at) => at % 251);

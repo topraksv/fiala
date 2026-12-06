@@ -1,7 +1,7 @@
 /**
  * A photo is taken from the camera or the library and stored shrunk: its
  * longest edge at most PHOTO_EDGE, a thumbnail beside it, both as
- * the JPEG data URIs `src/data/photos.ts` accepts.
+ * the JPEG data URIs `src/kit/data/photos.ts` accepts.
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -26,7 +26,7 @@ vi.mock("expo-image-manipulator", () => ({
   },
 }));
 
-const { default: takePhoto, edgeOf, photoFromWeb, PHOTO_EDGE, THUMB_EDGE } = await import("../../src/ui/photo-take");
+const { default: takePhoto, edgeOf, photoFromWeb, PHOTO_EDGE, THUMB_EDGE } = await import("../../src/kit/ui/photo-take");
 
 const shot = { canceled: false, assets: [{ uri: "file:///a.jpg", width: 4032, height: 3024 }] };
 

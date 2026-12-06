@@ -20,20 +20,20 @@ import UserMinus from "lucide-react-native/icons/user-minus";
 
 import { removeMember, renameNamed, setMemberRole, setPhoto, type Activity as Entry, type Household, type Member } from "../../data/cabinet";
 import { useActivity, useHouseholds, useLocations, useMemberName, usePeople } from "../../data/hooks";
-import { deleteRows, undoRows } from "../../db/mutations";
+import { deleteRows, undoRows } from "../../kit/db/mutations";
 import { tr } from "../../i18n/tr";
-import { shareText } from "../../services/share";
+import { shareText } from "../../kit/services/share";
 import { syncNow } from "../../sync/engine";
 import { cancelInvites, createInvite, inviteLink, listOffers, offerCabinet, type InviteRole } from "../../sync/sharing";
 import { Body, Button, Card, ChoiceTile, IconButton, ListRow, Notice, ReadFailed, Screen, SectionHeader, TextField } from "../../ui/components";
-import { appConfirm, appError, appPrompt } from "../../ui/dialog";
-import { selectionTap } from "../../ui/haptics";
-import { radioGroupKeys } from "../../ui/keys";
-import { navigateBack } from "../../ui/navigation";
+import { appConfirm, appError, appPrompt } from "../../kit/ui/dialog";
+import { selectionTap } from "../../kit/ui/haptics";
+import { radioGroupKeys } from "../../kit/ui/keys";
+import { navigateBack } from "../../kit/ui/navigation";
 import { changeLines, useWriter } from "../../ui/named-choices";
-import { PhotoField } from "../../ui/photo-field";
+import { PhotoField } from "../../kit/ui/photo-field";
 import { controlSize, radius, spacing, type, useTheme } from "../../ui/theme";
-import { showNotice, showUndo } from "../../ui/undo";
+import { showNotice, showUndo } from "../../kit/ui/undo";
 
 const ROLES: readonly InviteRole[] = ["editor", "viewer"];
 const nameOf = (member: Member) => member.name || tr.sharing.unnamed;

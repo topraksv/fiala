@@ -22,21 +22,21 @@ import Image from "lucide-react-native/icons/image";
 import MapPin from "lucide-react-native/icons/map-pin";
 import Settings from "lucide-react-native/icons/settings";
 
-import { useSession } from "../auth/session";
+import { useSession } from "../kit/auth/session";
 import { useCabinet, useDocuments, useHouseholds, useLocations, usePeople, useSettings } from "../data/hooks";
 import { giveHealthConsent, hasHealthConsent } from "../data/settings";
 import { formatDay, localDay } from "../domain/boxes";
 import { tr } from "../i18n/tr";
 import { shareDocument, shareWritten } from "../services/document-file";
 import { inventoryGrid, MAX_BACKUP_BYTES, PERSONAL_COLUMNS, readBackup, restoreArchive, restoreBackup, workbookBytes, writeBackupArchive, type Backup as BackupFile, type PersonalColumn } from "../services/export-import";
-import { UserFacingError } from "../domain/user-error";
-import { pickedChunks, readPickedText } from "../services/picked-file";
+import { UserFacingError } from "../kit/domain/user-error";
+import { pickedChunks, readPickedText } from "../kit/services/picked-file";
 import { syncNow } from "../sync/engine";
-import { base64Of } from "../sync/photos";
+import { base64Of } from "../kit/sync/photos";
 import { Body, Button, Card, ListRow, Screen, SectionHeader, ToggleRow } from "../ui/components";
-import { appConfirm, appError } from "../ui/dialog";
+import { appConfirm, appError } from "../kit/ui/dialog";
 import { spacing } from "../ui/theme";
-import { showNotice } from "../ui/undo";
+import { showNotice } from "../kit/ui/undo";
 
 /** A failure the person can act on says so; anything else is the generic one. */
 const said = (error: unknown, fallback: string) => (error instanceof UserFacingError ? error.message : fallback);

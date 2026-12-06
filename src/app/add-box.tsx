@@ -18,20 +18,20 @@ import ScanLine from "lucide-react-native/icons/scan-line";
 import { addNamed, addPackage, findProduct, hasBox, type PackageFields } from "../data/cabinet";
 import { useCabinet, useLocations, usePeople, useSettings } from "../data/hooks";
 import { giveHealthConsent, hasHealthConsent, profileChoice } from "../data/settings";
-import { PACKAGE_UNITS } from "../db/schema";
+import { PACKAGE_UNITS } from "../parts/schema";
 import { catalogueFields, normalGtin, parseAmount, parseDay, printedGtin, readBoxCode, sameSubstanceHeld } from "../domain/boxes";
 import { tr } from "../i18n/tr";
-import { canScan, launchScanner, onScanned } from "../services/barcode-scan";
+import { canScan, launchScanner, onScanned } from "../kit/services/barcode-scan";
 import { catalogueByGtin, catalogueEntry, type CatalogueEntry } from "../services/guide";
 import { CatalogueRows, CatalogueSearch } from "../ui/catalogue";
 import { Body, Button, ChoiceTile, Notice, Screen, SectionHeader, TextField, rowsOf, useTileColumns } from "../ui/components";
 import { CabinetChoice, NamedChoices, useCabinetChoice } from "../ui/named-choices";
-import { appConfirm } from "../ui/dialog";
-import { useDirtyExitGuard } from "../ui/dirty-exit";
-import { radioGroupKeys } from "../ui/keys";
-import { navigateBack } from "../ui/navigation";
+import { appConfirm } from "../kit/ui/dialog";
+import { useDirtyExitGuard } from "../kit/ui/dirty-exit";
+import { radioGroupKeys } from "../kit/ui/keys";
+import { navigateBack } from "../kit/ui/navigation";
 import { controlSize, spacing } from "../ui/theme";
-import { showNotice } from "../ui/undo";
+import { showNotice } from "../kit/ui/undo";
 
 type Unit = PackageFields["unit"];
 

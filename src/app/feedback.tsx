@@ -8,19 +8,19 @@ import ImagePlus from "lucide-react-native/icons/image-plus";
 import Send from "lucide-react-native/icons/send";
 import X from "lucide-react-native/icons/x";
 
-import { useSession } from "../auth/session";
-import { isEmail } from "../domain/names";
-import { FEEDBACK_CATEGORIES, FEEDBACK_MESSAGE_MAX, FEEDBACK_MESSAGE_MIN, MAX_FEEDBACK_IMAGES, feedbackMessageRejection, isFeedbackCategory, type FeedbackCategory } from "../domain/feedback";
+import { useSession } from "../kit/auth/session";
+import { isEmail } from "../kit/domain/names";
+import { FEEDBACK_CATEGORIES, FEEDBACK_MESSAGE_MAX, FEEDBACK_MESSAGE_MIN, MAX_FEEDBACK_IMAGES, feedbackMessageRejection, isFeedbackCategory, type FeedbackCategory } from "../kit/domain/feedback";
 import { tr } from "../i18n/tr";
-import { sendFeedback, type FeedbackResult } from "../services/feedback";
+import { sendFeedback, type FeedbackResult } from "../kit/services/feedback";
 import { Body, Button, ChoiceTile, FieldError, IconButton, Notice, Screen, SectionHeader, TextField, rowsOf, useTileColumns } from "../ui/components";
-import { useDirtyExitGuard } from "../ui/dirty-exit";
-import { radioGroupKeys } from "../ui/keys";
-import { navigateBack } from "../ui/navigation";
+import { useDirtyExitGuard } from "../kit/ui/dirty-exit";
+import { radioGroupKeys } from "../kit/ui/keys";
+import { navigateBack } from "../kit/ui/navigation";
 import { controlSize, radius, screenshot, spacing, useTheme } from "../ui/theme";
-import { showNotice } from "../ui/undo";
+import { showNotice } from "../kit/ui/undo";
 
-const loadTake = () => import("../ui/photo-take").then((module) => module.default);
+const loadTake = () => import("../kit/ui/photo-take").then((module) => module.default);
 
 const REFUSED: Record<Exclude<FeedbackResult, "sent">, string> = {
   unconfigured: tr.feedback.unconfigured,

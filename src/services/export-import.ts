@@ -8,19 +8,19 @@
  * and all of it in one transaction or none.
  */
 
-import { getSqliteAsync } from "../db/client";
+import { getSqliteAsync } from "../kit/db/client";
 import { deterministicId, naturalKeys } from "../db/ids";
-import { fromDbShape, nowIso, writeRows, type RowWrite } from "../db/mutations";
-import type { DocumentFileType, SyncedTableName } from "../db/schema";
+import { fromDbShape, nowIso, writeRows, type RowWrite } from "../kit/db/mutations";
+import type { DocumentFileType, SyncedTableName } from "../parts/schema";
 import { readHouseholds, writes, type CabinetBox, type CabinetProduct } from "../data/cabinet";
 import { DOCUMENT_BYTES, fileTypeOf } from "../data/documents";
 import { formatAmount, formatDay } from "../domain/boxes";
 import { tr } from "../i18n/tr";
 import { documentPath, fetchDocumentFile } from "../sync/documents";
-import { base64Of, bytesOf, PHOTO_TABLES } from "../sync/photos";
-import { toServerRow } from "../sync/rows";
-import { getSupabase } from "../sync/supabase";
-import { UserFacingError } from "../domain/user-error";
+import { base64Of, bytesOf, PHOTO_TABLES } from "../kit/sync/photos";
+import { toServerRow } from "../kit/sync/rows";
+import { getSupabase } from "../kit/sync/supabase";
+import { UserFacingError } from "../kit/domain/user-error";
 
 const BACKUP_VERSION = 1;
 export const MAX_BACKUP_BYTES = 15 * 1024 * 1024;
@@ -329,12 +329,12 @@ const movedFileId = (backup: Backup, me: string, id: string) => (backup.account 
 const ARCHIVE_JSON = "backup.json";
 /** A zip's end-of-directory record, with no comment after it. */
 const END_BYTES = 22;
-/** A photo is two shrunk JPEGs (`src/data/photos.ts`); one far past this is not Fiala's. */
+/** A photo is two shrunk JPEGs (`src/kit/data/photos.ts`); one far past this is not Fiala's. */
 const PHOTO_BYTES = 4 * 1024 * 1024;
 const PHOTO_ENTRY = /^photos\/([0-9a-f-]{36})\/(full|thumb)\.jpg$/;
 const DOCUMENT_ENTRY = /^documents\/([0-9a-f-]{36})\.(pdf|jpeg)$/;
 const isJpeg = (bytes: Uint8Array) => bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
-/** The photos a live row names on the device, as `src/sync/photos.ts` asks. */
+/** The photos a live row names on the device, as `src/kit/sync/photos.ts` asks. */
 const NAMED_PHOTOS = [...PHOTO_TABLES].map((table) => `SELECT photo_id FROM ${table} WHERE deleted_at IS NULL`).join(" UNION ");
 
 /** Each file a live row of the backup names, once. */

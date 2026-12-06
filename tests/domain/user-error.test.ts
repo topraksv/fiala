@@ -1,7 +1,7 @@
 /** The engine/user message boundary: authored text survives, anything else becomes the caller's message. */
 
 import { describe, expect, it } from "vitest";
-import { UserFacingError, userMessage } from "../../src/domain/user-error";
+import { UserFacingError, userMessage } from "../../src/kit/domain/user-error";
 
 // Stand-ins for `tr` strings: what matters is which of them comes back.
 const TOO_LARGE = "Yedek dosyası çok büyük.";

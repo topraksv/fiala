@@ -9,7 +9,7 @@
  */
 
 import { REMINDER_GROUPS, REMINDER_HOUR, type ReminderGroup } from "../domain/reminders";
-import { kv } from "./kv";
+import { kv } from "../kit/services/kv";
 
 const KEYS = {
   on: "fiala.reminders.on",
