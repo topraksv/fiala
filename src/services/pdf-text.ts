@@ -1,4 +1,4 @@
-// Helix's statement reader, kept alike in both (SPEC 13.9, F5.2). Hermes has no TextDecoder; PDF text is decoded by hand from Latin-1 and hex strings.
+// A statement or prescription PDF's text, read on the device. Hermes has no TextDecoder; PDF text is decoded by hand from Latin-1 and hex strings.
 
 // fflate is loaded on demand: a static import added 34 KB to every session's entry chunk.
 import type { Unzlib as UnzlibClass } from "fflate";
@@ -15,7 +15,7 @@ const MAX_INFLATED_BYTES = 8 * MAX_PDF_BYTES;
 /** Total text kept. A statement's text layer is far smaller than this. */
 const MAX_TEXT_LENGTH = 4_000_000;
 
-type PdfFailure =
+export type PdfFailure =
   | "not_a_pdf"
   | "too_large"
   | "encrypted"

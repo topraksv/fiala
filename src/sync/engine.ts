@@ -15,7 +15,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import Constants from "expo-constants";
 import { getSqliteAsync, withTransaction } from "../db/client";
-import { ASKS_THE_PERSON, fromDbShape, nowIso, onLocalWrite, writeRows, type RowWrite } from "../db/mutations";
+import { fromDbShape, nowIso, onLocalWrite, writeRows, type RowWrite } from "../db/mutations";
+import { ASKS_THE_PERSON } from "../db/write-parts";
 import { SYNCED_TABLES, UNPULLED, type SyncedTableName } from "../db/schema";
 import { tr } from "../i18n/tr";
 import { readHouseholds, writes } from "../data/cabinet";

@@ -24,7 +24,8 @@ import { giveHealthConsent, hasHealthConsent, profileChoice } from "../data/sett
 import type { DocumentKind } from "../db/schema";
 import { parseDay } from "../domain/boxes";
 import { tr } from "../i18n/tr";
-import { readPickedBytes, UserFacingError } from "../services/picked-file";
+import { UserFacingError } from "../domain/user-error";
+import { readPickedBytes } from "../services/picked-file";
 import { base64Of } from "../sync/photos";
 import { Body, Button, Card, IconButton, ListRow, Notice, Screen, SectionHeader, TextField } from "../ui/components";
 import { KINDS, Tiles } from "../ui/documents";

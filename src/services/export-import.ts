@@ -20,7 +20,7 @@ import { documentPath, fetchDocumentFile } from "../sync/documents";
 import { base64Of, bytesOf, PHOTO_TABLES } from "../sync/photos";
 import { toServerRow } from "../sync/rows";
 import { getSupabase } from "../sync/supabase";
-import { UserFacingError } from "./picked-file";
+import { UserFacingError } from "../domain/user-error";
 
 const BACKUP_VERSION = 1;
 export const MAX_BACKUP_BYTES = 15 * 1024 * 1024;

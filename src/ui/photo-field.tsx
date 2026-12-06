@@ -1,8 +1,8 @@
 /**
- * The photo of a person, a product or a box (`docs/TASKS.md` F1.19, F1.20),
- * the one place any of them is taken: shown when there is one, taken from
- * the camera or picked from the library, and taken off. Gital's, saved as it
- * is chosen, as every field on these pages is.
+ * A row's photo, the one place any photo is taken: shown when there is one,
+ * taken from the camera or picked from the library, and taken off. A panel
+ * whose save writes it holds the change in `value` until then, so Vazgeç
+ * leaves the row as it was; a page saves it as it is chosen.
  */
 
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -12,7 +12,7 @@ import ImagePlus from "lucide-react-native/icons/image-plus";
 import X from "lucide-react-native/icons/x";
 import type { LucideIcon } from "lucide-react-native";
 
-import { readPhoto, type NewPhoto } from "../data/photos";
+import { readPhoto, type NewPhoto, type PhotoChange } from "../data/photos";
 import { tr } from "../i18n/tr";
 import { refusedFiles } from "../sync/photos";
 import { Body, IconButton, Notice } from "./components";
@@ -48,21 +48,30 @@ function useStored(photoId: string | null | undefined, thumb: string | null | un
 }
 
 export function PhotoField({
+  title = tr.photos.title,
   name,
   photoId,
   thumb,
+  value,
   onChange,
+  enlargeLabel = tr.photos.enlarge,
 }: {
+  title?: string;
   name: string;
-  photoId: string | null;
-  thumb: string | null;
+  /** What the photo's tap, which opens it full screen, is called. */
+  enlargeLabel?: string;
+  photoId?: string | null;
+  thumb?: string | null;
+  /** The change a panel holds until its save; `undefined` shows the stored photo, as a page that saves at once always does. */
+  value?: PhotoChange;
   /** Absent where the person only reads: the photo is shown, never changed. */
   onChange?: (change: NewPhoto | null) => void;
 }) {
   const { palette } = useTheme();
-  const shown = useStored(photoId, thumb);
+  const stored = useStored(photoId, thumb);
   const [enlarged, setEnlarged] = useState(false);
-  // Fetched while the page is open, so the first tap offline still finds the chunk.
+  const shown = value === undefined ? stored : (value?.data ?? null);
+  // Fetched while the page or panel is open, so the first tap offline still finds the chunk.
   useEffect(() => void loadTake().catch(() => {}), []);
   const take = (from: "camera" | "library") =>
     loadTake()
@@ -83,11 +92,11 @@ export function PhotoField({
   if (!onChange && !shown) return null;
   return (
     <View style={{ marginTop: spacing.lg, gap: spacing.sm }}>
-      <Body>{tr.photos.title}</Body>
+      <Body>{title}</Body>
       <RefusedFile id={photoId} />
       {shown ? (
         <View>
-          <Press accessibilityRole="button" accessibilityLabel={tr.common.withDetail(tr.photos.enlarge, tr.photos.of(name))} onPress={() => setEnlarged(true)}>
+          <Press accessibilityRole="button" accessibilityLabel={tr.common.withDetail(enlargeLabel, tr.photos.of(name))} onPress={() => setEnlarged(true)}>
             <Image
               source={{ uri: shown }}
               accessible={false}

@@ -1044,8 +1044,8 @@ export const tr = {
   },
   dataReset: {
     ...shared.dataReset,
-    scope: { cabinet: "Dolap" } as Record<string, string>,
-    scopeHint: { cabinet: "İlaçlar, kutular, kullanımlar, kişiler ve yerler" } as Record<string, string>,
+    scope: { cabinet: "Dolap" },
+    scopeHint: { cabinet: "İlaçlar, kutular, kullanımlar, kişiler ve yerler" },
   },
   /** Ayarlar → Veri ve Gizlilik (F4.9). */
   dataPrivacy: {

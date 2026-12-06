@@ -6,7 +6,8 @@ import { View } from "react-native";
 import Eraser from "lucide-react-native/icons/eraser";
 
 import { useSession } from "../auth/session";
-import { countDataReset, resetData, RESET_SCOPES, type ResetScope } from "../data/reset";
+import { countDataReset, resetData } from "../data/reset";
+import { HELD_HINT, heldScopes, RESET_SCOPES, type ResetScope } from "../data/reset-parts";
 import { tr } from "../i18n/tr";
 import { Body, Button, Card, Divider, Screen, ToggleRow } from "../ui/components";
 import { appConfirm, appError, appPrompt } from "../ui/dialog";
@@ -15,21 +16,24 @@ import { showNotice } from "../ui/undo";
 
 export default function DataResetScreen() {
   const verifyPassword = useSession((s) => s.verifyPassword);
-  const userId = useSession((s) => s.userId);
+  const me = useSession((s) => s.userId) ?? "";
   const [chosen, setChosen] = useState<readonly ResetScope[]>([]);
   const [counted, setCounted] = useState<{ of: readonly ResetScope[]; count: number } | null>(null);
   const [busy, setBusy] = useState(false);
+  // A part another holds (a household's, say) is left alone; its toggle says so rather than counting nothing.
+  const [held, setHeld] = useState<readonly ResetScope[] | null>(null);
+  useEffect(() => void heldScopes(me).then(setHeld, () => setHeld([])), [me]);
 
   useEffect(() => {
     let current = true;
-    countDataReset(chosen, userId ?? "").then(
+    countDataReset(chosen, me).then(
       (count) => current && setCounted({ of: chosen, count }),
       () => current && void appError(tr.errors.readFailedTitle),
     );
     return () => {
       current = false;
     };
-  }, [chosen, userId]);
+  }, [chosen, me]);
   // A count of an earlier choice is no count: the button waits for this one's.
   const count = counted?.of === chosen ? counted.count : null;
 
@@ -41,7 +45,7 @@ export default function DataResetScreen() {
     if (password == null) return;
     const refused = await verifyPassword(password);
     if (refused) return appError(refused);
-    showNotice(tr.dataReset.done(await resetData(chosen, userId ?? "")));
+    showNotice(tr.dataReset.done(await resetData(chosen, me)));
     setChosen([]);
   };
   // `.catch`, not `try`: the React Compiler lowers no `finally`, and leaves the whole screen unmemoised.
@@ -63,8 +67,10 @@ export default function DataResetScreen() {
               <ToggleRow
                 value={chosen.includes(scope)}
                 onValueChange={(on) => choose(scope, on)}
-                title={tr.dataReset.scope[scope] ?? scope}
-                subtitle={tr.dataReset.scopeHint[scope]}
+                title={tr.dataReset.scope[scope]}
+                subtitle={(held?.includes(scope) && HELD_HINT[scope]) || tr.dataReset.scopeHint[scope]}
+                // Until it is known, a part that may be another's waits.
+                disabled={scope in HELD_HINT && (held === null || held.includes(scope))}
               />
             </View>
           ))}

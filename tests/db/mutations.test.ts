@@ -14,7 +14,8 @@ vi.mock("../../src/db/client", async () => {
   return sqliteClientMock(() => harness.db!);
 });
 
-const { deleteRows, editRow, findRow, fromDbShape, nowIso, onLocalWrite, pendingOutboxCount, resetLocalWorkspace, scrubTombstone, undoRows, writeRows } = await import("../../src/db/mutations");
+const { deleteRows, editRow, findRow, fromDbShape, nowIso, onLocalWrite, pendingOutboxCount, readLiveRow, resetLocalWorkspace, undoRows, writeRows } = await import("../../src/db/mutations");
+const { scrubTombstone } = await import("../../src/db/write-parts");
 const { migratedDatabase } = await import("../helpers");
 
 const ID = "019f6bba-2c65-7ea8-a6c9-96d891155e01";
@@ -114,6 +115,13 @@ describe("editRow, findRow and the shapes", () => {
     await put(ID, "1", { deletedAt: nowIso() });
     expect(await findRow("settings", ID)).toMatchObject({ id: ID });
     expect(await findRow("settings", OTHER)).toBeNull();
+  });
+
+  it("reads a live row to edit, and refuses one deleted under the screen", async () => {
+    await put(ID, "1");
+    expect(await readLiveRow("settings", ID)).toMatchObject({ id: ID, value: "1" });
+    await put(ID, "1", { deletedAt: nowIso() });
+    await expect(readLiveRow("settings", ID)).rejects.toThrow("Cannot edit missing settings row");
   });
 
   it("names columns in the camelCase a write takes, only those the row holds", () => {

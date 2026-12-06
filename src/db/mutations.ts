@@ -5,13 +5,16 @@
  * write. Deletes are tombstones, which is also what undo restores from.
  *
  * Rows carry no `user_id`: a device holds one account's rows, and the push
- * stamps the person on each (`docs/ARCHITECTURE.md`).
+ * stamps the person on each (`docs/ARCHITECTURE.md`). What the app adds to a
+ * row as it is written, and what it keeps of a tombstone, are its own
+ * (`write-parts.ts`).
  */
 
 import { getTableColumns } from "drizzle-orm";
 import type { SQLiteBindValue } from "expo-sqlite";
 import { getSqliteAsync, withTransaction } from "./client";
 import { SYNCED_TABLES, type SyncedTableName } from "./schema";
+import { asStored, ASKS_THE_PERSON, LOCAL_TABLES, SERVER_STAMPED, shapeWrite, unmade } from "./write-parts";
 
 export interface RowWrite {
   table: SyncedTableName;
@@ -84,46 +87,14 @@ function upsertSql(table: SyncedTableName, dbRow: Record<string, unknown>): { sq
   };
 }
 
-type ExistingRow = { deleted_at: string | null; tombstone_version: number };
+/** The stored row a write lands on, as SQLite holds it. */
+export type ExistingRow = { deleted_at: string | null; tombstone_version: number } & Record<string, unknown>;
 
 let localWriteListener: (() => void) | null = null;
 
 /** Told after every write that queued something; sync sets it, since this layer may not import sync. */
 export function onLocalWrite(listener: () => void): void {
   localWriteListener = listener;
-}
-
-/**
- * What a tombstone keeps of its row's content: nothing a person typed or
- * chose (KVKK m. 7, `docs/TASKS.md` F7.11). Ids, the parent each names, its
- * stamps and what a check needs stay, for sync and for the reads that follow
- * a deleted plan to its product and person. Migration 20's
- * `tombstone_scrub` blanks the same columns on the server, so the answer to
- * a push is the row written and an undo still matches it; the undo brings the
- * content back from its snapshot. Moves, settings, households and links are
- * left whole: they hold no words, or a revive reads them back. A photo's or a
- * file's id stays too: the server lets a row name a file only while another
- * row it can read names it, so an undo of a household member's delete would
- * otherwise lose a file someone else sent. Only live rows authorise a file
- * and keep it from the sweep, so the id grants nothing.
- */
-const TOMBSTONE_BLANKS: Partial<Record<SyncedTableName, Record<string, unknown>>> = {
-  people: { name: "", color: null, warnDays: null, allergies: null, conditions: null },
-  products: { name: "", brand: null, activeSubstance: null, strength: null, form: null, pack: null, manufacturer: null, gtin: null, note: null, starred: false, wanted: false },
-  tags: { name: "" },
-  locations: { name: "" },
-  packages: {
-    personId: null, locationId: null, expiresOn: null, openedOn: null, useWithinDays: null, lowMilli: null, serial: null, lot: null, nickname: null,
-    acquiredOn: null, acquiredFrom: null, note: null, disposition: null, warnDays: null, checkOf: null, checkAskedAt: null,
-  },
-  package_changes: { changes: "{}" },
-  documents: { title: "", personId: null, issuedOn: null, note: null, reference: null },
-  dose_plans: { instructions: null },
-};
-
-/** A row as its tombstone keeps it; a live row as it is. */
-export function scrubTombstone(table: SyncedTableName, row: Record<string, unknown>): Record<string, unknown> {
-  return row.deletedAt == null ? row : { ...row, ...TOMBSTONE_BLANKS[table] };
 }
 
 /**
@@ -147,7 +118,7 @@ export async function writeRows(writes: readonly RowWrite[] | (() => Promise<rea
         ? Number(row.tombstoneVersion)
         : 0;
       const dbRow = toDbShape(table, {
-        ...scrubTombstone(table, { ...row, deletedAt }),
+        ...shapeWrite(table, { ...row, deletedAt }, existing),
         createdAt: row.createdAt ?? timestamp,
         updatedAt: timestamp,
         deletedAt,
@@ -191,9 +162,16 @@ export async function findRow(table: SyncedTableName, id: string): Promise<RowSn
   return sqlite.getFirstAsync<RowSnapshot>(`SELECT * FROM ${table} WHERE id = ?`, [id]);
 }
 
-async function findLiveRow(table: SyncedTableName, id: string): Promise<RowSnapshot | null> {
+export async function findLiveRow(table: SyncedTableName, id: string): Promise<RowSnapshot | null> {
   const row = await findRow(table, id);
   return row?.deleted_at == null ? row : null;
+}
+
+/** The live row, or a refusal: a stale screen must not revive a row deleted under it. */
+export async function readLiveRow(table: SyncedTableName, id: string): Promise<RowSnapshot> {
+  const row = await findLiveRow(table, id);
+  if (!row) throw new Error(`Cannot edit missing ${table} row`);
+  return row;
 }
 
 /** What undoing a write needs: each row it wrote, and that row as it was before, or `null` when it made it. */
@@ -217,10 +195,10 @@ export async function writeUndoable(build: () => Promise<readonly RowWrite[]>): 
 
 /**
  * Columns the write layer or the server stamps; every other column is what
- * the caller wrote. The server names the writer (`created_by`, migrations 11,
- * 14 and 15, and a dose's `answered_by`) in the answer to the push, so a row sent in between still undoes.
+ * the caller wrote. A column the server stamps comes back in the answer to the
+ * push, so a row sent in between still undoes.
  */
-const STAMPED = new Set(["createdAt", "updatedAt", "tombstoneVersion", "createdBy", "answeredBy"]);
+const STAMPED = new Set(["createdAt", "updatedAt", "tombstoneVersion", ...SERVER_STAMPED]);
 
 /**
  * Undo a `writeUndoable` write: each row back as it was, and a row it made
@@ -229,21 +207,20 @@ const STAMPED = new Set(["createdAt", "updatedAt", "tombstoneVersion", "createdB
  * same row written twice in one write is refused too. `check` runs first, in
  * the same transaction.
  */
-function revertRows({ writes, before }: RowsWritten, check: () => Promise<unknown>): Promise<void> {
+export function revertRows({ writes, before }: RowsWritten, check: () => Promise<unknown>): Promise<void> {
   return writeRows(async () => {
     await check();
     const reverts: RowWrite[] = [];
     for (const [at, { table, row }] of writes.entries()) {
       const stored = await findRow(table, String(row.id));
       const current = stored && fromDbShape(table, stored);
-      // A tombstone is stored scrubbed: what was written is what scrubbing left.
-      if (!current || !Object.entries(scrubTombstone(table, { ...row, deletedAt: "deletedAt" in row ? row.deletedAt : current.deletedAt })).every(([key, value]) => STAMPED.has(key) || current[key] === value)) {
+      // What was written is what is stored of it: a tombstone scrubbed, say.
+      const written = asStored(table, { ...row, deletedAt: "deletedAt" in row ? row.deletedAt : current?.deletedAt });
+      if (!current || !Object.entries(written).every(([key, value]) => STAMPED.has(key) || current[key] === value)) {
         throw new Error(`Cannot undo: the ${table} row has changed since`);
       }
       const was = before[at];
-      // A document this write made goes without its file, as `moveDocument` leaves one: a reader of it left out since could revive it and read the file.
-      const made = table === "documents" ? { ...current, fileId: null, fileType: null, byteSize: null } : current;
-      reverts.push({ table, row: was ? fromDbShape(table, was) : { ...made, deletedAt: nowIso() } });
+      reverts.push({ table, row: was ? fromDbShape(table, was) : { ...unmade(table, current), deletedAt: nowIso() } });
     }
     return reverts;
   });
@@ -277,9 +254,6 @@ export function undoRows(written: RowsWritten): Promise<void> {
   return revertRows(written, async () => {});
 }
 
-/** The writes set aside that ask for the person: one a deleted household refused waits for its undo, or goes with it a week on, and asks nothing. */
-export const ASKS_THE_PERSON = "NOT EXISTS (SELECT 1 FROM cabinets WHERE id = json_extract(payload, '$.cabinet_id') AND deleted_at IS NOT NULL)";
-
 /**
  * Writes the server does not hold: queued, or set aside after it refused them.
  * A row set aside has left the outbox and reached nobody, so a sign-out that
@@ -299,6 +273,6 @@ export async function resetLocalWorkspace(): Promise<void> {
   const sqlite = await getSqliteAsync();
   // One script rather than a statement per table: on the web every call is a
   // round trip to the SQLite worker, and a sign-out waited on each of them.
-  const tables = [...Object.keys(SYNCED_TABLES), "photos", "document_files", "outbox", "sync_dead_letters", "sync_state"];
+  const tables = [...Object.keys(SYNCED_TABLES), ...LOCAL_TABLES, "outbox", "sync_dead_letters", "sync_state"];
   await withTransaction(() => sqlite.execAsync(tables.map((table) => `DELETE FROM ${table};`).join("\n")));
 }

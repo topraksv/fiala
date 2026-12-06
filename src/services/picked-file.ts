@@ -1,18 +1,12 @@
 import { Platform } from "react-native";
 import type { DocumentPickerAsset } from "expo-document-picker";
 
-/** Helix's `UserFacingError`: thrown with a `tr` string, whose remedy is the person's. Fiala has no other thrower, so it lives here. */
-export class UserFacingError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "UserFacingError";
-  }
-}
+import { UserFacingError } from "../domain/user-error";
 
 /**
  * Expo's file reader, loaded on a phone alone. Metro folds `Platform.OS` on
  * the web build, so the branch and expo-file-system leave the web bundle;
- * Helix imports it outright; here that was 23 KB of the web entry.
+ * imported outright, it was 23 KB of the web entry.
  */
 async function expoFile(uri: string) {
   const fileSystem = Platform.OS === "web" ? null : await import("expo-file-system");

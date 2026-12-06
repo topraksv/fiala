@@ -1,8 +1,8 @@
 {
-  "src": 981210,
-  "srcLines": 24675,
-  "tests": 570920,
-  "testsLines": 12147,
+  "src": 985470,
+  "srcLines": 24777,
+  "tests": 573165,
+  "testsLines": 12202,
   "raised": [
     {
       "on": "2026-11-30",
@@ -49,6 +49,14 @@
       "tests": 570920,
       "testsLines": 12147,
       "reason": "Migration 26: the owner reads every document but changes only those shown to them (chosenFor), with its tests"
+    },
+    {
+      "on": "2026-12-06",
+      "src": 985470,
+      "srcLines": 24777,
+      "tests": 573165,
+      "testsLines": 12202,
+      "reason": "The kit takes the write layer, the data reset, the photo field, motion, the PDF reader and the file picker; each app keeps its own parts in write-parts.ts and reset-parts.ts"
     }
   ]
 }

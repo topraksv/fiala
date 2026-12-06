@@ -16,7 +16,8 @@ vi.mock("../../src/db/client", async () => {
 vi.mock("expo-crypto", async () => (await import("../helpers")).expoCryptoMock);
 
 const { HEALTH_CONSENT, chooseHousehold, chooseProfile, giveHealthConsent, hasHealthConsent, isFrozen, openHouseholdOf, profileChoice, readSettings, setAccountFrozen, writeSetting } = await import("../../src/data/settings");
-const { RESET_SCOPES, countDataReset, resetData } = await import("../../src/data/reset");
+const { countDataReset, resetData } = await import("../../src/data/reset");
+const { RESET_SCOPES } = await import("../../src/data/reset-parts");
 const { addPackage, takeFrom } = await import("../../src/data/cabinet");
 const { migratedDatabase } = await import("../helpers");
 
