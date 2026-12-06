@@ -35,16 +35,13 @@ const TOMBSTONE_BLANKS: Partial<Record<SyncedTableName, Record<string, unknown>>
   dose_plans: { instructions: null },
 };
 
-/** A row as its tombstone keeps it; a live row as it is. */
-export function scrubTombstone(table: SyncedTableName, row: Record<string, unknown>): Record<string, unknown> {
+/** A row as its tombstone keeps it, and a live row as it is: what a write stores, and what an undo checks is unchanged since. */
+export function asStored(table: SyncedTableName, row: Record<string, unknown>): Record<string, unknown> {
   return row.deletedAt == null ? row : { ...row, ...TOMBSTONE_BLANKS[table] };
 }
 
 /** A row as `writeRows` stores it. */
-export const shapeWrite = (table: SyncedTableName, row: Record<string, unknown>, _existing: ExistingRow | null) => scrubTombstone(table, row);
-
-/** A written row as it is stored, for an undo to check nothing changed since. */
-export const asStored = scrubTombstone;
+export const shapeWrite = (table: SyncedTableName, row: Record<string, unknown>, _existing: ExistingRow | null) => asStored(table, row);
 
 /** The server names the writer (`created_by`, migrations 11, 14 and 15, and a dose's `answered_by`). */
 export const SERVER_STAMPED = ["createdBy", "answeredBy"] as const;

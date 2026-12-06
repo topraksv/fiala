@@ -21,8 +21,8 @@ import { retryDeadLetter } from "../dead-letters";
 import { fromDbShape, nowIso, type RowWrite, writeRows } from "../../db/mutations";
 
 export const TABLES = Object.keys(SYNCED_TABLES) as SyncedTableName[];
-export const PULL_PAGE = 1000;
-export const PUSH_BATCH = 200;
+const PULL_PAGE = 1000;
+const PUSH_BATCH = 200;
 /** Ids bound per statement: five of 200 prepare cheaper than one 1000-placeholder string. */
 const ID_CHUNK = 200;
 /**
@@ -32,7 +32,7 @@ const ID_CHUNK = 200;
  * costs a few rows the merge takes again unchanged, and a late row is found at
  * its table's next change.
  */
-export const PULL_OVERLAP_MS = 5000;
+const PULL_OVERLAP_MS = 5000;
 
 export type LocalDatabase = Awaited<ReturnType<typeof getSqliteAsync>>;
 
@@ -85,7 +85,7 @@ async function atServerGeneration(
   return { ...row, tombstone_version: held.tombstone_version - behind };
 }
 
-export function* chunks<T>(values: readonly T[]): Generator<T[]> {
+function* chunks<T>(values: readonly T[]): Generator<T[]> {
   for (let at = 0; at < values.length; at += ID_CHUNK) yield values.slice(at, at + ID_CHUNK);
 }
 
@@ -109,7 +109,7 @@ export async function assertSessionIs(supabase: SupabaseClient, userId: string):
   if (data.session?.user.id !== userId) throw new SessionMismatchError("session: not this account's");
 }
 
-export async function newestOutboxIds(sqlite: LocalDatabase, table: SyncedTableName, rowIds: readonly string[]): Promise<Map<string, number>> {
+async function newestOutboxIds(sqlite: LocalDatabase, table: SyncedTableName, rowIds: readonly string[]): Promise<Map<string, number>> {
   const newest = new Map<string, number>();
   for (const chunk of chunks(rowIds)) {
     const rows = await sqlite.getAllAsync<{ row_id: string; id: number }>(
@@ -178,7 +178,7 @@ export interface ServerHead {
   max_id: string | null;
 }
 
-export async function localMergeState(
+async function localMergeState(
   sqlite: LocalDatabase,
   table: SyncedTableName,
   ids: readonly string[],
