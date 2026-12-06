@@ -431,14 +431,24 @@
       "measuredDate": "2026-10-24"
     },
     "src/sync/engine.ts": {
-      "score": 79.26,
-      "killed": 465,
+      "score": 81.13,
+      "killed": 245,
+      "timeout": 0,
+      "survived": 55,
+      "noCoverage": 2,
+      "cost": 15331,
+      "measuredOn": "136ae7b52f8459e199305661cd8da42cb83f1453",
+      "measuredDate": "2026-12-06"
+    },
+    "src/sync/kit/engine.ts": {
+      "score": 83.93,
+      "killed": 247,
       "timeout": 9,
-      "survived": 119,
-      "noCoverage": 5,
-      "cost": 23473,
-      "measuredOn": "acd0ec4702d4562f7ad9f1943b57bdfe6509323c",
-      "measuredDate": "2026-10-24"
+      "survived": 49,
+      "noCoverage": 0,
+      "cost": 8298,
+      "measuredOn": "136ae7b52f8459e199305661cd8da42cb83f1453",
+      "measuredDate": "2026-12-06"
     },
     "src/sync/live.ts": {
       "score": 93.22,
@@ -529,6 +539,16 @@
       "cost": 80,
       "measuredOn": "99d349482eb6a8f7ddc7dab87f14ed40f599eb03",
       "measuredDate": "2026-10-22"
+    },
+    "src/sync/sync-parts.ts": {
+      "score": 100,
+      "killed": 10,
+      "timeout": 0,
+      "survived": 0,
+      "noCoverage": 0,
+      "cost": 826,
+      "measuredOn": "136ae7b52f8459e199305661cd8da42cb83f1453",
+      "measuredDate": "2026-12-06"
     }
   }
 }

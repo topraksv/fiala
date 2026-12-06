@@ -14,6 +14,8 @@ bölümü olmayan sürüm yayımlanamaz.
 
 - Açılışta logo çizilirken görülen kısa takılma giderildi; ilk ekran artık çizim bittikten sonra hazırlanıyor.
 - Expo SDK 58'in son düzeltme sürümleri kuruldu; web'de arkada kalan ekran artık dokunuş ve klavye odağı almıyor.
+- Hanenin sahibi, yalnız seçilen kişilere gösterilen belgeleri de görebiliyor; bu belgeleri yine yalnız ekleyen ve seçilen kişiler değiştirebiliyor.
+- Fiala'nın web bağlantısı bir mesajda paylaşılınca, logolu bir önizleme kartı görünüyor.
 
 ## 0.3.0
 

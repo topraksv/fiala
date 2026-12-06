@@ -663,6 +663,40 @@ describe("the session", () => {
     }
   });
 
+  it("tries again after 5 s, then after 10 s, while the server cannot be reached", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    // vi.waitFor moves fake clocks on its own; this lets a run finish with the clock held.
+    const settle = async () => {
+      for (let turn = 0; turn < 200; turn++) await vi.advanceTimersByTimeAsync(0);
+    };
+    try {
+      await on("A", async () => {
+        await put("greeting", "merhaba");
+        const upserts = () => cloud.requests.filter((request) => request === "upsert settings").length;
+        cloud.failures.push({ message: "Failed to fetch" }, { message: "Failed to fetch" });
+        // The write's own sync, 1.5 s after it, is the first try.
+        await vi.advanceTimersByTimeAsync(1500);
+        await settle();
+        expect(upserts()).toBe(1);
+        expect(useSyncStatus.getState()).toMatchObject({ state: "error", error: tr.sync.errNetwork });
+        await vi.advanceTimersByTimeAsync(4999);
+        expect(upserts(), "not before 5 s").toBe(1);
+        await vi.advanceTimersByTimeAsync(1);
+        await settle();
+        expect(upserts()).toBe(2);
+        await vi.advanceTimersByTimeAsync(9999);
+        expect(upserts(), "twice as long the second time").toBe(2);
+        await vi.advanceTimersByTimeAsync(1);
+        await settle();
+        expect(upserts()).toBe(3);
+        expect(useSyncStatus.getState().state).toBe("idle");
+        expect(await pendingOutboxCount()).toBe(0);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("asks for a sign-in once the session cannot be renewed, and keeps what is unsent", async () => {
     await on("A", async () => {
       await put("greeting", "merhaba");

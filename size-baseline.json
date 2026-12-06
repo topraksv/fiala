@@ -1,8 +1,8 @@
 {
   "src": 990414,
   "srcLines": 24867,
-  "tests": 579483,
-  "testsLines": 12334,
+  "tests": 580658,
+  "testsLines": 12367,
   "raised": [
     {
       "on": "2026-11-30",
@@ -137,6 +137,14 @@
       "tests": 579483,
       "testsLines": 12334,
       "reason": "The sync seam's own test: what a pulled page tells the app"
+    },
+    {
+      "on": "2026-12-06",
+      "src": 990414,
+      "srcLines": 24867,
+      "tests": 580658,
+      "testsLines": 12367,
+      "reason": "sync engine test: the retry waits 5 s, then 10 s"
     }
   ]
 }
