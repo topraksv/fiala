@@ -1,8 +1,8 @@
 {
-  "src": 986743,
-  "srcLines": 24806,
-  "tests": 573647,
-  "testsLines": 12206,
+  "src": 987782,
+  "srcLines": 24851,
+  "tests": 574235,
+  "testsLines": 12216,
   "raised": [
     {
       "on": "2026-11-30",
@@ -73,6 +73,22 @@
       "tests": 573647,
       "testsLines": 12206,
       "reason": "Kit: the settings page's appearance choices and sync card are shared (ui/settings-blocks)"
+    },
+    {
+      "on": "2026-12-06",
+      "src": 987782,
+      "srcLines": 24851,
+      "tests": 574094,
+      "testsLines": 12213,
+      "reason": "Kit: the root layout is shared; the app's own parts are in ui/root-parts, and the data reset takes its held parts as a parameter"
+    },
+    {
+      "on": "2026-12-06",
+      "src": 987782,
+      "srcLines": 24851,
+      "tests": 574235,
+      "testsLines": 12216,
+      "reason": "Kit: the write layer's own test is shared, so every member proves it over its settings table"
     }
   ]
 }

@@ -152,5 +152,13 @@ describe("resetting the data", () => {
       expect(queued.every(({ payload }) => (JSON.parse(payload) as { deleted_at: unknown }).deleted_at != null)).toBe(true);
       expect(await countDataReset(["prefs"], "me", parts), "nothing left to take").toBe(0);
     });
+
+    it("takes nothing of a part held from this person, and the rest of what was chosen", async () => {
+      const holdsPrefs = async (me: string) => (me === "me" ? ["prefs"] : []);
+      expect(await countDataReset(["prefs"], "me", parts, holdsPrefs)).toBe(0);
+      expect(await countDataReset(["prefs", "all"], "me", parts, holdsPrefs)).toBe(3);
+      expect(await resetData(["prefs"], "me", parts, holdsPrefs)).toBe(0);
+      expect(await countDataReset(["prefs"], "someone", parts, holdsPrefs), "held from one person only").toBe(2);
+    });
   });
 });

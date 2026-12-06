@@ -7,15 +7,13 @@ import { useFonts } from "expo-font";
 import * as SplashScreen from "expo-splash-screen";
 import * as SystemUI from "expo-system-ui";
 import DatabaseZap from "lucide-react-native/icons/database-zap";
-import LockKeyhole from "lucide-react-native/icons/lock-keyhole";
 
 import { useSession } from "../auth/session";
 import { takeDatabaseRebuilt } from "../db/client";
 import { migrateDb } from "../db/migrate";
 import { tr } from "../i18n/tr";
 import { kv } from "../services/kv";
-import { followReminderTaps, remindersAvailable, replanReminders } from "../services/reminders";
-import { useAccountFrozen, useHouseholds } from "../data/hooks";
+import { useAccountFrozen } from "../data/hooks";
 import { scheduleSync, syncNow } from "../sync/engine";
 import { followShared, startLive, stopLive } from "../sync/live";
 import { realtimeAccess } from "../sync/supabase";
@@ -24,16 +22,16 @@ import { Button, EmptyState } from "../ui/components";
 import { appError, OverlaySlot } from "../ui/dialog";
 import { FOCUS_PROPERTY } from "../ui/focus-ring";
 import { KeyboardSafeRoot } from "../ui/keyboard-safe";
-import { useAppLock, useNavigationAcrossLock } from "../ui/app-lock";
 import { useDatabaseHandoff } from "../ui/database-handoff";
 import { Launch, useMarkDrawn } from "../ui/launch";
 import { APPEARANCE_KEYS, isThemePreference, PALETTES, resolvePaletteId, ThemeContext } from "../ui/theme";
 import { subscribeAppearance, ThemeDissolve, type Appearance } from "../ui/theme-transition";
 import { ErrorBoundary } from "../ui/error-boundary";
 import { FrozenGate, OperationWait } from "../ui/operation-wait";
+import { LockScreen, RootFrame, SIGNED_IN_ROUTES, SignedInHosts, useDeviceLock, useNavigationAcrossLock, useSharedIds } from "../ui/root-parts";
 import { clearUndo, UndoSnackbar } from "../ui/undo";
 
-// Subset faces copied byte for byte: Fiala has no subsetting script (`docs/ARCHITECTURE.md`).
+// Subset faces copied byte for byte: no member has a subsetting script (`docs/ARCHITECTURE.md`).
 const Inter_400Regular = require("../../assets/fonts/Inter_400Regular.ttf");
 const Inter_500Medium = require("../../assets/fonts/Inter_500Medium.ttf");
 const Inter_600SemiBold = require("../../assets/fonts/Inter_600SemiBold.ttf");
@@ -44,7 +42,7 @@ const WEB = Platform.OS === "web" && typeof location !== "undefined";
 /**
  * A web invitation opened signed out: signing in sends the page to the tabs
  * and the fragment with it, so the token is held here, once, and the
- * invitation reopened after (Gital's).
+ * invitation reopened after.
  */
 const invitedTo = WEB ? inviteFromPage(location) : null;
 if (invitedTo) void holdInvite(invitedTo);
@@ -141,26 +139,28 @@ export default function RootLayout() {
     <ThemeContext.Provider value={theme}>
       <WebTitle />
       {ready ? (
-        <KeyboardSafeRoot>
-          <View style={{ flex: 1, backgroundColor: theme.palette.background }}>
-            {failed ? (
-              <BootFailure
-                retrying={database === "retrying"}
-                heldElsewhere={heldElsewhere}
-                onShown={settle}
-                onRetry={retry}
-              />
-            ) : (
-              <ErrorBoundary onShown={settle}>
-                <Routes background={theme.palette.background} onSettled={settle} />
-              </ErrorBoundary>
-            )}
-            <StatusBar style={scheme === "dark" ? "light" : "dark"} />
-            <UndoSnackbar />
-            <OverlaySlot />
-            <ThemeDissolve />
-          </View>
-        </KeyboardSafeRoot>
+        <RootFrame>
+          <KeyboardSafeRoot>
+            <View style={{ flex: 1, backgroundColor: theme.palette.background }}>
+              {failed ? (
+                <BootFailure
+                  retrying={database === "retrying"}
+                  heldElsewhere={heldElsewhere}
+                  onShown={settle}
+                  onRetry={retry}
+                />
+              ) : (
+                <ErrorBoundary onShown={settle}>
+                  <Routes background={theme.palette.background} onSettled={settle} />
+                </ErrorBoundary>
+              )}
+              <StatusBar style={scheme === "dark" ? "light" : "dark"} />
+              <UndoSnackbar />
+              <OverlaySlot />
+              <ThemeDissolve />
+            </View>
+          </KeyboardSafeRoot>
+        </RootFrame>
       ) : (
         // The web document already wears the stored ground (`+html.tsx`); a colour here would differ
         // between static and first client render, which hydration never repairs.
@@ -216,7 +216,8 @@ function Routes({ background, onSettled }: { background: string; onSettled: () =
   const operation = useSession((s) => s.operation);
   const signedIn = userId != null;
   const frozen = useAccountFrozen(signedIn);
-  const { locked: lockedHere, unlock } = useAppLock(ready, userId);
+  // A lock this device keeps, the app's own (`root-parts`); null while it is not yet known.
+  const { locked: lockedHere, unlock } = useDeviceLock(ready, userId);
   // The device that freezes signs out; its own freezing is not a lock.
   const locked = frozen === true && operation !== "freeze";
   // The first screen waits for the launch mark to finish drawing; so does anything that navigates in it.
@@ -251,8 +252,7 @@ function Routes({ background, onSettled }: { background: string; onSettled: () =
         <>
           <SyncRunner userId={userId} />
           <LiveRunner userId={userId} />
-          <ReminderPlanner userId={userId} />
-          {locked || lockedHere || !drawn ? null : <ReminderTaps />}
+          <SignedInHosts userId={userId} open={!(locked || lockedHere || !drawn)} />
         </>
       ) : null}
       {operation ? <OperationWait operation={operation} /> : null}
@@ -263,46 +263,15 @@ function Routes({ background, onSettled }: { background: string; onSettled: () =
 /** The first screen: the device lock, the frozen account's gate, or the routes. */
 function Screens({ lockedHere, locked, unlock, signedIn, background }: { lockedHere: boolean | null; locked: boolean; unlock: () => Promise<unknown> | void; signedIn: boolean; background: string }) {
   return lockedHere ? (
-    <View style={{ flex: 1, backgroundColor: background }}>
-      <EmptyState icon={LockKeyhole} title={tr.lock.title} hint={tr.lock.prompt} action={<Button label={tr.lock.button} onPress={() => void unlock()} />} />
-    </View>
+    <LockScreen unlock={unlock} background={background} />
   ) : locked ? (
     <FrozenGate />
   ) : (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: background } }}>
       <Stack.Protected guard={signedIn}>
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="sync-issues" />
-        <Stack.Screen name="data-privacy" />
-        <Stack.Screen name="data-reset" />
-        <Stack.Screen name="account-security" />
-        <Stack.Screen name="add-box" />
-        <Stack.Screen name="box/[id]" />
-        <Stack.Screen name="boxes" />
-        <Stack.Screen name="documents" />
-        <Stack.Screen name="add-document" />
-        <Stack.Screen name="document/[id]" />
-        <Stack.Screen name="doses" />
-        <Stack.Screen name="dose-plan" />
-        <Stack.Screen name="import" />
-        <Stack.Screen name="product/[id]" />
-        <Stack.Screen name="names/[table]" />
-        <Stack.Screen name="household/[id]" />
-        <Stack.Screen name="invite" />
-        <Stack.Screen name="households" />
-        <Stack.Screen name="person/[id]" />
-        <Stack.Screen name="emergency/[id]" />
-        <Stack.Screen name="to-buy" />
-        <Stack.Screen name="to-dispose" />
-        <Stack.Screen name="history" />
-        <Stack.Screen name="notices" />
-        <Stack.Screen name="status-cards" />
-        <Stack.Screen name="profile" />
-        <Stack.Screen name="help" />
-        <Stack.Screen name="medicine/[id]" />
-        <Stack.Screen name="medicine/compare" />
-        <Stack.Screen name="pharmacies" />
-        <Stack.Screen name="pharmacy/[id]" />
+        {SIGNED_IN_ROUTES.map((name) => (
+          <Stack.Screen key={name} name={name} />
+        ))}
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="(auth)/sign-in" />
@@ -334,42 +303,20 @@ function SyncRunner({ userId }: { userId: string }) {
 }
 
 /**
- * A shared household is live (`docs/TASKS.md` F2.6): what someone else
- * changed is pulled within seconds rather than at the next poll, which stays
- * behind it for a nudge the socket lost. A person who shares nothing never
- * loads the socket. Gital's.
+ * What this person shares with others is live: what someone else changed is
+ * pulled within seconds rather than at the next poll, which stays behind it
+ * for a nudge the socket lost. A person who shares nothing never loads the
+ * socket. What is shared is the app's (`useSharedIds`).
  */
 function LiveRunner({ userId }: { userId: string }) {
-  const households = useHouseholds().households.data;
-  const cabinets = households
-    .filter((household) => household.members.length > 1 && household.members.some((member) => member.userId === userId))
-    .map((household) => household.id)
-    .join(",");
-  const shared = cabinets !== "";
+  const ids = useSharedIds(userId).join(",");
+  const shared = ids !== "";
   useEffect(() => {
     const access = shared ? realtimeAccess() : null;
     if (!access) return;
     startLive({ ...access, userId, onMoved: () => scheduleSync(userId) }).catch(() => {});
     return stopLive;
   }, [userId, shared]);
-  useEffect(() => followShared(cabinets ? cabinets.split(",") : []), [cabinets]);
-  return null;
-}
-
-/** At opening and each time the app leaves the screen, when what it holds may have changed. Gital's. */
-function ReminderPlanner({ userId }: { userId: string | null }) {
-  useEffect(() => {
-    if (!remindersAvailable) return;
-    const plan = () => void replanReminders(userId).catch(() => {});
-    plan();
-    const subscription = AppState.addEventListener("change", (state) => state === "background" && plan());
-    return () => subscription.remove();
-  }, [userId]);
-  return null;
-}
-
-/** Not while the account is frozen or the app locked: a tap must not open a screen behind the lock. */
-function ReminderTaps() {
-  useEffect(() => (remindersAvailable ? followReminderTaps((route) => router.push(route)) : undefined), []);
+  useEffect(() => followShared(ids ? ids.split(",") : []), [ids]);
   return null;
 }

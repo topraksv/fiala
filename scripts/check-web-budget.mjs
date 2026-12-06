@@ -5,8 +5,9 @@
  * configuration.
  */
 // Metro does not tree-shake: a ceiling is what names the commit that pulled a library into the entry bundle.
-// Metro numbers modules in an order that varies between runs, so one tree exports in two sizes some 500 bytes apart, and
-// CI may get either: a ceiling is the larger, read from several exports, rounded up to 100.
+// Metro numbers modules in an order that varies between runs, so one tree exports in sizes up to some 500 bytes apart, and
+// CI may get any: a ceiling is the largest of four exports with CI's env, plus 500, rounded up to 100. A few exports
+// can all miss the largest size, which is why the margin is there.
 // A ceiling moves only once the growth is attributed: export HEAD (`git archive HEAD | tar -x`, `node_modules` symlinked) and the
 // tree with `--source-maps` and the same empty Supabase env, then group bytes by `node_modules/<package>` and `src/<layer>`. Normalise
 // each source from its last `/node_modules/` or first `/src/`, or the symlinked copy reports thousands of changed files.
