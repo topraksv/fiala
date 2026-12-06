@@ -1,6 +1,6 @@
 {
-  "src": 989521,
-  "srcLines": 24864,
+  "src": 990409,
+  "srcLines": 24873,
   "tests": 578330,
   "testsLines": 12306,
   "raised": [
@@ -113,6 +113,14 @@
       "tests": 578330,
       "testsLines": 12306,
       "reason": "Kit: the sync engine's shared core (batch send, refusals, session checks, aside retry) is one kit file with its own test"
+    },
+    {
+      "on": "2026-12-06",
+      "src": 990409,
+      "srcLines": 24873,
+      "tests": 578330,
+      "testsLines": 12306,
+      "reason": "Kit: the engine's push and pull are shared; sync/sync-parts names the container and what a pulled page tells the app"
     }
   ]
 }

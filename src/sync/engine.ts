@@ -13,13 +13,12 @@
  */
 
 import { type SyncedTableName, UNPULLED } from "../db/schema";
-import { keyColumns, toLocalRow, toServerRow } from "./rows";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { SessionEpochCancelledError, type SessionEpochToken } from "./session-epoch";
 import { getSqliteAsync, withTransaction } from "../db/client";
-import { classifyOutboxBatch, cursorInstant, cursorIsAtServerHead, formatPullCursor, isAddedAgain, isUuidShaped, type OutboxEvent, type ParsedOutboxEvent, parsePullCursor, type PullCursor, remoteWinsLww, shouldApplyServerAck } from "./merge-policy";
-import { fetchMissingPhotos, PHOTO_TABLES, rememberRefused, sendPendingPhotos, sweepUnnamedPhotos } from "./photos";
-import { fromDbShape, nowIso, onLocalWrite, type RowWrite, writeRows } from "../db/mutations";
+import { cursorIsAtServerHead, isUuidShaped, parsePullCursor, type PullCursor } from "./merge-policy";
+import { fetchMissingPhotos, rememberRefused, sendPendingPhotos, sweepUnnamedPhotos } from "./photos";
+import { nowIso, onLocalWrite } from "../db/mutations";
 import { forgetOffers, listOffers, useOffers } from "./sharing";
 import { retryDeadLetter } from "./dead-letters";
 import { readHouseholds, writes } from "../data/cabinet";
@@ -29,7 +28,8 @@ import { classifyRefreshFailure, completedSyncState, useSyncStatus } from "./sta
 import { getSupabase } from "./supabase";
 import { sendPendingDocuments, sweepUnnamedDocuments } from "./documents";
 import { tr } from "../i18n/tr";
-import { type Acknowledged, FROM_START, type LocalDatabase, PULL_OVERLAP_MS, PULL_PAGE, PURGE_AFTER_MS, PUSH_BATCH, SWEEP_LIMIT, type ServerHead, SessionMismatchError, TABLES, asideBeforeUpdate, assertActive, assertSessionIs, chunks, friendlySyncError, isAuthError, localMergeState, newestOutboxIds, retryAside, sendRows, sessionEpoch, tryRefreshSession } from "./kit/engine";
+import { prefetch, pullTable, pushTable, FROM_START, type LocalDatabase, PURGE_AFTER_MS, SWEEP_LIMIT, type ServerHead, SessionMismatchError, TABLES, asideBeforeUpdate, assertActive, assertSessionIs, friendlySyncError, isAuthError, retryAside, sessionEpoch, tryRefreshSession } from "./kit/engine";
+import { SETTLE } from "./sync-parts";
 
 export * from "./kit/engine";
 
@@ -47,103 +47,6 @@ function clearScheduledSync(): void {
   clearTimeout(retryTimer);
   retryAttempt = 0;
   rerunRequestedFor = null;
-}
-
-/**
- * The server's copy, `created_at` included (`isAddedAgain` needs the new one). A row from another cabinet
- * under an id held here is someone's copy of that id (a product's is a hash of cabinet and GTIN) and never
- * moves the local row, as Gital's lists keep theirs.
- */
-async function upsertLocal(sqlite: LocalDatabase, table: SyncedTableName, row: Record<string, unknown>): Promise<void> {
-  const keys = Object.keys(row);
-  const sameKey = keyColumns(table).includes("cabinet_id") ? ` WHERE ${table}.cabinet_id = excluded.cabinet_id` : "";
-  await sqlite.runAsync(
-    `INSERT INTO ${table} (${keys.join(", ")}) VALUES (${keys.map(() => "?").join(", ")})
-     ON CONFLICT(id) DO UPDATE SET ${keys.filter((key) => key !== "id").map((key) => `${key} = excluded.${key}`).join(", ")}${sameKey}`,
-    keys.map((key) => row[key] as string | number | null),
-  );
-}
-
-async function pushTable(supabase: SupabaseClient, table: SyncedTableName, owner: string, ceiling: number, token: SessionEpochToken): Promise<void> {
-  const sqlite = await getSqliteAsync();
-  // Read with the table's first batch: only a migration writes the mark, and
-  // only the pull after this push clears it.
-  let unpulledColumns: Set<string> | undefined;
-  for (;;) {
-    assertActive(token);
-    const events = await sqlite.getAllAsync<OutboxEvent>(
-      `SELECT id, payload, row_id FROM outbox WHERE table_name = ? AND id <= ? ORDER BY id ASC LIMIT ${PUSH_BATCH}`,
-      [table, ceiling],
-    );
-    if (events.length === 0) return;
-    // After the batch is read, not once before the push: a row naming a photo
-    // must never reach a device before the photo can, and one written while
-    // this run was pushing an earlier table would otherwise go up without it.
-    if (PHOTO_TABLES.has(table)) await sendPendingPhotos(supabase, token.signal);
-    const { latestByRow, rejected } = classifyOutboxBatch(events);
-    if (!unpulledColumns) {
-      const marked = await sqlite.getFirstAsync<{ last_pulled_at: string }>("SELECT last_pulled_at FROM sync_state WHERE table_name = ?", [UNPULLED + table]);
-      unpulledColumns = new Set<string>(marked ? JSON.parse(marked.last_pulled_at) : []);
-    }
-    // By the columns each row names: one statement gives every row the same
-    // columns, and PostgREST would write null into one an older event lacks.
-    const shapes = new Map<string, { events: ParsedOutboxEvent[]; rows: Record<string, unknown>[] }>();
-    for (const event of latestByRow.values()) {
-      const row = toServerRow(table, event.row, owner, unpulledColumns);
-      if (!row) {
-        rejected.push({ ...event, reason: "invalid_row" });
-        continue;
-      }
-      const shape = Object.keys(row).sort().join();
-      const group = shapes.get(shape) ?? { events: [], rows: [] };
-      group.events.push(event);
-      group.rows.push(row);
-      shapes.set(shape, group);
-    }
-    const acknowledged: Acknowledged[] = [];
-    for (const group of shapes.values()) {
-      const sent = await sendRows(supabase, table, group.events, group.rows, token);
-      acknowledged.push(...sent.acknowledged);
-      rejected.push(...sent.refused);
-    }
-    // A sign-out or another account may have come while PostgREST was
-    // answering: the outbox is never cleared for a session that has ended.
-    assertActive(token);
-    const addedAgain: RowWrite[] = [];
-    await withTransaction(async () => {
-      assertActive(token);
-      const newest = await newestOutboxIds(sqlite, table, acknowledged.map(({ event }) => event.row_id));
-      for (const { event, answer } of acknowledged) {
-        if (!shouldApplyServerAck(event.id, newest.get(event.row_id) ?? null)) continue;
-        const local = toLocalRow(table, answer, owner);
-        if (isAddedAgain(event.row, local)) {
-          addedAgain.push({ table, row: { ...fromDbShape(table, event.row), tombstoneVersion: local.tombstone_version } });
-        } else {
-          await upsertLocal(sqlite, table, local);
-        }
-      }
-      // A clue is only as old as the row it names: once a newer version is taken, it is history.
-      for (const chunk of chunks(acknowledged.map(({ event }) => event.row_id))) {
-        await sqlite.runAsync(
-          `DELETE FROM sync_dead_letters WHERE table_name = ? AND row_id IN (${chunk.map(() => "?").join(", ")})`,
-          [table, ...chunk],
-        );
-      }
-      for (const event of rejected) {
-        await sqlite.runAsync(
-          `INSERT OR IGNORE INTO sync_dead_letters (outbox_id, table_name, row_id, payload, reason, quarantined_at) VALUES (?, ?, ?, ?, ?, ?)`,
-          [event.id, table, event.row_id, event.payload, event.reason, nowIso()],
-        );
-      }
-      await sqlite.runAsync(`DELETE FROM outbox WHERE id IN (${events.map(() => "?").join(", ")})`, events.map((event) => event.id));
-    });
-    // At the generation the server holds, so the next pass of this loop sends it and it lands.
-    if (addedAgain.length > 0) {
-      await writeRows(addedAgain);
-      // Their events are new, and this table's next pass must still read them.
-      ceiling = (await sqlite.getFirstAsync<{ id: number }>("SELECT MAX(id) AS id FROM outbox"))!.id;
-    }
-  }
 }
 
 async function pushOutbox(supabase: SupabaseClient, userId: string, token: SessionEpochToken): Promise<void> {
@@ -202,87 +105,6 @@ async function followOffers(hash: string | null | undefined, userId: string, tok
   assertActive(token);
   if ("refused" in answer) return;
   useOffers.setState({ seen: hash, received: answer.offers.filter((offer) => offer.to === userId) });
-}
-
-/** One page of `table` after `cursor`; with `cabinet`, that cabinet's rows from the start, moving no cursor. */
-function fetchPage(supabase: SupabaseClient, table: SyncedTableName, cursor: PullCursor, first: boolean, token: SessionEpochToken, cabinet?: string) {
-  let query = supabase.from(table).select("*").order("updated_at", { ascending: true }).order("id", { ascending: true }).limit(PULL_PAGE);
-  if (cabinet) query = query.eq(table === "cabinets" ? "id" : "cabinet_id", cabinet);
-  const page = first
-    ? query.gte("updated_at", new Date(Date.parse(cursor.ts) - PULL_OVERLAP_MS).toISOString())
-    : query.or(`updated_at.gt.${cursor.ts},and(updated_at.eq.${cursor.ts},id.gt.${cursor.id})`);
-  return Promise.resolve(page.abortSignal(token.signal));
-}
-
-type Page = ReturnType<typeof fetchPage>;
-
-/**
- * Every table's first page asked for at once; only the merge stays in order,
- * so a pull cut short still never leaves a child ahead of its parent. One after
- * another, a first pull was a round trip per table before anything showed. A
- * page never merged — the pull stopped at an earlier table — is dropped; it
- * cannot reject unobserved, since PostgREST without `throwOnError` answers a
- * failed or aborted fetch with `{ error }`.
- */
-function prefetch(
-  tables: readonly SyncedTableName[],
-  cursorFor: (table: SyncedTableName) => PullCursor,
-  supabase: SupabaseClient,
-  token: SessionEpochToken,
-  cabinet?: string,
-): Map<SyncedTableName, Page> {
-  return new Map(tables.map((table) => [table, fetchPage(supabase, table, cursorFor(table), true, token, cabinet)] as const));
-}
-
-async function pullTable(
-  supabase: SupabaseClient,
-  table: SyncedTableName,
-  from: PullCursor,
-  owner: string,
-  token: SessionEpochToken,
-  firstPage: Page,
-  cabinet?: string,
-): Promise<void> {
-  const sqlite = await getSqliteAsync();
-  let cursor = from;
-  let next = firstPage;
-  for (;;) {
-    assertActive(token);
-    const { data, error } = await next;
-    if (error) throw new Error(`pull ${table}: ${error.message}`);
-    if (!data || data.length === 0) return;
-    assertActive(token);
-    // The whole page is checked before any of it lands or the cursor moves:
-    // a bad row retries in place rather than hiding behind a newer cursor.
-    const remotes = (data as Record<string, unknown>[]).map((raw) => toLocalRow(table, raw, owner));
-    await withTransaction(async () => {
-      const ids = remotes.map((remote) => String(remote.id));
-      const local = await localMergeState(sqlite, table, ids);
-      // A row with an edit still to send keeps it: the push that follows
-      // decides, and taking the server's copy meanwhile would show the older
-      // value until then — for ever, if that push is refused.
-      const unsent = await newestOutboxIds(sqlite, table, ids);
-      for (const remote of remotes) {
-        assertActive(token);
-        const held = local.get(String(remote.id));
-        if (unsent.has(String(remote.id))) continue;
-        if (remoteWinsLww(held?.updated_at ?? null, String(remote.updated_at), held?.tombstone_version ?? 0, Number(remote.tombstone_version))) {
-          await upsertLocal(sqlite, table, remote);
-          // Kept with the row, so a sync cut short before the settling still settles it next time.
-          if (table === "dose_logs") await sqlite.runAsync("INSERT OR IGNORE INTO sync_state (table_name, last_pulled_at) VALUES (?, ?)", [`${SETTLE}${String(remote.id)}`, nowIso()]);
-        }
-      }
-      const last = (data as Record<string, unknown>[]).at(-1)!;
-      cursor = { ts: cursorInstant(String(last.updated_at)), id: String(last.id) };
-      if (cabinet) return;
-      await sqlite.runAsync(
-        `INSERT INTO sync_state (table_name, last_pulled_at) VALUES (?, ?) ON CONFLICT(table_name) DO UPDATE SET last_pulled_at = excluded.last_pulled_at`,
-        [table, formatPullCursor(cursor)],
-      );
-    });
-    if (data.length < PULL_PAGE) return;
-    next = fetchPage(supabase, table, cursor, false, token, cabinet);
-  }
 }
 
 async function pullAll(supabase: SupabaseClient, userId: string, token: SessionEpochToken): Promise<void> {
@@ -426,8 +248,6 @@ async function purgeDeletedHouseholds(): Promise<void> {
   );
   for (const { id } of gone) await forgetCabinet(sqlite, id);
 }
-
-const SETTLE = "settle:";
 
 /** The doses whose answer the pull replaced, given the moves their answers want (`settleDoseMoves`). */
 async function settlePulledDoses(userId: string): Promise<void> {

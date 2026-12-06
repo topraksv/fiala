@@ -6,17 +6,19 @@
  * pull and what membership means, and re-exports this.
  */
 
-import { SYNCED_TABLES, type SyncedTableName } from "../../db/schema";
-import { getSqliteAsync } from "../../db/client";
+import { SYNCED_TABLES, type SyncedTableName, UNPULLED } from "../../db/schema";
+import { getSqliteAsync, withTransaction } from "../../db/client";
 import { SessionEpoch, type SessionEpochToken } from "../session-epoch";
 import { classifyRefreshFailure, isNetworkFailure, type RefreshOutcome } from "../status";
 import { tr } from "../../i18n/tr";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { keyColumns } from "../rows";
-import { type ParsedOutboxEvent, parsePullCursor, type RejectedOutboxEvent } from "../merge-policy";
+import { keyColumns, toLocalRow, toServerRow } from "../rows";
+import { classifyOutboxBatch, cursorInstant, formatPullCursor, isAddedAgain, type OutboxEvent, type ParsedOutboxEvent, parsePullCursor, type PullCursor, type RejectedOutboxEvent, remoteWinsLww, shouldApplyServerAck } from "../merge-policy";
+import { PHOTO_TABLES, sendPendingPhotos } from "../photos";
+import { CONTAINER, pulledRows } from "../sync-parts";
 import Constants from "expo-constants";
 import { retryDeadLetter } from "../dead-letters";
-import { nowIso } from "../../db/mutations";
+import { fromDbShape, nowIso, type RowWrite, writeRows } from "../../db/mutations";
 
 export const TABLES = Object.keys(SYNCED_TABLES) as SyncedTableName[];
 export const PULL_PAGE = 1000;
@@ -222,4 +224,169 @@ export async function retryAside(aside: { id: number }[]): Promise<void> {
   for (const { id } of aside) await retryDeadLetter(id);
   await sqlite.runAsync("DELETE FROM sync_state WHERE table_name LIKE ?", [`${RETRIED}%`]);
   await sqlite.runAsync("INSERT INTO sync_state (table_name, last_pulled_at) VALUES (?, ?)", [retriedKey(), nowIso()]);
+}
+
+/**
+ * The server's copy, `created_at` included (`isAddedAgain` needs the new one). A row from another
+ * container (`CONTAINER`) under an id held here is someone's copy of that id and never moves the local row.
+ */
+async function upsertLocal(sqlite: LocalDatabase, table: SyncedTableName, row: Record<string, unknown>): Promise<void> {
+  const keys = Object.keys(row);
+  const sameKey = keyColumns(table).includes(CONTAINER.column) ? ` WHERE ${table}.${CONTAINER.column} = excluded.${CONTAINER.column}` : "";
+  await sqlite.runAsync(
+    `INSERT INTO ${table} (${keys.join(", ")}) VALUES (${keys.map(() => "?").join(", ")})
+     ON CONFLICT(id) DO UPDATE SET ${keys.filter((key) => key !== "id").map((key) => `${key} = excluded.${key}`).join(", ")}${sameKey}`,
+    keys.map((key) => row[key] as string | number | null),
+  );
+}
+
+/** `owner` is whose a personal row is: the person, or whoever the app says holds that table's rows. */
+export async function pushTable(supabase: SupabaseClient, table: SyncedTableName, owner: string, ceiling: number, token: SessionEpochToken): Promise<void> {
+  const sqlite = await getSqliteAsync();
+  // Read with the table's first batch: only a migration writes the mark, and
+  // only the pull after this push clears it.
+  let unpulledColumns: Set<string> | undefined;
+  for (;;) {
+    assertActive(token);
+    const events = await sqlite.getAllAsync<OutboxEvent>(
+      `SELECT id, payload, row_id FROM outbox WHERE table_name = ? AND id <= ? ORDER BY id ASC LIMIT ${PUSH_BATCH}`,
+      [table, ceiling],
+    );
+    if (events.length === 0) return;
+    // After the batch is read, not once before the push: a row naming a photo
+    // must never reach a device before the photo can, and one written while
+    // this run was pushing an earlier table would otherwise go up without it.
+    if (PHOTO_TABLES.has(table)) await sendPendingPhotos(supabase, token.signal);
+    const { latestByRow, rejected } = classifyOutboxBatch(events);
+    if (!unpulledColumns) {
+      const marked = await sqlite.getFirstAsync<{ last_pulled_at: string }>("SELECT last_pulled_at FROM sync_state WHERE table_name = ?", [UNPULLED + table]);
+      unpulledColumns = new Set<string>(marked ? JSON.parse(marked.last_pulled_at) : []);
+    }
+    // By the columns each row names: one statement gives every row the same
+    // columns, and PostgREST would write null into one an older event lacks.
+    const shapes = new Map<string, { events: ParsedOutboxEvent[]; rows: Record<string, unknown>[] }>();
+    for (const event of latestByRow.values()) {
+      const row = toServerRow(table, event.row, owner, unpulledColumns);
+      if (!row) {
+        rejected.push({ ...event, reason: "invalid_row" });
+        continue;
+      }
+      const shape = Object.keys(row).sort().join();
+      const group = shapes.get(shape) ?? { events: [], rows: [] };
+      group.events.push(event);
+      group.rows.push(row);
+      shapes.set(shape, group);
+    }
+    const acknowledged: Acknowledged[] = [];
+    for (const group of shapes.values()) {
+      const sent = await sendRows(supabase, table, group.events, group.rows, token);
+      acknowledged.push(...sent.acknowledged);
+      rejected.push(...sent.refused);
+    }
+    // A sign-out or another account may have come while PostgREST was
+    // answering: the outbox is never cleared for a session that has ended.
+    assertActive(token);
+    const addedAgain: RowWrite[] = [];
+    await withTransaction(async () => {
+      assertActive(token);
+      const newest = await newestOutboxIds(sqlite, table, acknowledged.map(({ event }) => event.row_id));
+      for (const { event, answer } of acknowledged) {
+        if (!shouldApplyServerAck(event.id, newest.get(event.row_id) ?? null)) continue;
+        const local = toLocalRow(table, answer, owner);
+        if (isAddedAgain(event.row, local)) {
+          addedAgain.push({ table, row: { ...fromDbShape(table, event.row), tombstoneVersion: local.tombstone_version } });
+        } else {
+          await upsertLocal(sqlite, table, local);
+        }
+      }
+      // A clue is only as old as the row it names: once a newer version is taken, it is history.
+      for (const chunk of chunks(acknowledged.map(({ event }) => event.row_id))) {
+        await sqlite.runAsync(
+          `DELETE FROM sync_dead_letters WHERE table_name = ? AND row_id IN (${chunk.map(() => "?").join(", ")})`,
+          [table, ...chunk],
+        );
+      }
+      for (const event of rejected) {
+        await sqlite.runAsync(
+          `INSERT OR IGNORE INTO sync_dead_letters (outbox_id, table_name, row_id, payload, reason, quarantined_at) VALUES (?, ?, ?, ?, ?, ?)`,
+          [event.id, table, event.row_id, event.payload, event.reason, nowIso()],
+        );
+      }
+      await sqlite.runAsync(`DELETE FROM outbox WHERE id IN (${events.map(() => "?").join(", ")})`, events.map((event) => event.id));
+    });
+    // At the generation the server holds, so the next pass of this loop sends it and it lands.
+    if (addedAgain.length > 0) {
+      await writeRows(addedAgain);
+      // Their events are new, and this table's next pass must still read them.
+      ceiling = (await sqlite.getFirstAsync<{ id: number }>("SELECT MAX(id) AS id FROM outbox"))!.id;
+    }
+  }
+}
+
+/** One page of `table` after `cursor`; with `container`, that container's rows from the start, moving no cursor. */
+function fetchPage(supabase: SupabaseClient, table: SyncedTableName, cursor: PullCursor, first: boolean, token: SessionEpochToken, container?: string) {
+  let query = supabase.from(table).select("*").order("updated_at", { ascending: true }).order("id", { ascending: true }).limit(PULL_PAGE);
+  if (container) query = query.eq(table === CONTAINER.table ? "id" : CONTAINER.column, container);
+  const page = first
+    ? query.gte("updated_at", new Date(Date.parse(cursor.ts) - PULL_OVERLAP_MS).toISOString())
+    : query.or(`updated_at.gt.${cursor.ts},and(updated_at.eq.${cursor.ts},id.gt.${cursor.id})`);
+  return Promise.resolve(page.abortSignal(token.signal));
+}
+
+export type Page = ReturnType<typeof fetchPage>;
+
+/**
+ * Every table's first page asked for at once; only the merge stays in order,
+ * so a pull cut short still never leaves a child ahead of its parent. One after
+ * another, a first pull was a round trip per table before anything showed. A
+ * page never merged — the pull stopped at an earlier table — is dropped; it
+ * cannot reject unobserved, since PostgREST without `throwOnError` answers a
+ * failed or aborted fetch with `{ error }`.
+ */
+export function prefetch(tables: readonly SyncedTableName[], cursorFor: (table: SyncedTableName) => PullCursor, supabase: SupabaseClient, token: SessionEpochToken, container?: string): Map<SyncedTableName, Page> {
+  return new Map(tables.map((table) => [table, fetchPage(supabase, table, cursorFor(table), true, token, container)] as const));
+}
+
+export async function pullTable(supabase: SupabaseClient, table: SyncedTableName, from: PullCursor, owner: string, token: SessionEpochToken, firstPage: Page, container?: string): Promise<void> {
+  const sqlite = await getSqliteAsync();
+  let cursor = from;
+  let next = firstPage;
+  for (;;) {
+    assertActive(token);
+    const { data, error } = await next;
+    if (error) throw new Error(`pull ${table}: ${error.message}`);
+    if (!data || data.length === 0) return;
+    assertActive(token);
+    // The whole page is checked before any of it lands or the cursor moves:
+    // a bad row retries in place rather than hiding behind a newer cursor.
+    const remotes = (data as Record<string, unknown>[]).map((raw) => toLocalRow(table, raw, owner));
+    await withTransaction(async () => {
+      const ids = remotes.map((remote) => String(remote.id));
+      const local = await localMergeState(sqlite, table, ids);
+      // A row with an edit still to send keeps it: the push that follows
+      // decides, and taking the server's copy meanwhile would show the older
+      // value until then — for ever, if that push is refused.
+      const unsent = await newestOutboxIds(sqlite, table, ids);
+      const taken: Record<string, unknown>[] = [];
+      for (const remote of remotes) {
+        assertActive(token);
+        const held = local.get(String(remote.id));
+        if (unsent.has(String(remote.id))) continue;
+        if (remoteWinsLww(held?.updated_at ?? null, String(remote.updated_at), held?.tombstone_version ?? 0, Number(remote.tombstone_version))) {
+          await upsertLocal(sqlite, table, remote);
+          taken.push(remote);
+        }
+      }
+      await pulledRows(sqlite, table, taken);
+      const last = (data as Record<string, unknown>[]).at(-1)!;
+      cursor = { ts: cursorInstant(String(last.updated_at)), id: String(last.id) };
+      if (container) return;
+      await sqlite.runAsync(
+        `INSERT INTO sync_state (table_name, last_pulled_at) VALUES (?, ?) ON CONFLICT(table_name) DO UPDATE SET last_pulled_at = excluded.last_pulled_at`,
+        [table, formatPullCursor(cursor)],
+      );
+    });
+    if (data.length < PULL_PAGE) return;
+    next = fetchPage(supabase, table, cursor, false, token, container);
+  }
 }
