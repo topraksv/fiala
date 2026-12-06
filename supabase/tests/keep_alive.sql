@@ -19,7 +19,8 @@ exception when others then
   return sqlstate;
 end $$;
 
-
+-- The linked project already has the workflow's row; the test's own are 1 and 2.
+delete from public.keep_alive;
 insert into public.keep_alive (id) values (1);
 
 select ok(

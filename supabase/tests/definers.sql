@@ -49,7 +49,10 @@ select is(
     where p.pronamespace in ('public'::regnamespace, 'definers'::regnamespace, 'private'::regnamespace)
       and not exists (select 1 from pg_options_to_table(p.proconfig) o where o.option_name = 'search_path' and o.option_value in ('', '""'))
       and p.prokind = 'f'
-      and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')),
+      and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
+      -- Supabase's own on a hosted project, from the dashboard's setting that turns on RLS
+      -- for every new table: an event trigger only postgres runs, its search path `pg_catalog`.
+      and p.oid::regprocedure::text <> 'rls_auto_enable()'),
   0::bigint,
   'every function of ours pins an empty search path'
 );
