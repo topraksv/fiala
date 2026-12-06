@@ -1,8 +1,8 @@
 {
-  "src": 988254,
-  "srcLines": 24859,
-  "tests": 574259,
-  "testsLines": 12216,
+  "src": 989521,
+  "srcLines": 24864,
+  "tests": 578330,
+  "testsLines": 12306,
   "raised": [
     {
       "on": "2026-11-30",
@@ -105,6 +105,14 @@
       "tests": 574259,
       "testsLines": 12216,
       "reason": "Kit: the sync columns and the device's own tables (photos, outbox, dead letters, sync state) are shared in db/sync-tables"
+    },
+    {
+      "on": "2026-12-06",
+      "src": 989521,
+      "srcLines": 24864,
+      "tests": 578330,
+      "testsLines": 12306,
+      "reason": "Kit: the sync engine's shared core (batch send, refusals, session checks, aside retry) is one kit file with its own test"
     }
   ]
 }
