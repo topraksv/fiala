@@ -29,10 +29,10 @@ const SENTINEL_SCOPE = ["src/domain/feedback.ts", "src/domain/names.ts", "src/do
 // `src/data/hooks.ts` is React glue over the repository and stays out.
 const MUTATION_RELEVANT = /^src\/(?:domain|data|db|sync|auth|services)\/.*\.(?:[cm]?js|tsx?)$/;
 
-// Files in that scope with no logic to mutate: generated migrations; the schema,
+// Files in that scope with no logic to mutate: generated migrations; the schema and its shared tables,
 // whose mutants are all static and test a mirror of what Postgres enforces;
 // server and web stand-ins that only throw.
-const MUTATION_EXCLUDED = /^src\/(?:db\/(?:migrations\/|schema\.ts$|expo-sqlite\.server\.js$)|data\/hooks\.ts$|sync\/realtime-absent\.js$)/;
+const MUTATION_EXCLUDED = /^src\/(?:db\/(?:migrations\/|schema\.ts$|sync-tables\.ts$|expo-sqlite\.server\.js$)|data\/hooks\.ts$|sync\/realtime-absent\.js$)/;
 
 // Everything below is the same file in both repositories.
 

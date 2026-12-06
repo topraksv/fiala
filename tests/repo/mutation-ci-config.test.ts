@@ -65,7 +65,7 @@ describe("mutation scope", () => {
     for (const file of ["src/domain/items.ts", "src/data/items.ts", "src/db/mutations.ts", "src/sync/engine.ts", "src/auth/session.ts", "src/services/reminders.native.ts"]) {
       expect(isMutationScoped(file), file).toBe(true);
     }
-    for (const file of ["src/db/schema.ts", "src/db/migrations/migrations.js", "src/db/expo-sqlite.server.js", "src/sync/realtime-absent.js", "src/data/hooks.ts", "src/ui/theme.ts", "src/app/index.tsx"]) {
+    for (const file of ["src/db/schema.ts", "src/db/sync-tables.ts", "src/db/migrations/migrations.js", "src/db/expo-sqlite.server.js", "src/sync/realtime-absent.js", "src/data/hooks.ts", "src/ui/theme.ts", "src/app/index.tsx"]) {
       expect(isMutationScoped(file), file).toBe(false);
     }
   });
