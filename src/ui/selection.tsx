@@ -1,6 +1,6 @@
 /**
- * Gital's selection (`docs/TASKS.md` F1.16): a long press chooses the first
- * row; from then on a tap toggles. The choice is only ever the set of rows
+ * Choosing rows to act on together: a long press chooses the first row; from
+ * then on a tap toggles. The choice is only ever the set of rows
  * still on screen, so deleting the last chosen one, or another device
  * removing it, ends the selection without a handler.
  */
@@ -11,7 +11,7 @@ import { useFocusEffect } from "expo-router";
 import { mediumTap, selectionTap } from "./haptics";
 
 export interface Selection<Row> {
-  /** Whether anything is chosen; rows swap their chevron for the circle. */
+  /** Whether anything is chosen; rows swap their chevron or tick for the circle. */
   active: boolean;
   count: number;
   allChosen: boolean;

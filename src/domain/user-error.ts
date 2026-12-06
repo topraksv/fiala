@@ -23,19 +23,11 @@ export class UserFacingError extends Error {
 /**
  * The message to show for a caught failure.
  *
- * Instance checks alone are not enough: a bundle validated inside a dynamically
- * imported module, or re-thrown across a realm, can arrive as a plain `Error`
- * carrying the same authored text. The marker property survives that, so both
- * shapes resolve to the user's message.
+ * The marker, not the class: a bundle validated inside a dynamically imported
+ * module, or re-thrown across a realm, can arrive as a plain `Error` carrying
+ * the same authored text, and the name survives that. One with no text says
+ * nothing, so the caller's message stands.
  */
 export function userMessage(error: unknown, fallback: string): string {
-  if (error instanceof UserFacingError) return error.message;
-  if (
-    error instanceof Error &&
-    error.name === "UserFacingError" &&
-    error.message.trim() !== ""
-  ) {
-    return error.message;
-  }
-  return fallback;
+  return error instanceof Error && error.name === "UserFacingError" && error.message.trim() !== "" ? error.message : fallback;
 }

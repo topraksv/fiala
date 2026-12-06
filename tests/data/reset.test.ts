@@ -17,7 +17,7 @@ vi.mock("expo-crypto", async () => (await import("../helpers")).expoCryptoMock);
 
 const { HEALTH_CONSENT, chooseHousehold, chooseProfile, giveHealthConsent, hasHealthConsent, isFrozen, openHouseholdOf, profileChoice, readSettings, setAccountFrozen, writeSetting } = await import("../../src/data/settings");
 const { countDataReset, resetData } = await import("../../src/data/reset");
-const { RESET_SCOPES } = await import("../../src/data/reset-parts");
+const { HELD_HINT, RESET_SCOPES, heldScopes } = await import("../../src/data/reset-parts");
 const { addPackage, takeFrom } = await import("../../src/data/cabinet");
 const { migratedDatabase } = await import("../helpers");
 
@@ -28,6 +28,7 @@ beforeEach(() => {
 describe("resetting the data", () => {
   it("takes the whole cabinet, and never the settings", async () => {
     expect(RESET_SCOPES).toEqual(["cabinet"]);
+    expect([await heldScopes("me"), HELD_HINT], "every part is the person's to choose").toEqual([[], {}]);
     const box = await addPackage("me", { name: "Parol", gtin: "8699546090112" }, { unit: "tablet" }, 20_000);
     await takeFrom(box, 1000);
     harness.db!.exec("INSERT INTO people (id, created_at, updated_at, cabinet_id, name) VALUES ('p', 'x', 'x', 'me', 'Ece')");

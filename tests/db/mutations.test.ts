@@ -15,7 +15,7 @@ vi.mock("../../src/db/client", async () => {
 });
 
 const { deleteRows, editRow, findRow, fromDbShape, nowIso, onLocalWrite, pendingOutboxCount, readLiveRow, resetLocalWorkspace, undoRows, writeRows } = await import("../../src/db/mutations");
-const { scrubTombstone } = await import("../../src/db/write-parts");
+const { scrubTombstone, unmade } = await import("../../src/db/write-parts");
 const { migratedDatabase } = await import("../helpers");
 
 const ID = "019f6bba-2c65-7ea8-a6c9-96d891155e01";
@@ -175,6 +175,8 @@ describe("a tombstone", () => {
     expect(scrubTombstone("documents", { ...gone, fileId: "f", title: "Reçete" })).toMatchObject({ fileId: "f", title: "", reference: null });
     expect(scrubTombstone("dose_plans", { ...gone, productId: "x", instructions: "Tok" })).toEqual({ ...gone, productId: "x", instructions: null });
     expect(scrubTombstone("settings", { ...gone, value: "1" }), "a row with no words is left whole").toEqual({ ...gone, value: "1" });
+    expect(unmade("tags", { id: ID, name: "Ağrı" }), "only a document an undo unmakes loses its file").toEqual({ id: ID, name: "Ağrı" });
+    expect(unmade("documents", { id: ID, fileId: "f", fileType: "pdf", byteSize: 1 })).toEqual({ id: ID, fileId: null, fileType: null, byteSize: null });
     expect(scrubTombstone("tags", { id: ID, deletedAt: null, name: "Ağrı" }), "a live row is left whole").toEqual({ id: ID, deletedAt: null, name: "Ağrı" });
   });
 });

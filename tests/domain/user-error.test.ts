@@ -50,5 +50,6 @@ describe("userMessage", () => {
     const blank = new Error("   ");
     blank.name = "UserFacingError";
     expect(userMessage(blank, SAVE_FAILED)).toBe(SAVE_FAILED);
+    expect(userMessage(new UserFacingError(""), SAVE_FAILED), "an authored one with nothing in it").toBe(SAVE_FAILED);
   });
 });
