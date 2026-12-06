@@ -43,12 +43,8 @@ function interactionFill(palette: Palette, base: string | undefined, level: Leve
  * Return this from a Pressable's style callback, on the Pressable itself: on a
  * narrower child the lit band stops short of the control.
  */
-export function interactionSurface(
-  palette: Palette,
-  state: PressableStateCallbackType,
-  { base, enabled = true }: { base?: string; enabled?: boolean } = {},
-): ViewStyle {
-  const level: Level | null = !enabled ? null : state.pressed ? "pressed" : isHovered(state) ? "hover" : null;
+export function interactionSurface(palette: Palette, state: PressableStateCallbackType, { base, enabled = true, hovered = false }: { base?: string; enabled?: boolean; /** A compound cell's inner control, whose hover ends the outer's. */ hovered?: boolean } = {}): ViewStyle {
+  const level: Level | null = !enabled ? null : state.pressed ? "pressed" : isHovered(state) || hovered ? "hover" : null;
   const fill = interactionFill(palette, base, level);
   // Native has no pointer: the fill appears only under a finger, where a fade reads as lag.
   if (Platform.OS !== "web") return fill;
