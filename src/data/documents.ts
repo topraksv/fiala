@@ -139,6 +139,15 @@ export function movableBy(document: Pick<CabinetDocument, "cabinetId" | "created
   return document.cabinetId === me || document.createdBy === me || document.createdBy === null;
 }
 
+/**
+ * Whether `me`, who may write its cabinet, may change it: its writer and those
+ * it is shown to. The household's owner reads every document (migration 26)
+ * but changes only those, like anyone else.
+ */
+export function chosenFor(document: Pick<CabinetDocument, "readers" | "createdBy">, me: string | null): boolean {
+  return document.readers === null || (me !== null && (document.createdBy === me || document.readers.split(",").includes(me)));
+}
+
 /** Account ids as `readers` holds them: sorted, once each; none is the whole household. */
 export function readersOf(ids: readonly string[] | null): string | null {
   return ids ? [...new Set(ids)].sort().join(",") : null;

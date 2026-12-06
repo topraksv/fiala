@@ -497,8 +497,12 @@ export const tr = {
     onlyAdder: "Bu belgeyi yalnız onu ekleyen özel yapabilir ya da başka yere taşıyabilir.",
     chosenReaders: "Seçili Kişiler",
     chosenHint: "Belgeyi kimler görsün? Dokunduğun kişi dosyasıyla birlikte görür; sen her zaman görürsün.",
+    chosenHintOwner: (owner: string) => `Belgeyi kimler görsün? Dokunduğun kişi dosyasıyla birlikte görür; sen ve hanenin sahibi ${owner} her zaman görürsünüz.`,
     readersChanged: "Belgeyi görenler değişti",
-    shownTo: (names: string) => (names ? `Bu belgeyi ekleyen, onu yalnız şu kişilere gösteriyor: ${names}.` : "Bu belgeyi ekleyen, onu yalnız kendine ayırdı."),
+    shownTo: (names: string, owner: string | null) =>
+      (names ? `Bu belgeyi ekleyen, onu yalnız şu kişilere gösteriyor: ${names}.` : "Bu belgeyi ekleyen, onu yalnız kendine ayırdı.") + (owner ? ` ${owner}` : ""),
+    ownerToo: (owner: string) => `Hanenin sahibi ${owner} de görür.`,
+    ownerYou: "Hanenin sahibi olduğun için sen de görürsün.",
     linked: "Belgeli",
   },
   /** Dose plans, their answers and the calendar (F3.7–F3.10). */

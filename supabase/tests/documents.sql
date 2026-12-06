@@ -6,7 +6,7 @@ begin;
 set local role postgres;
 set local search_path = extensions, public, pg_catalog;
 
-select extensions.plan(28);
+select extensions.plan(33);
 
 create function pg_temp.exec_sqlstate(command text)
 returns text
@@ -19,7 +19,7 @@ exception when others then
   return sqlstate;
 end $$;
 
--- A owns the household H, B edits it, C views it, D is outside it.
+-- A owns the household H, B and E edit it, C views it, D is outside it.
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
   raw_app_meta_data, raw_user_meta_data, created_at, updated_at
@@ -30,14 +30,16 @@ select '00000000-0000-0000-0000-000000000000', u.id, 'authenticated', 'authentic
   from (values ('a', '10000000-0000-4000-8000-000000000001'::uuid),
                ('b', '20000000-0000-4000-8000-000000000002'::uuid),
                ('c', '30000000-0000-4000-8000-000000000003'::uuid),
-               ('d', '40000000-0000-4000-8000-000000000004'::uuid)) as u (n, id);
+               ('d', '40000000-0000-4000-8000-000000000004'::uuid),
+               ('e', '50000000-0000-4000-8000-000000000005'::uuid)) as u (n, id);
 
 insert into public.cabinets (id, owner_id, name) values
   ('c0000000-0000-7000-8000-00000000000c', '10000000-0000-4000-8000-000000000001', 'Ev');
 insert into public.cabinet_members (cabinet_id, user_id, role, name) values
   ('c0000000-0000-7000-8000-00000000000c', '10000000-0000-4000-8000-000000000001', 'owner', 'Ayşe'),
   ('c0000000-0000-7000-8000-00000000000c', '20000000-0000-4000-8000-000000000002', 'editor', 'Burak'),
-  ('c0000000-0000-7000-8000-00000000000c', '30000000-0000-4000-8000-000000000003', 'viewer', 'Can');
+  ('c0000000-0000-7000-8000-00000000000c', '30000000-0000-4000-8000-000000000003', 'viewer', 'Can'),
+  ('c0000000-0000-7000-8000-00000000000c', '50000000-0000-4000-8000-000000000005', 'editor', 'Ece');
 
 -- A's prescription in the household, and A's lab result kept to A; A sent both files.
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
@@ -162,7 +164,8 @@ select is(
 );
 select is(private.document_of_object('../f1000000-0000-7000-8000-00000000000f/file.pdf'), null::uuid, 'a path that climbs names no document');
 
--- Migration 25: B shows a document to C alone; A owns the household and was not chosen.
+-- Migration 25: B shows a document to C alone; E, who edits the household, was not chosen.
+-- Migration 26: A, its owner, reads it all the same, and changes nothing of it.
 set local role postgres;
 insert into storage.objects (bucket_id, name, owner_id) values
   ('documents', 'fa000000-0000-7000-8000-00000000000f/file.pdf', '20000000-0000-4000-8000-000000000002');
@@ -188,26 +191,56 @@ select is(
   array[(select count(*) from public.documents where id = 'da000000-0000-7000-8000-00000000000d'),
         (select count(*) from storage.objects where name = 'fa000000-0000-7000-8000-00000000000f/file.pdf'),
         (select count(*) from public.document_links where id = 'e2000000-0000-7000-8000-00000000000e')],
+  array[1, 1, 1]::bigint[],
+  'the household''s owner, not chosen, reads all three'
+);
+update public.documents set title = 'Değişti' where id = 'da000000-0000-7000-8000-00000000000d';
+update public.document_links set deleted_at = now() where id = 'e2000000-0000-7000-8000-00000000000e';
+select is(
+  array[(select title from public.documents where id = 'da000000-0000-7000-8000-00000000000d'),
+        (select coalesce(deleted_at::text, 'live') from public.document_links where id = 'e2000000-0000-7000-8000-00000000000e')],
+  array['Seçili', 'live'],
+  'but changes neither it nor its link'
+);
+select is(
+  pg_temp.exec_sqlstate($$insert into public.documents (cabinet_id, id, kind, title) values
+    ('c0000000-0000-7000-8000-00000000000c', 'da000000-0000-7000-8000-00000000000d', 'other', 'Ele geçir')
+    on conflict (cabinet_id, id) do update set title = excluded.title$$),
+  '42501',
+  'nor overwrites it by sending its id'
+);
+select is(
+  pg_temp.exec_sqlstate($$insert into storage.objects (bucket_id, name, owner_id) values
+    ('documents', 'fa000000-0000-7000-8000-00000000000f/file.jpg', '10000000-0000-4000-8000-000000000001')$$),
+  '42501',
+  'nor places a file at its file''s id'
+);
+select set_config('request.jwt.claim.sub', '50000000-0000-4000-8000-000000000005', true);
+set local role authenticated;
+select is(
+  array[(select count(*) from public.documents where id = 'da000000-0000-7000-8000-00000000000d'),
+        (select count(*) from storage.objects where name = 'fa000000-0000-7000-8000-00000000000f/file.pdf'),
+        (select count(*) from public.document_links where id = 'e2000000-0000-7000-8000-00000000000e')],
   array[0, 0, 0]::bigint[],
-  'the household''s owner, not chosen, reads none of the three'
+  'an editor not chosen reads none of the three'
 );
 select is(
   pg_temp.exec_sqlstate($$insert into public.documents (cabinet_id, id, kind, title) values
     ('c0000000-0000-7000-8000-00000000000c', 'da000000-0000-7000-8000-00000000000d', 'other', 'Ele geçir')
     on conflict (cabinet_id, id) do update set title = excluded.title, readers = null$$),
   '42501',
-  'nor overwrites it by sending its id'
+  'an editor not chosen does not overwrite it by sending its id'
 );
 select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000002', true);
 set local role authenticated;
-update public.documents set readers = '10000000-0000-4000-8000-000000000001' where id = 'da000000-0000-7000-8000-00000000000d';
+update public.documents set readers = '50000000-0000-4000-8000-000000000005' where id = 'da000000-0000-7000-8000-00000000000d';
 select is((select readers from public.documents where id = 'da000000-0000-7000-8000-00000000000d'), '30000000-0000-4000-8000-000000000003', 'its readers do not change in place');
--- B shows it to A instead: a new row, and a tombstone on the old one.
+-- B shows it to E instead: a new row, and a tombstone on the old one.
 insert into public.documents (cabinet_id, id, kind, title, file_id, file_type, byte_size, readers) values
-  ('c0000000-0000-7000-8000-00000000000c', 'db000000-0000-7000-8000-00000000000d', 'prescription', 'Seçili', 'fa000000-0000-7000-8000-00000000000f', 'pdf', 1000, '10000000-0000-4000-8000-000000000001');
+  ('c0000000-0000-7000-8000-00000000000c', 'db000000-0000-7000-8000-00000000000d', 'prescription', 'Seçili', 'fa000000-0000-7000-8000-00000000000f', 'pdf', 1000, '50000000-0000-4000-8000-000000000005');
 update public.documents set deleted_at = now(), title = '', file_id = null, file_type = null, byte_size = null
  where id = 'da000000-0000-7000-8000-00000000000d';
-select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+select set_config('request.jwt.claim.sub', '50000000-0000-4000-8000-000000000005', true);
 set local role authenticated;
 select is((select file_id from public.documents where id = 'db000000-0000-7000-8000-00000000000d'), 'fa000000-0000-7000-8000-00000000000f'::uuid, 'the new row brings it, file and all, to whom it now shows');
 select set_config('request.jwt.claim.sub', '30000000-0000-4000-8000-000000000003', true);
@@ -220,8 +253,16 @@ select is(
   'one no longer chosen pulls the old row''s tombstone, and reads neither the new row nor the file'
 );
 
--- A, who may write the household but was not chosen, cannot place a file at
--- the id of one B shows to C: named in a row of A's own, it would be A's to read.
+-- A reads it, but moving it stays with whoever added it (migration 23): a
+-- row of A's own naming its file keeps no file.
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+set local role authenticated;
+insert into public.documents (cabinet_id, id, kind, title, file_id, file_type, byte_size) values
+  ('10000000-0000-4000-8000-000000000001', 'dd000000-0000-7000-8000-00000000000d', 'prescription', 'Kopya', 'fa000000-0000-7000-8000-00000000000f', 'pdf', 1000);
+select is((select file_id from public.documents where id = 'dd000000-0000-7000-8000-00000000000d'), null::uuid, 'the owner, reading it, carries no file into a row of their own');
+
+-- E, who may write the household but was not chosen, cannot place a file at
+-- the id of one B shows to C: named in a row of E's own, it would be E's to read.
 set local role postgres;
 insert into storage.objects (bucket_id, name, owner_id) values
   ('documents', 'fb000000-0000-7000-8000-00000000000f/file.pdf', '20000000-0000-4000-8000-000000000002');
@@ -229,11 +270,11 @@ select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000002
 set local role authenticated;
 insert into public.documents (cabinet_id, id, kind, title, file_id, file_type, byte_size, readers) values
   ('c0000000-0000-7000-8000-00000000000c', 'dc000000-0000-7000-8000-00000000000d', 'lab', 'Yalnız Can', 'fb000000-0000-7000-8000-00000000000f', 'pdf', 1000, '30000000-0000-4000-8000-000000000003');
-select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+select set_config('request.jwt.claim.sub', '50000000-0000-4000-8000-000000000005', true);
 set local role authenticated;
 select is(
   pg_temp.exec_sqlstate($$insert into storage.objects (bucket_id, name, owner_id) values
-    ('documents', 'fb000000-0000-7000-8000-00000000000f/file.jpg', '10000000-0000-4000-8000-000000000001')$$),
+    ('documents', 'fb000000-0000-7000-8000-00000000000f/file.jpg', '50000000-0000-4000-8000-000000000005')$$),
   '42501',
   'one not chosen places no file at the id of a document kept from them'
 );

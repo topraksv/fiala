@@ -1,8 +1,8 @@
 {
-  "src": 979205,
-  "srcLines": 24644,
-  "tests": 570400,
-  "testsLines": 12140,
+  "src": 981210,
+  "srcLines": 24675,
+  "tests": 570920,
+  "testsLines": 12147,
   "raised": [
     {
       "on": "2026-11-30",
@@ -33,6 +33,22 @@
       "tests": 570400,
       "testsLines": 12140,
       "reason": "Kit consolidation: the shared files carry the family's superset; tests that kill what the shared dates code left alive"
+    },
+    {
+      "on": "2026-12-06",
+      "src": 980710,
+      "srcLines": 24666,
+      "tests": 570400,
+      "testsLines": 12140,
+      "reason": "Migration 26: the household's owner reads every document; the document page names them among its readers"
+    },
+    {
+      "on": "2026-12-06",
+      "src": 981210,
+      "srcLines": 24675,
+      "tests": 570920,
+      "testsLines": 12147,
+      "reason": "Migration 26: the owner reads every document but changes only those shown to them (chosenFor), with its tests"
     }
   ]
 }

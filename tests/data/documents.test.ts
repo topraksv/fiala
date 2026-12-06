@@ -17,7 +17,7 @@ vi.mock("../../src/db/client", async () => {
 
 vi.mock("expo-crypto", async () => (await import("../helpers")).expoCryptoMock);
 
-const { addDocument, archiveDocuments, byteSizeOf, deleteDocuments, DOCUMENT_BYTES, editDocument, fileTypeOf, linkDocument, movableBy, moveDocument, readDocumentFile, readDocuments, readersOf } = await import("../../src/data/documents");
+const { addDocument, archiveDocuments, byteSizeOf, chosenFor, deleteDocuments, DOCUMENT_BYTES, editDocument, fileTypeOf, linkDocument, movableBy, moveDocument, readDocumentFile, readDocuments, readersOf } = await import("../../src/data/documents");
 const { addNamed, addPackage, moveBox, openHousehold } = await import("../../src/data/cabinet");
 const { undoRows } = await import("../../src/db/mutations");
 const { migratedDatabase } = await import("../helpers");
@@ -173,5 +173,13 @@ describe("a document", () => {
     expect(movableBy({ cabinetId: "ev", createdBy: "me" }, "me")).toBe(true);
     expect(movableBy({ cabinetId: "ev", createdBy: null }, "me"), "not pushed yet: this device's own").toBe(true);
     expect(movableBy({ cabinetId: "ev", createdBy: "her" }, "me")).toBe(false);
+  });
+
+  it("is changed by its writer and those it is shown to, not by an owner who only reads it", () => {
+    expect(chosenFor({ readers: null, createdBy: "her" }, "me"), "the whole household's").toBe(true);
+    expect(chosenFor({ readers: "her,me", createdBy: "her" }, "me"), "shown to me").toBe(true);
+    expect(chosenFor({ readers: "her,you", createdBy: "me" }, "me"), "mine").toBe(true);
+    expect(chosenFor({ readers: "her,you", createdBy: "her" }, "me"), "read as the household's owner").toBe(false);
+    expect(chosenFor({ readers: "her,you", createdBy: null }, null), "signed out").toBe(false);
   });
 });
