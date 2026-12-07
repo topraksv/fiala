@@ -1,8 +1,8 @@
 {
-  "src": 991544,
+  "src": 991527,
   "srcLines": 24842,
-  "tests": 581164,
-  "testsLines": 12367,
+  "tests": 582327,
+  "testsLines": 12384,
   "raised": [
     {
       "on": "2026-11-30",
@@ -153,6 +153,14 @@
       "tests": 581164,
       "testsLines": 12367,
       "reason": "the family layout: kit files under src/kit, the app's answers to the kit under src/parts"
+    },
+    {
+      "on": "2026-12-07",
+      "src": 991527,
+      "srcLines": 24842,
+      "tests": 582327,
+      "testsLines": 12384,
+      "reason": "mutant-killing assertions: a repeated dose answer writes nothing, a dose goes back to the box it came from, a box's nickname is read, a GTIN product's id carries its version nibbles"
     }
   ]
 }

@@ -39,9 +39,10 @@ beforeEach(() => {
 describe("a dose plan", () => {
   it("is kept in its medicine's cabinet with its times once each, earliest first, and read with its box", async () => {
     const { box, productId, plan } = await boxAndPlan();
+    harness.db!.exec("UPDATE packages SET nickname = 'Annemin'");
     expect(all("SELECT cabinet_id, times, paused FROM dose_plans")).toEqual([{ cabinet_id: "me", times: '["08:00","20:00"]', paused: 0 }]);
     expect(await readDosePlans()).toEqual([
-      expect.objectContaining({ id: plan, productId, packageId: box, name: "Coraspin", strength: "100 mg", nickname: null, unit: "tablet", instructions: "Tok karnına", paused: false, createdBy: null }),
+      expect.objectContaining({ id: plan, productId, packageId: box, name: "Coraspin", strength: "100 mg", nickname: "Annemin", unit: "tablet", instructions: "Tok karnına", paused: false, createdBy: null }),
     ]);
     await deleteRows("packages", [box]);
     expect((await readDosePlans())[0]!.unit, "a box gone names no unit").toBeNull();
@@ -162,8 +163,10 @@ describe("settling a pulled answer", () => {
     expect([outbox(), held(box)]).toEqual([before, 29_000]);
     await answerDose(plan, DOSE, "skipped");
     const skipped = outbox();
+    const gone = all("SELECT deleted_at FROM package_moves WHERE quantity_milli < 0");
+    await new Promise((resolve) => setTimeout(resolve, 2));
     await settleDoseMoves([logId()], everywhere);
-    expect(outbox(), "a dose not taken whose move is already gone").toBe(skipped);
+    expect([outbox(), all("SELECT deleted_at FROM package_moves WHERE quantity_milli < 0")], "a dose not taken whose move is already gone").toEqual([skipped, gone]);
     harness.db!.exec("DELETE FROM dose_plans");
     await settleDoseMoves([logId()], everywhere);
     expect([outbox(), held(box)]).toEqual([skipped, 30_000]);
@@ -189,6 +192,8 @@ describe("a dose's answer", () => {
     await answerDose(plan, DOSE, null);
     expect(held(box)).toBe(30_000);
     expect(await readDoseAnswers("2026-10-20", "2026-10-20"), "taken back, it is no answer").toEqual([]);
+    expect((await answerDose(plan, DOSE, null)).writes, "taken back again, nothing is written").toEqual([]);
+    expect((await answerDose(plan, { ...DOSE, dueOn: "2026-10-21" }, null)).writes, "a dose never answered has nothing to take back").toEqual([]);
     await answerDose(plan, DOSE, "missed");
     expect(await readDoseAnswers("2026-10-20", "2026-10-20")).toEqual([{ planId: plan, ...DOSE, status: "missed", snoozedUntil: null, answeredBy: null, cabinetId: "me", name: "Coraspin", personId: null }]);
   });
@@ -196,6 +201,9 @@ describe("a dose's answer", () => {
   it("is undone whole, the box's dose with it", async () => {
     const { box, plan } = await boxAndPlan();
     const taken = await answerDose(plan, DOSE, "taken");
+    await editDosePlan(plan, { amountMilli: 2000 });
+    await answerDose(plan, DOSE, "taken");
+    expect(held(box), "a dose already taken keeps what it took").toBe(29_000);
     const skipped = await answerDose(plan, DOSE, "skipped");
     await undoRows(skipped);
     expect(held(box)).toBe(29_000);
@@ -219,6 +227,15 @@ describe("a dose's answer", () => {
     await editDosePlan(boxed, { packageId: uncounted });
     await answerDose(boxed, { ...DOSE, dueTime: "20:00" }, "taken");
     expect(all("SELECT COUNT(*) AS n FROM package_moves WHERE quantity_milli < 0")).toEqual([{ n: 0 }]);
+  });
+
+  it("puts a dose back into the box it came from when the plan has taken another box since", async () => {
+    const { box, productId, plan } = await boxAndPlan();
+    await answerDose(plan, DOSE, "taken");
+    const other = await addPackage("me", { id: productId }, { unit: "tablet" }, 10_000);
+    await editDosePlan(plan, { packageId: other });
+    await answerDose(plan, DOSE, "skipped");
+    expect([held(box), held(other)]).toEqual([30_000, 10_000]);
   });
 
   it("is not given to a plan that is gone, and a day's answers are read by the days asked", async () => {

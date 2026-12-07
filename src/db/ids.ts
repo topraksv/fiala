@@ -10,7 +10,7 @@ import * as Crypto from "expo-crypto";
 /** SHA-256 of the key in a UUID's shape, its version nibble 8 so it never meets the v7 space. */
 export async function deterministicId(naturalKey: string): Promise<string> {
   const hex = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, naturalKey);
-  const h = hex.slice(0, 32).split("");
+  const h = [...hex];
   h[12] = "8";
   h[16] = "8";
   const s = h.join("");

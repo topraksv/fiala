@@ -35,6 +35,7 @@ describe("adding a box", () => {
     const box = await addPackage("me", PAROL, { unit: "tablet", expiresOn: "2027-03-31" }, 20_000);
     const [product] = all("SELECT * FROM products");
     expect(product).toMatchObject({ cabinet_id: "me", name: "Parol", strength: "500 mg", gtin: "8699546090112" });
+    expect(product!.id, "a GTIN's id is a hash in a UUID's shape, its version nibbles 8, apart from every uuidv7").toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/);
     expect(all("SELECT * FROM packages")).toEqual([
       expect.objectContaining({ id: box, cabinet_id: "me", product_id: product!.id, unit: "tablet", expires_on: "2027-03-31" }),
     ]);
