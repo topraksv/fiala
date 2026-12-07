@@ -1,8 +1,8 @@
 {
   "src": 991527,
   "srcLines": 24842,
-  "tests": 582327,
-  "testsLines": 12384,
+  "tests": 582843,
+  "testsLines": 12392,
   "raised": [
     {
       "on": "2026-11-30",
@@ -161,6 +161,14 @@
       "tests": 582327,
       "testsLines": 12384,
       "reason": "mutant-killing assertions: a repeated dose answer writes nothing, a dose goes back to the box it came from, a box's nickname is read, a GTIN product's id carries its version nibbles"
+    },
+    {
+      "on": "2026-12-07",
+      "src": 991527,
+      "srcLines": 24842,
+      "tests": 582843,
+      "testsLines": 12392,
+      "reason": "the membership sweep: another member's deleted account takes only their membership, not the household (kills engine.ts survivors)"
     }
   ]
 }

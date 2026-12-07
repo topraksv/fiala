@@ -1313,9 +1313,17 @@ describe("a shared cabinet", () => {
     expect(await on("C", async () => (await sync(), remainingMilli(box)))).toBe(200_000);
   });
 
-  it("drops a household whose owner deleted the account, which no pull would have said", async () => {
+  it("drops a household whose owner deleted the account, which no pull would have said, and only the membership of another member who did", async () => {
     const { box } = await joined();
+    const third = "33333333-3333-4333-8333-333333333333";
+    cloud.insertAsServer("cabinet_members", { id: "0190a000-0000-7000-8000-00000000b0b3", cabinet_id: HOUSE, user_id: third, role: "editor", name: "Deniz", seen_at: null });
     await on("A", sync);
+    cloud.deleteAccount(third);
+    await on("A", async () => {
+      await sync();
+      expect(await remainingMilli(box)).toBe(200_000);
+    });
+    expect(devices.A.prepare("SELECT user_id FROM cabinet_members ORDER BY user_id").all(), "its membership goes, the others stay").toEqual([{ user_id: USER }, { user_id: OTHER }]);
     cloud.deleteAccount(OTHER);
     await on("A", async () => {
       await sync();
