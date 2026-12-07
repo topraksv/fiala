@@ -1,3 +1,7 @@
 {
-  "excludeRegExp": ["\\.(web|native|ios|android)\\.tsx?$"]
+  "excludeRegExp": ["\\.(web|native|ios|android)\\.tsx?$"],
+  "detectiveOptions": {
+    "ts": { "skipTypeImports": true },
+    "tsx": { "skipTypeImports": true }
+  }
 }

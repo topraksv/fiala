@@ -26,8 +26,8 @@ const columnsOf = (table: SyncedTableName) => new Set(Object.values(getTableColu
 /** The tables whose rows name a photo: those with a `photo_id`, read from the schema rather than listed again. */
 export const PHOTO_TABLES: ReadonlySet<SyncedTableName> = new Set((Object.keys(SYNCED_TABLES) as SyncedTableName[]).filter((table) => columnsOf(table).has("photo_id")));
 
-/** The photos a live row of those tables names. */
-const NAMED = [...PHOTO_TABLES].map((table) => `SELECT photo_id FROM ${table} WHERE deleted_at IS NULL`).join(" UNION ");
+/** The photos a live row of those tables names. The empty first select keeps it valid SQL in an app with no such table. */
+const NAMED = ["SELECT NULL AS photo_id WHERE 0", ...[...PHOTO_TABLES].map((table) => `SELECT photo_id FROM ${table} WHERE deleted_at IS NULL`)].join(" UNION ");
 
 /** Photos Storage answered for with no file, not asked again until the next launch. */
 const unavailable = new Set<string>();

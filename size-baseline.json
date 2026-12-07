@@ -1,5 +1,5 @@
 {
-  "src": 991527,
+  "src": 991618,
   "srcLines": 24842,
   "tests": 582843,
   "testsLines": 12392,
@@ -169,6 +169,14 @@
       "tests": 582843,
       "testsLines": 12392,
       "reason": "the membership sweep: another member's deleted account takes only their membership, not the household (kills engine.ts survivors)"
+    },
+    {
+      "on": "2026-12-07",
+      "src": 991618,
+      "srcLines": 24842,
+      "tests": 582843,
+      "testsLines": 12392,
+      "reason": "the kit's photo query stays valid SQL with no photo table (the empty kit app)"
     }
   ]
 }
