@@ -13,7 +13,7 @@ import { nowIso } from "../kit/db/mutations";
 import type { DocumentFileType } from "../parts/schema";
 import { fileTypeOf } from "../data/documents";
 import { isUuidShaped } from "../kit/sync/merge-policy";
-import { aside, base64OfBlob, bytesOf, checkActive, forgetStaleClues, refusedForGood, setAside } from "../kit/sync/photos";
+import { aside, base64OfBlob, bytesOf, checkActive, forgetStaleClues, refusedForGood, removeStored, setAside } from "../kit/sync/photos";
 import { getSupabase } from "../kit/sync/supabase";
 
 const BUCKET = "documents";
@@ -98,11 +98,7 @@ export async function sweepUnnamedDocuments(supabase: SupabaseClient, signal: Ab
   swept.add(signal);
   const { data, error } = await supabase.rpc("unnamed_documents");
   if (error) return;
-  const paths = data as string[];
-  for (let at = 0; at < paths.length; at += 100) {
-    checkActive(signal);
-    if ((await supabase.storage.from(BUCKET).remove(paths.slice(at, at + 100))).error) return;
-  }
+  await removeStored(supabase, BUCKET, data as string[], signal);
 }
 
 /**
@@ -115,10 +111,8 @@ export async function purgeOwnDocuments(supabase: SupabaseClient): Promise<void>
   const { data, error } = await supabase.rpc("own_document_objects");
   if (error) throw new Error(`document purge: ${error.message}`);
   const paths = data as string[];
-  for (let at = 0; at < paths.length; at += 100) {
-    const { error: removal } = await supabase.storage.from(BUCKET).remove(paths.slice(at, at + 100));
-    if (removal) throw new Error(`document purge: ${removal.message}`);
-  }
+  const failed = await removeStored(supabase, BUCKET, paths);
+  if (failed) throw new Error(`document purge: ${failed}`);
   const sqlite = await getSqliteAsync();
   const removed = [...new Set(paths.map((path) => path.split("/")[0]))];
   await sqlite.runAsync("UPDATE document_files SET uploaded_at = NULL WHERE id IN (SELECT value FROM json_each(?))", [JSON.stringify(removed)]);

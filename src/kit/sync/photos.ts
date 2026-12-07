@@ -245,6 +245,15 @@ export async function fetchMissingPhotos(supabase: SupabaseClient, signal: Abort
 const UNNAMED_KEPT_MS = 30 * 86_400_000;
 const swept = new WeakSet<AbortSignal>();
 
+/** Removes paths a hundred to a call (Storage's cap); the first failure's message stops it. */
+export async function removeStored(supabase: SupabaseClient, bucket: string, paths: string[], signal?: AbortSignal) {
+  for (let at = 0; at < paths.length; at += 100) {
+    if (signal) checkActive(signal);
+    const { error } = await supabase.storage.from(bucket).remove(paths.slice(at, at + 100));
+    if (error) return error.message;
+  }
+}
+
 /**
  * Once a sync session, the photos no row names any more — replaced, undone, gone with
  * their row — leave this person's Storage, and the device's copies of every
@@ -256,11 +265,7 @@ export async function sweepUnnamedPhotos(supabase: SupabaseClient, signal: Abort
   swept.add(signal);
   const { data, error } = await supabase.rpc("unnamed_photos");
   if (error) return;
-  const paths = data as string[];
-  for (let at = 0; at < paths.length; at += 100) {
-    checkActive(signal);
-    if ((await supabase.storage.from(BUCKET).remove(paths.slice(at, at + 100))).error) return;
-  }
+  if (await removeStored(supabase, BUCKET, data as string[], signal)) return;
   checkActive(signal);
   const sqlite = await getSqliteAsync();
   const before = new Date(Date.now() - UNNAMED_KEPT_MS).toISOString();
@@ -281,10 +286,8 @@ export async function purgeOwnPhotos(): Promise<void> {
   const { data, error } = await supabase.rpc("own_photo_objects");
   if (error) throw new Error(`photo purge: ${error.message}`);
   const paths = data as string[];
-  for (let at = 0; at < paths.length; at += 100) {
-    const { error: removal } = await supabase.storage.from(BUCKET).remove(paths.slice(at, at + 100));
-    if (removal) throw new Error(`photo purge: ${removal.message}`);
-  }
+  const failed = await removeStored(supabase, BUCKET, paths);
+  if (failed) throw new Error(`photo purge: ${failed}`);
   const sqlite = await getSqliteAsync();
   const removed = [...new Set(paths.map((path) => path.split("/")[0]))];
   await sqlite.runAsync("UPDATE photos SET uploaded_at = NULL WHERE id IN (SELECT value FROM json_each(?))", [JSON.stringify(removed)]);

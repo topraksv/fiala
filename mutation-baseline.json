@@ -371,14 +371,14 @@
       "measuredDate": "2026-10-22"
     },
     "src/kit/sync/photos.ts": {
-      "score": 90.96,
-      "killed": 147,
-      "timeout": 4,
-      "survived": 14,
-      "noCoverage": 1,
-      "cost": 7278,
-      "measuredOn": "acd0ec4702d4562f7ad9f1943b57bdfe6509323c",
-      "measuredDate": "2026-10-24"
+      "score": 98.64,
+      "killed": 212,
+      "timeout": 6,
+      "survived": 3,
+      "noCoverage": 0,
+      "cost": 12329,
+      "measuredOn": "f8b68dc69e0fbd25ba31cd09cd4093a6d02b64f5",
+      "measuredDate": "2026-12-07"
     },
     "src/kit/sync/rows.ts": {
       "score": 86,
@@ -521,14 +521,14 @@
       "measuredDate": "2026-10-23"
     },
     "src/sync/documents.ts": {
-      "score": 97.73,
-      "killed": 83,
-      "timeout": 3,
-      "survived": 2,
+      "score": 100,
+      "killed": 79,
+      "timeout": 0,
+      "survived": 0,
       "noCoverage": 0,
-      "cost": 6284,
-      "measuredOn": "acd0ec4702d4562f7ad9f1943b57bdfe6509323c",
-      "measuredDate": "2026-10-24"
+      "cost": 5565,
+      "measuredOn": "f8b68dc69e0fbd25ba31cd09cd4093a6d02b64f5",
+      "measuredDate": "2026-12-07"
     },
     "src/sync/engine.ts": {
       "score": 82.78,
