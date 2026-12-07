@@ -8,6 +8,12 @@ Notlar kısa tutulur: ne değişti, tek cümle. Sebebi ve ölçümü commit'te.
 `scripts/release-notes.mjs` bir bölümü etiketinin GitHub sürüm notuna çevirir;
 bölümü olmayan sürüm yayımlanamaz.
 
+## 0.3.2
+
+### Patch Changes
+
+- Uygulamanın iç düzeni ailedeki diğer uygulamalarla aynı yapıya getirildi; eşitleme, güvenlik ve veri testleri güçlendirildi. Kullanırken fark edilen bir değişiklik yok.
+
 ## 0.3.1
 
 ### Patch Changes
