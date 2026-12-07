@@ -9,7 +9,7 @@
 import { uuidv7 } from "uuidv7";
 import { getSqliteAsync } from "../kit/db/client";
 import { deterministicId, naturalKeys } from "../db/ids";
-import { deleteRows, editRow, findRow, fromDbShape, nowIso, writeRows, writeUndoable, type RowSnapshot, type RowsWritten, type RowWrite } from "../kit/db/mutations";
+import { deleteRows, editRow, findLiveRow, findRow, fromDbShape, nowIso, writeRows, writeUndoable, type RowSnapshot, type RowsWritten, type RowWrite } from "../kit/db/mutations";
 import type { DoseStatus, PackageUnit } from "../parts/schema";
 import { isTime, SNOOZE_MINUTES, TIMES_MAX, type DoseAnswer, type PlanFacts } from "../domain/doses";
 import { inLiveCabinet } from "./cabinet";
@@ -53,8 +53,8 @@ function storedTimes(times: readonly string[]): string {
 export async function addDosePlan(fields: DosePlanFields): Promise<string> {
   const id = uuidv7();
   await writeRows(async () => {
-    const product = await findRow("products", fields.productId);
-    if (!product || product.deleted_at != null) throw new Error("No such product");
+    const product = await findLiveRow("products", fields.productId);
+    if (!product) throw new Error("No such product");
     return [{ table: "dose_plans", row: { id, cabinetId: String(product.cabinet_id), ...fields, times: storedTimes(fields.times), paused: false, createdBy: null } }];
   });
   return id;
@@ -63,8 +63,8 @@ export async function addDosePlan(fields: DosePlanFields): Promise<string> {
 /** Change a plan, pause it or take it up again; one write an undo takes back. */
 export async function editDosePlan(id: string, patch: Partial<Omit<DosePlanFields, "productId">> & { paused?: boolean }): Promise<RowsWritten> {
   return writeUndoable(async () => {
-    const there = await findRow("dose_plans", id);
-    if (!there || there.deleted_at != null) return [];
+    const there = await findLiveRow("dose_plans", id);
+    if (!there) return [];
     return editRow("dose_plans", there, patch.times ? { ...patch, times: storedTimes(patch.times) } : patch);
   });
 }
@@ -78,8 +78,8 @@ const everywhere: Writes = () => true;
 
 /** The plan's box, while it is live, counted and the person's to change: a box nobody counted has no stock to take from, and a move would make its first count a dose short. */
 async function countedBox(packageId: string, writes: Writes): Promise<RowSnapshot | null> {
-  const box = await findRow("packages", packageId);
-  if (!box || box.deleted_at != null || !writes(String(box.cabinet_id))) return null;
+  const box = await findLiveRow("packages", packageId);
+  if (!box || !writes(String(box.cabinet_id))) return null;
   const sqlite = await getSqliteAsync();
   return (await sqlite.getFirstAsync("SELECT 1 FROM package_moves WHERE package_id = ? AND deleted_at IS NULL LIMIT 1", [packageId])) ? box : null;
 }
@@ -130,8 +130,8 @@ export async function answerDose(
 ): Promise<RowsWritten> {
   const id = await deterministicId(naturalKeys.doseLog(planId, dose.dueOn, dose.dueTime));
   return writeUndoable(async () => {
-    const plan = await findRow("dose_plans", planId);
-    if (!plan || plan.deleted_at != null) return [];
+    const plan = await findLiveRow("dose_plans", planId);
+    if (!plan) return [];
     const there = await findRow("dose_logs", id);
     const live = there?.deleted_at == null ? there : null;
     const { moveId, writes } = await doseMove(plan, dose, (live?.move_id as string | null | undefined) ?? null, status === "taken", may);

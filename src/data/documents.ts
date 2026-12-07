@@ -9,9 +9,9 @@
 import { uuidv7 } from "uuidv7";
 import { getSqliteAsync } from "../kit/db/client";
 import { deterministicId, naturalKeys } from "../db/ids";
-import { deleteRows, editRow, findRow, fromDbShape, nowIso, writeRows, writeUndoable, type RowsWritten, type RowWrite } from "../kit/db/mutations";
+import { deleteRows, editRow, findLiveRow, findRow, fromDbShape, nowIso, writeRows, writeUndoable, type RowsWritten, type RowWrite } from "../kit/db/mutations";
 import type { DocumentFileType, DocumentKind } from "../parts/schema";
-import { inLiveCabinet, nameThere, relinked } from "./cabinet";
+import { editLive, inLiveCabinet, nameThere, relinked } from "./cabinet";
 
 /** Storage's limit on one file (migration 14). */
 export const DOCUMENT_BYTES = 10 * 1024 * 1024;
@@ -92,20 +92,15 @@ export async function addDocument(cabinetId: string, fields: DocumentFields, fil
   return id;
 }
 
-export async function editDocument(id: string, patch: Partial<DocumentFields>): Promise<void> {
-  return writeRows(async () => {
-    const there = await findRow("documents", id);
-    return there && there.deleted_at == null ? editRow("documents", there, patch) : [];
-  });
-}
+export const editDocument = (id: string, patch: Partial<DocumentFields>) => editLive("documents", id, patch);
 
 /** Archive documents, or take them back out; one write an undo takes back. */
 export async function archiveDocuments(ids: readonly string[], archived: boolean): Promise<RowsWritten> {
   return writeUndoable(async () => {
     const writes: RowWrite[] = [];
     for (const id of ids) {
-      const there = await findRow("documents", id);
-      if (there && there.deleted_at == null) writes.push(...editRow("documents", there, { archived }));
+      const there = await findLiveRow("documents", id);
+      if (there) writes.push(...editRow("documents", there, { archived }));
     }
     return writes;
   });
@@ -171,8 +166,8 @@ export async function moveDocument(
 ): Promise<{ id: string; written: RowsWritten } | null> {
   const id = uuidv7();
   const written = await writeUndoable(async () => {
-    const document = await findRow("documents", documentId);
-    if (!document || document.deleted_at != null || (document.cabinet_id === cabinetId && document.readers === readers)) return [];
+    const document = await findLiveRow("documents", documentId);
+    if (!document || (document.cabinet_id === cabinetId && document.readers === readers)) return [];
     const writes: RowWrite[] = [];
     const { tombstoneVersion: _, ...shape } = fromDbShape("documents", document);
     // The server names the mover as who added it (migration 14).

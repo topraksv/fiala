@@ -9,8 +9,8 @@
 import { uuidv7 } from "uuidv7";
 import { getSqliteAsync } from "../kit/db/client";
 import { deterministicId, naturalKeys } from "../db/ids";
-import { editRow, findRow, fromDbShape, nowIso, writeRows, writeUndoable, type RowsWritten, type RowWrite } from "../kit/db/mutations";
-import type { MemberRole, MOVE_REASONS, PACKAGE_DISPOSITIONS, PACKAGE_UNITS, PERSON_COLORS, PERSON_KINDS } from "../parts/schema";
+import { editRow, findLiveRow, findRow, fromDbShape, nowIso, writeRows, writeUndoable, type RowSnapshot, type RowsWritten, type RowWrite } from "../kit/db/mutations";
+import type { MemberRole, MOVE_REASONS, PACKAGE_DISPOSITIONS, PACKAGE_UNITS, PERSON_COLORS, PERSON_KINDS, SyncedTableName } from "../parts/schema";
 import { foldName } from "../domain/boxes";
 import type { ImportedBox } from "../domain/import";
 import { photoColumn, type NewPhoto } from "../kit/data/photos";
@@ -62,9 +62,9 @@ function assertAmount(milli: number, allowZero: boolean): void {
 async function productWrite(cabinetId: string, product: ProductFields | { id: string }): Promise<{ id: string; cabinetId: string; writes: RowWrite[] }> {
   // The box goes where its product is, which may be a household rather than the cabinet asked for.
   if ("id" in product) {
-    const held = await findRow("products", product.id);
+    const held = await findLiveRow("products", product.id);
     // Deleted meanwhile on another device, its tombstone kept no name to bring back (F7.11): the add is refused.
-    if (!held || held.deleted_at != null) throw new Error(`no product ${product.id}`);
+    if (!held) throw new Error(`no product ${product.id}`);
     return { id: product.id, cabinetId: String(held.cabinet_id), writes: [] };
   }
   const gtin = product.gtin || null;
@@ -166,8 +166,8 @@ async function productThere(cabinetId: string, product: Record<string, unknown>)
 export async function moveBox(packageId: string, cabinetId: string): Promise<{ id: string; written: RowsWritten } | null> {
   const id = uuidv7();
   const written = await writeUndoable(async () => {
-    const box = await findRow("packages", packageId);
-    if (!box || box.deleted_at != null || box.cabinet_id === cabinetId) return [];
+    const box = await findLiveRow("packages", packageId);
+    if (!box || box.cabinet_id === cabinetId) return [];
     // A box's product is never deleted from under it, only tombstoned, and a
     // tombstone keeps no name to make one by there: an add undone on another
     // device leaves a box so, and it stays where it is.
@@ -354,11 +354,28 @@ export async function readMoves(packageId: string): Promise<BoxMove[]> {
 }
 
 /** Change a product's own fields, its star and its place on the list to buy among them; each box keeps its own. */
-export async function editProduct(productId: string, patch: Partial<Omit<ProductFields, "gtin">> & { note?: string | null; starred?: boolean; wanted?: boolean }): Promise<void> {
+export const editProduct = (productId: string, patch: Partial<Omit<ProductFields, "gtin">> & { note?: string | null; starred?: boolean; wanted?: boolean }) =>
+  editLive("products", productId, patch);
+
+/** Change a live row; one deleted meanwhile is left as it is. */
+export function editLive(table: SyncedTableName, id: string, patch: Record<string, unknown>): Promise<void> {
   return writeRows(async () => {
-    const there = await findRow("products", productId);
-    return there && there.deleted_at == null ? editRow("products", there, patch) : [];
+    const live = await findLiveRow(table, id);
+    return live ? editRow(table, live, patch) : [];
   });
+}
+
+/** What `edit` makes of each live box named, once each, in one write `undoRows` takes back whole; `null` when it makes nothing. */
+async function onLiveBoxes(packageIds: readonly string[], edit: (box: RowSnapshot) => Promise<RowWrite[]> | RowWrite[]): Promise<RowsWritten | null> {
+  const written = await writeUndoable(async () => {
+    const writes: RowWrite[] = [];
+    for (const id of new Set(packageIds)) {
+      const box = await findLiveRow("packages", id);
+      if (box) writes.push(...(await edit(box)));
+    }
+    return writes;
+  });
+  return written.writes.length > 0 ? written : null;
 }
 
 /**
@@ -367,17 +384,8 @@ export async function editProduct(productId: string, patch: Partial<Omit<Product
  * One write `undoRows` takes back whole, the history with its box; `null` when
  * every box was already gone.
  */
-export async function deleteBoxes(packageIds: readonly string[]): Promise<RowsWritten | null> {
-  const written = await writeUndoable(async () => {
-    const writes: RowWrite[] = [];
-    for (const id of new Set(packageIds)) {
-      const there = await findRow("packages", id);
-      if (there && there.deleted_at == null) writes.push({ table: "packages", row: { ...fromDbShape("packages", there), deletedAt: nowIso() } }, ...(await historyGone(id)));
-    }
-    return writes;
-  });
-  return written.writes.length > 0 ? written : null;
-}
+export const deleteBoxes = (packageIds: readonly string[]) =>
+  onLiveBoxes(packageIds, async (box) => [{ table: "packages", row: { ...fromDbShape("packages", box), deletedAt: nowIso() } }, ...(await historyGone(String(box.id)))]);
 
 /** The tombstones of a box's live change rows. */
 async function historyGone(packageId: string): Promise<RowWrite[]> {
@@ -392,17 +400,7 @@ async function historyGone(packageId: string): Promise<RowWrite[]> {
  * The unit is not among what changes: every move was counted in the one the
  * box had. A box deleted meanwhile is left as it is.
  */
-export async function editBoxes(packageIds: readonly string[], patch: Omit<Partial<PackageFields>, "unit" | "photoId">): Promise<RowsWritten | null> {
-  const written = await writeUndoable(async () => {
-    const writes: RowWrite[] = [];
-    for (const id of new Set(packageIds)) {
-      const there = await findRow("packages", id);
-      if (there && there.deleted_at == null) writes.push(...boxEdit(there, patch));
-    }
-    return writes;
-  });
-  return written.writes.length > 0 ? written : null;
-}
+export const editBoxes = (packageIds: readonly string[], patch: Omit<Partial<PackageFields>, "unit" | "photoId">) => onLiveBoxes(packageIds, (box) => boxEdit(box, patch));
 
 /**
  * A box's edit and the change row that records it (`docs/TASKS.md` F1.21):
@@ -516,8 +514,8 @@ export async function readActivity(cabinetIds: readonly string[], limit = 30): P
 /** A person's, a product's, a box's or a household's photo, or with `null` taken off; a box records it in its history. */
 export async function setPhoto(table: "people" | "products" | "packages" | "cabinets", id: string, change: NewPhoto | null): Promise<void> {
   return writeRows(async () => {
-    const there = await findRow(table, id);
-    if (!there || there.deleted_at != null) return [];
+    const there = await findLiveRow(table, id);
+    if (!there) return [];
     const patch = await photoColumn(change);
     return table === "packages" ? boxEdit(there, patch) : editRow(table, there, patch);
   });
@@ -572,8 +570,8 @@ export async function readCabinet(): Promise<CabinetProduct[]> {
 
 /** The cabinet's own product of this GTIN, which a scan fills the form from before any catalogue. */
 export async function findProduct(cabinetId: string, gtin: string): Promise<ProductFields | null> {
-  const there = await findRow("products", await deterministicId(naturalKeys.product(cabinetId, gtin)));
-  if (!there || there.deleted_at != null) return null;
+  const there = await findLiveRow("products", await deterministicId(naturalKeys.product(cabinetId, gtin)));
+  if (!there) return null;
   const { name, brand, activeSubstance, strength, form, pack, manufacturer } = fromDbShape("products", there) as unknown as ProductFields;
   return { name, brand, activeSubstance, strength, form, pack, manufacturer, gtin };
 }
@@ -640,27 +638,17 @@ export async function readPeople(): Promise<Person[]> {
 }
 
 /** A person's colour, notice ahead of an expiry or health words; `null` goes back to the default. */
-export async function editPerson(
+export const editPerson = (
   id: string,
   patch: { kind?: Person["kind"]; color?: Person["color"]; warnDays?: number | null; allergies?: string | null; conditions?: string | null },
-): Promise<void> {
-  return writeRows(async () => {
-    const there = await findRow("people", id);
-    return there && there.deleted_at == null ? editRow("people", there, patch) : [];
-  });
-}
+) => editLive("people", id, patch);
 
 /**
  * A person's, a place's or a tag's new name. Deleting one is `deleteRows`: a
  * box that named it reads as unassigned, a product as untagged, so no row
  * that names it is rewritten.
  */
-export async function renameNamed(table: NamedTable | "cabinets", id: string, name: string): Promise<void> {
-  return writeRows(async () => {
-    const there = await findRow(table, id);
-    return there && there.deleted_at == null ? editRow(table, there, { name }) : [];
-  });
-}
+export const renameNamed = (table: NamedTable | "cabinets", id: string, name: string) => editLive(table, id, { name });
 
 export interface Member {
   id: string;
@@ -712,16 +700,9 @@ export function writes(households: readonly Pick<Household, "id" | "ownerId" | "
  * removes themselves, which is leaving. The device lets the household go once
  * the server has heard.
  */
-async function editMember(id: string, patch: Partial<Pick<Member, "role">> & { deletedAt?: string }): Promise<void> {
-  await writeRows(async () => {
-    const there = await findRow("cabinet_members", id);
-    return there && there.deleted_at == null ? editRow("cabinet_members", there, patch) : [];
-  });
-}
+export const removeMember = (id: string) => editLive("cabinet_members", id, { deletedAt: nowIso() });
 
-export const removeMember = (id: string) => editMember(id, { deletedAt: nowIso() });
-
-export const setMemberRole = (id: string, role: Exclude<MemberRole, "owner">) => editMember(id, { role });
+export const setMemberRole = (id: string, role: Exclude<MemberRole, "owner">) => editLive("cabinet_members", id, { role });
 
 /** A new household, made on this device as Gital's lists are (migration 5); its id is returned. */
 export async function openHousehold(ownerId: string, name: string): Promise<string> {
