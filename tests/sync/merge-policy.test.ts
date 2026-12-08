@@ -59,6 +59,7 @@ describe("last writer wins", () => {
     expect(remoteWinsLww(null, stamp)).toBe(true);
     expect(remoteWinsLww("2099-01-01T00:00:00.000Z", stamp)).toBe(false);
     expect(remoteWinsLww(stamp, "not-a-date")).toBe(false);
+    expect(remoteWinsLww(null, "not a date")).toBe(false);
   });
 
   it("lets a delete generation outrank any clock", () => {
@@ -82,6 +83,7 @@ describe("last writer wins", () => {
     expect(isUuidShaped("x),list_id.eq.attacker")).toBe(false);
     expect(isUuidShaped("../019f6bba-2c65-7ea8-a6c9-96d891155e83")).toBe(false);
     expect(isUuidShaped(42)).toBe(false);
+    expect(isUuidShaped("019f6bba-2c65-7ea8-a6c9-96d8911")).toBe(false);
   });
 });
 
@@ -110,16 +112,6 @@ describe("the pull cursor", () => {
   it("keeps the server's microseconds, and reads an instant without them as whole milliseconds", () => {
     expect(cursorInstant("2026-09-02T10:00:00.123456+00:00")).toBe("2026-09-02T10:00:00.123456Z");
     expect(cursorInstant("2026-09-02T10:00:00Z")).toBe("2026-09-02T10:00:00.000Z");
-  });
-});
-
-describe("a pulled row's clock", () => {
-  it("never lets a stamp that is not a date win, even over a row with none", () => {
-    expect(remoteWinsLww(null, "not a date")).toBe(false);
-  });
-
-  it("is not UUID-shaped with a short last group", () => {
-    expect(isUuidShaped("019f6bba-2c65-7ea8-a6c9-96d8911")).toBe(false);
   });
 });
 

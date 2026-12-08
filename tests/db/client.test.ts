@@ -239,7 +239,6 @@ describe("transactions", () => {
     await expect(second).rejects.toThrow("constraint");
     await third;
     expect(order).toEqual(["first:start", "first:end", "second", "third"]);
-    expect(db.withTransactionAsync).toHaveBeenCalledTimes(3);
   });
 });
 

@@ -178,8 +178,9 @@ async function closeEndedSession(): Promise<void> {
   await stopSyncSession();
   await kv.remove(LAST_USER_KEY).catch(ignore);
   await cancelReminders().catch(ignore);
-  // A count that fails is not a zero.
-  if ((await unsentCount().catch(ignore)) === 0) await wipeWorkspace().then(forgetAccount, ignore);
+  // A count that fails is not a zero. The owner mark stays: its account keeps the app's preferences, and the
+  // next account's switch forgets them (the commonest cause is the person's own sign-out of other devices).
+  if ((await unsentCount().catch(ignore)) === 0) await wipeWorkspace().then(() => kv.remove(LAST_EMAIL_KEY), ignore);
 }
 
 function listenForEndedSessions(): void {

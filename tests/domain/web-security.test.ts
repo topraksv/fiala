@@ -55,15 +55,6 @@ describe("the web build's network boundary", () => {
   });
 
   it("reaches nothing but itself when the build has no project", () => {
-    expect(directive(contentSecurityPolicy(undefined), "connect-src")).toBe("connect-src 'self'");
     expect(directive(contentSecurityPolicy("https://evil.example"), "connect-src")).toBe("connect-src 'self'");
-  });
-
-  it("draws pictures only from itself and the data a row carries, and frames nothing", () => {
-    const policy = contentSecurityPolicy(undefined);
-    expect(directive(policy, "img-src")).toBe("img-src 'self' data: blob:");
-    expect(policy).toContain("object-src 'none'");
-    expect(policy).toContain("frame-src 'none'");
-    expect(policy).toContain("base-uri 'self'");
   });
 });

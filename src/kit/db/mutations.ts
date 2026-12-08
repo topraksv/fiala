@@ -119,7 +119,9 @@ export async function writeRows(writes: readonly RowWrite[] | (() => Promise<rea
         : 0;
       const dbRow = toDbShape(table, {
         ...shapeWrite(table, { ...row, deletedAt }, existing),
-        createdAt: row.createdAt ?? timestamp,
+        // An edit sends the row's own age, or isAddedAgain reads it as made afresh and it outlives a remote
+        // delete; a deleted row brought back is made afresh.
+        createdAt: row.createdAt ?? (existing && existing.deleted_at == null ? existing.created_at : timestamp),
         updatedAt: timestamp,
         deletedAt,
         tombstoneVersion: resolveTombstoneVersion(
@@ -261,7 +263,7 @@ export function undoRows(written: RowsWritten): Promise<void> {
  */
 export async function pendingOutboxCount(): Promise<number> {
   const sqlite = await getSqliteAsync();
-  return (await sqlite.getFirstAsync<{ n: number }>(`SELECT (SELECT COUNT(*) FROM outbox) + (SELECT COUNT(*) FROM sync_dead_letters WHERE ${ASKS_THE_PERSON}) AS n`))?.n ?? 0;
+  return (await sqlite.getFirstAsync<{ n: number }>(`SELECT (SELECT COUNT(*) FROM outbox) + (SELECT COUNT(*) FROM sync_dead_letters WHERE ${ASKS_THE_PERSON}) AS n`))!.n;
 }
 
 /**

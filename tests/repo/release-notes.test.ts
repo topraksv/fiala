@@ -33,6 +33,10 @@ describe("version and changelog", () => {
     }
   });
 
+  it("never lets a version part reach 10: after x.y.9 comes x.(y+1).0", () => {
+    for (const version of versions) expect(Math.max(...order(version)), version).toBeLessThan(10);
+  });
+
   it("gives every release a note of its own", () => {
     for (const version of versions) expect(notesFor(changelog, version), version).toMatch(/^### .+\n\n- .{10,}/);
   });

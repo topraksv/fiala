@@ -8,6 +8,10 @@ Notlar kısa tutulur: ne değişti, tek cümle. Sebebi ve ölçümü commit'te.
 `scripts/release-notes.mjs` bir bölümü etiketinin GitHub sürüm notuna çevirir;
 bölümü olmayan sürüm yayımlanamaz.
 
+## Sonraki sürüm
+
+- Başka bir cihazdan oturum kapatıldığında hatırlatma ve rehber tercihlerin artık bu cihazda açılan bir sonraki hesaba geçmiyor.
+
 ## 0.3.2
 
 ### Patch Changes

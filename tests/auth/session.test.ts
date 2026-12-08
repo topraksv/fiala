@@ -461,7 +461,8 @@ describe("opening the app", () => {
     for (const listener of cloud.listeners) listener("SIGNED_OUT");
     await vi.waitFor(() => expect(rows()).toBe(0));
     expect(session().userId).toBeNull();
-    for (const key of [OWNER, LAST_USER, LAST_EMAIL]) expect(device.stored.has(key)).toBe(false);
+    await vi.waitFor(() => expect(device.stored.has(LAST_EMAIL)).toBe(false));
+    expect([device.stored.has(LAST_USER), device.stored.get(OWNER)]).toEqual([false, A.id]);
   });
 });
 

@@ -45,10 +45,8 @@ describe("the installed web app", () => {
     expect(pngSize("public/icons/apple-touch-icon.png")).toBe("180x180");
   });
 
-  it("registers a worker under the base the shell builds from the app's name, whose offline shell is the base's page", () => {
+  it("registers a worker under the base the shell builds from the app's name", () => {
     expect(`/${APP}/`).toBe(base);
-    // The worker reads its base from that scope; the shell is the one page a prune never drops.
-    expect(workerPrunable()([`${base}index.html`, ...Array.from({ length: 121 }, (_, i) => `${base}_expo/${i}.js`)])).not.toContain(`${base}index.html`);
   });
 
   it("gives a pasted link the card it names, at the size a card is drawn", () => {

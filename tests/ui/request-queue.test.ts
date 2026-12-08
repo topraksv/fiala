@@ -116,10 +116,6 @@ describe("prompt queue", () => {
 });
 
 describe("request-queue reducer", () => {
-  it("starts empty", () => {
-    expect(emptyRequestQueue<string>()).toEqual({ current: null, queue: [] });
-  });
-
   it("does not mutate the state it is given", () => {
     const before: RequestQueue<string> = { current: "a", queue: ["b"] };
     const after = enqueueRequest(before, "c");

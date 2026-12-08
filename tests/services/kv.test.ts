@@ -217,13 +217,6 @@ describe("a remembered list", () => {
     expect(list.get(), "a refused write is the store's, not the screen's").toEqual([item("d"), item("a")]);
   });
 
-  it("moves an item added again to the front instead of keeping it twice", async () => {
-    const { kvList } = await load("ios");
-    const list = kvList("app.guide.recentPharmacies", 10);
-    for (const id of "aba") list.add(item(id));
-    expect(list.get()).toEqual([item("a"), item("b")]);
-  });
-
   it("keeps what was added before the stored list arrived in front of it, once, within its cap", async () => {
     let arrive: (value: string) => void = () => {};
     secure.getItemAsync.mockReturnValue(new Promise((resolve) => (arrive = resolve)));

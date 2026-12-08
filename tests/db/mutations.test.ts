@@ -37,10 +37,15 @@ describe("writeRows", () => {
     expect(JSON.parse(queued()[0]!.payload)).toMatchObject({ id: ID, key: "k01", value: "1" });
   });
 
-  it("keeps a row's age through an edit", async () => {
+  it("keeps a row's age through an edit, in what it sends too, and gives a deleted row brought back a new one", async () => {
+    const sent = () => JSON.parse(queued().at(-1)!.payload).created_at;
     await put(ID, "1", { createdAt: "2026-01-01T00:00:00.000Z" });
     await put(ID, "2");
     expect(stored(ID)).toMatchObject({ value: "2", created_at: "2026-01-01T00:00:00.000Z" });
+    expect(sent()).toBe("2026-01-01T00:00:00.000Z");
+    await put(ID, "3", { deletedAt: nowIso() });
+    await put(ID, "4", { deletedAt: null });
+    expect(sent()).not.toBe("2026-01-01T00:00:00.000Z");
   });
 
   it("refuses a row with no usable id, and stores none of the batch", async () => {

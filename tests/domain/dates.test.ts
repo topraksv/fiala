@@ -5,21 +5,10 @@ import { describe, expect, it } from "vitest";
 import { addDaysISO, addMonthsToKey, daysBetweenISO, isISODate, monthCells, monthKeyOf, partOfDay, todayISO } from "../../src/kit/domain/dates";
 
 describe("dates", () => {
-  it("reads a real day and refuses one that is not", () => {
-    expect(isISODate("2026-02-28")).toBe(true);
-    expect(isISODate("2028-02-29")).toBe(true);
-    expect(isISODate("2026-02-29")).toBe(false);
-    expect(isISODate("2026-13-01")).toBe(false);
-    expect(isISODate("26-1-1")).toBe(false);
-    expect(isISODate(null)).toBe(false);
-  });
-
-  it("holds every edge of a day: the first year, month and day, the last month, and nothing around the date", () => {
-    expect(["0001-01-01", "2026-12-31", "2026-01-31"].map(isISODate)).toEqual([true, true, true]);
-    expect(["0000-01-01", "2026-00-10", "2026-01-00", "2026-04-31", "x2026-01-01", "12026-01-01", "2026-01-011", "2026-01-01 ", "2026-1-01"].map(isISODate)).toEqual(
-      Array(9).fill(false),
-    );
-    expect(isISODate({ toString: () => "2026-01-01" })).toBe(false);
+  it("reads a real day, to every edge, and nothing around it", () => {
+    expect(["2026-02-28", "2028-02-29", "0001-01-01", "2026-12-31", "2026-01-31"].every(isISODate)).toBe(true);
+    const wrong = ["2026-02-29", "2026-13-01", "26-1-1", null, "0000-01-01", "2026-00-10", "2026-01-00", "2026-04-31", "x2026-01-01", "12026-01-01", "2026-01-011", "2026-01-01 ", "2026-1-01", { toString: () => "2026-01-01" }];
+    expect(wrong.filter(isISODate)).toEqual([]);
   });
 
   it("takes today on the device's own calendar", () => {
