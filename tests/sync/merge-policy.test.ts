@@ -3,7 +3,7 @@
  * table may be skipped, and what a failed refresh means.
  */
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   classifyOutboxBatch,
   cursorInstant,
@@ -17,6 +17,9 @@ import {
   shouldApplyServerAck,
 } from "../../src/kit/sync/merge-policy";
 import { classifyRefreshFailure, completedSyncState } from "../../src/kit/sync/status";
+import { deterministicId } from "../../src/kit/db/ids";
+
+vi.mock("expo-crypto", async () => (await import("../helpers")).expoCryptoMock);
 
 describe("the outbox batch", () => {
   it("sends the newest event per row, and never an older one behind a corrupt newer one", () => {
@@ -77,9 +80,9 @@ describe("last writer wins", () => {
     expect(isAddedAgain({ ...made, deleted_at: stamp }, deleted), "a delete sent is no add").toBe(false);
   });
 
-  it("takes only UUID-shaped ids into a filter or a path", () => {
-    expect(isUuidShaped("019f6bba-2c65-7ea8-a6c9-96d891155e83")).toBe(true);
-    expect(isUuidShaped("a1b2c3d4-e5f6-8a7b-8c9d-0e1f2a3b4c5d")).toBe(true);
+  it("takes only UUID-shaped ids into a filter or a path, a natural key's among them", async () => {
+    const made = await deterministicId("setting:x");
+    expect([isUuidShaped(made), made[14], made[19]]).toEqual([true, "8", "8"]);
     expect(isUuidShaped("x),list_id.eq.attacker")).toBe(false);
     expect(isUuidShaped("../019f6bba-2c65-7ea8-a6c9-96d891155e83")).toBe(false);
     expect(isUuidShaped(42)).toBe(false);

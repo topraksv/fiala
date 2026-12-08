@@ -66,6 +66,7 @@ let cloud: FakeCloud;
 let devices: { A: DatabaseSync; B: DatabaseSync; C: DatabaseSync };
 /** A and B are one person's two devices; C is another person's. */
 const OWNER_OF = { A: USER, B: USER, C: OTHER } as const;
+const dbA = (sql: string) => devices.A.prepare(sql);
 
 /** Work on one device, its sync session open for the length of it, as the app holds one while signed in. */
 async function on<T>(device: keyof typeof devices, work: () => Promise<T>): Promise<T> {
@@ -385,7 +386,7 @@ describe("what the server will not take", () => {
   it("sets aside an event it cannot read, and still sends the others", async () => {
     await on("A", async () => {
       await put("greeting", "merhaba");
-      devices.A.prepare(
+      dbA(
         "INSERT INTO outbox (table_name, row_id, op, payload, idempotency_key, created_at) VALUES ('settings', 'x', 'upsert', '{', 'broken', '2026-09-27')",
       ).run();
       await sync();
@@ -400,7 +401,7 @@ describe("what the server will not take", () => {
     await on("A", async () => {
       await put("greeting", "merhaba");
       const id = await settingId("odd");
-      devices.A.prepare(
+      dbA(
         "INSERT INTO outbox (table_name, row_id, op, payload, idempotency_key, created_at) VALUES ('settings', ?, 'upsert', ?, 'odd', '2026-09-27')",
       ).run(id, JSON.stringify({ id, key: "odd", value: "1", bogus: true }));
       expect(await sync()).toBe(true);
@@ -509,7 +510,7 @@ describe("what the server will not take", () => {
 
   it("names a set-aside row by its key, and has nothing to send for a table this build does not know", async () => {
     await on("A", async () => {
-      const insert = devices.A.prepare(
+      const insert = dbA(
         "INSERT INTO sync_dead_letters (outbox_id, table_name, row_id, payload, reason, quarantined_at) VALUES (?, ?, ?, ?, ?, '2026-09-27T00:00:00.000Z')",
       );
       insert.run(1, "settings", "019f6bba-2c65-7ea8-a6c9-96d891155e04", '{"key":"greeting"}', "refused");
@@ -542,7 +543,7 @@ describe("what the server will not take", () => {
       const [again] = await readDeadLetters();
       await dismissDeadLetter(again!.id);
       expect(await readDeadLetters()).toEqual([]);
-      expect(devices.A.prepare("SELECT key FROM settings WHERE id = ?").get(id), "the row itself stays").toEqual({ key: "big" });
+      expect(dbA("SELECT key FROM settings WHERE id = ?").get(id), "the row itself stays").toEqual({ key: "big" });
       expect(await retryDeadLetter(again!.id)).toBe("missing");
     });
   });
@@ -555,8 +556,8 @@ describe("what the server will not take", () => {
       // A delete taken back, refused for its generation, set aside with nothing
       // left to send.
       await deleteAndRestore(id);
-      devices.A.prepare("DELETE FROM outbox").run();
-      devices.A.prepare(
+      dbA("DELETE FROM outbox").run();
+      dbA(
         "INSERT INTO sync_dead_letters (outbox_id, table_name, row_id, payload, reason, quarantined_at) VALUES (1, 'settings', ?, '{}', 'refused', '2026-09-30T14:27:31.000Z')",
       ).run(id);
       await sync();
@@ -589,7 +590,7 @@ describe("what the server will not take", () => {
       await sync();
     });
     await on("A", async () => {
-      devices.A.prepare(
+      dbA(
         "INSERT INTO sync_dead_letters (outbox_id, table_name, row_id, payload, reason, quarantined_at) VALUES (1, 'settings', ?, '{}', 'refused', '2026-09-30T14:27:31.000Z')",
       ).run(id);
       harness.version = "1.4.3";
@@ -859,13 +860,13 @@ describe("photos", () => {
   it("sends a product's, a person's and a household's photo before their rows", async () => {
     const ids = await on("A", async () => {
       await addPackage(USER, { name: "Parol" }, { unit: "tablet" }, 1000);
-      const product = String((devices.A.prepare("SELECT id FROM products").get() as { id: string }).id);
+      const product = String((dbA("SELECT id FROM products").get() as { id: string }).id);
       await setPhoto("products", product, { data: JPEG, thumb: JPEG });
       await writeRows([{ table: "people", row: { id: "019f6bba-2c65-7ea8-a6c9-000000000001", cabinetId: USER, name: "Zeynep" } }]);
       await setPhoto("people", "019f6bba-2c65-7ea8-a6c9-000000000001", { data: JPEG, thumb: JPEG });
       await setPhoto("cabinets", await openHousehold(USER, "Ev"), { data: JPEG, thumb: JPEG });
       await sync();
-      return devices.A.prepare("SELECT photo_id FROM products UNION ALL SELECT photo_id FROM people UNION ALL SELECT photo_id FROM cabinets WHERE photo_id IS NOT NULL")
+      return dbA("SELECT photo_id FROM products UNION ALL SELECT photo_id FROM people UNION ALL SELECT photo_id FROM cabinets WHERE photo_id IS NOT NULL")
         .all()
         .map((row) => String((row as { photo_id: string }).photo_id));
     });
@@ -899,12 +900,12 @@ describe("photos", () => {
       await sync();
       return other;
     });
-    expect(devices.A.prepare("SELECT id FROM photos WHERE id = ?").all(photoId), "within the month, the device keeps it").toHaveLength(1);
+    expect(dbA("SELECT id FROM photos WHERE id = ?").all(photoId), "within the month, the device keeps it").toHaveLength(1);
     for (const object of cloud.objects.values()) object.at -= 31 * 86_400_000;
-    devices.A.prepare("UPDATE photos SET created_at = ?").run(new Date(Date.now() - 31 * 86_400_000).toISOString());
+    dbA("UPDATE photos SET created_at = ?").run(new Date(Date.now() - 31 * 86_400_000).toISOString());
     await on("A", () => sync());
     expect([...cloud.objects.keys()].sort(), "an object its row named a month ago goes; a named one stays").toEqual([`${kept}/full.jpg`, `${kept}/thumb.jpg`]);
-    expect(devices.A.prepare("SELECT id FROM photos").all(), "and the device's copy").toEqual([{ id: kept }]);
+    expect(dbA("SELECT id FROM photos").all(), "and the device's copy").toEqual([{ id: kept }]);
   });
 
   it("asks again for a photo that the network, not Storage, kept from arriving", async () => {
@@ -942,7 +943,7 @@ describe("photos", () => {
   it("passes over a photo Storage refuses for good, and sends again one it only failed", async () => {
     await on("A", async () => {
       const { photoId } = await boxWithPhoto();
-      const uploaded = () => devices.A.prepare("SELECT uploaded_at FROM photos WHERE id = ?").get(photoId) as { uploaded_at: string | null };
+      const uploaded = () => dbA("SELECT uploaded_at FROM photos WHERE id = ?").get(photoId) as { uploaded_at: string | null };
 
       cloud.failOn.set("upload", { message: "Internal error", status: 503 });
       expect(await sync(), "a failed send fails the sync").toBe(false);
@@ -974,7 +975,7 @@ describe("photos", () => {
 
   it("marks a refused file's row again after a relaunch, from its clue", async () => {
     const id = "0190d000-0000-7000-8000-0000000000aa";
-    devices.A.prepare(
+    dbA(
       "INSERT INTO sync_dead_letters (outbox_id, table_name, row_id, payload, reason, quarantined_at) VALUES (-1, 'photos', ?, '{}', 'refused', ?)",
     ).run(id, new Date().toISOString());
     expect(refusedFiles.has(id)).toBe(false);
@@ -990,7 +991,7 @@ describe("photos", () => {
       cloud.objects.set(`${photoId}/full.jpg`, { owner: USER, bytes: new Uint8Array([0xff, 0xd8, 0xff]), at: Date.now() });
       expect(await sync()).toBe(true);
       expect([...cloud.objects.keys()].sort()).toEqual([`${photoId}/full.jpg`, `${photoId}/thumb.jpg`]);
-      expect(devices.A.prepare("SELECT uploaded_at FROM photos WHERE id = ?").get(photoId)).not.toMatchObject({ uploaded_at: null });
+      expect(dbA("SELECT uploaded_at FROM photos WHERE id = ?").get(photoId)).not.toMatchObject({ uploaded_at: null });
     });
   });
 
@@ -1077,7 +1078,7 @@ describe("photos", () => {
       const other = await addPackage(USER, { name: "Arveles" }, { unit: "tablet" }, 1000);
       // What another build could send: the server takes any uuid here, and the device any text.
       const { fromDbShape } = await import("../../src/kit/db/mutations");
-      await writeRows([{ table: "packages", row: { ...fromDbShape("packages", devices.A.prepare("SELECT * FROM packages WHERE id = ?").get(other) as Record<string, unknown>), photoId: "../../avatars/someone" } }]);
+      await writeRows([{ table: "packages", row: { ...fromDbShape("packages", dbA("SELECT * FROM packages WHERE id = ?").get(other) as Record<string, unknown>), photoId: "../../avatars/someone" } }]);
       await sync();
     });
     cloud.objects.clear();
@@ -1113,11 +1114,11 @@ describe("photos", () => {
       cloud.failures.push({ message: "Failed to fetch" });
       release();
       await expect(purging, "a removal that failed").rejects.toThrow("photo purge");
-      expect(devices.A.prepare("SELECT uploaded_at FROM photos").all(), "still marked sent").not.toEqual([{ uploaded_at: null }]);
+      expect(dbA("SELECT uploaded_at FROM photos").all(), "still marked sent").not.toEqual([{ uploaded_at: null }]);
 
       await purgeOwnPhotos();
       expect(cloud.objects.size).toBe(0);
-      expect(devices.A.prepare("SELECT uploaded_at FROM photos").all()).toEqual([{ uploaded_at: null }]);
+      expect(dbA("SELECT uploaded_at FROM photos").all()).toEqual([{ uploaded_at: null }]);
     });
   });
 });
@@ -1215,7 +1216,7 @@ describe("what one copy must not do to another's", () => {
     const outcome = await on("A", () => Promise.race([sync(), new Promise((resolve) => setTimeout(() => resolve("still pulling"), 3000))]));
     expect(outcome).toBe(true);
     expect(cloud.requests.filter((request) => request === "select settings")).toHaveLength(2);
-    expect(devices.A.prepare("SELECT count(*) AS n FROM settings").get()).toEqual({ n: 1001 });
+    expect(dbA("SELECT count(*) AS n FROM settings").get()).toEqual({ n: 1001 });
   });
 });
 
@@ -1251,7 +1252,7 @@ describe("a shared cabinet", () => {
       expect(await remainingMilli(box)).toBe(200_000);
       expect(await remainingMilli(mine)).toBe(20_000);
     });
-    expect(devices.A.prepare("SELECT cabinet_id, name FROM products WHERE id = ?").get(product), "the device's own row stays its own").toEqual({ cabinet_id: USER, name: "Parol" });
+    expect(dbA("SELECT cabinet_id, name FROM products WHERE id = ?").get(product), "the device's own row stays its own").toEqual({ cabinet_id: USER, name: "Parol" });
     expect(count(devices.A, `SELECT COUNT(*) AS n FROM cabinets WHERE id = '${HOUSE}'`)).toBe(1);
     expect(count(devices.A, `SELECT COUNT(*) AS n FROM cabinet_members WHERE cabinet_id = '${HOUSE}'`)).toBe(2);
     cloud.requests.length = 0;
@@ -1291,14 +1292,14 @@ describe("a shared cabinet", () => {
       await sync();
     });
     // While A was out, a pull passed C's use unseen; A's own removal it never saw.
-    devices.A.prepare("UPDATE sync_state SET last_pulled_at = '2099-01-01T00:00:00.000000+00:00|ffffffff-ffff-4fff-bfff-ffffffffffff' WHERE table_name = 'package_moves'").run();
+    dbA("UPDATE sync_state SET last_pulled_at = '2099-01-01T00:00:00.000000+00:00|ffffffff-ffff-4fff-bfff-ffffffffffff' WHERE table_name = 'package_moves'").run();
     const member = cloud.tables.get("cabinet_members")!.get("0190a000-0000-7000-8000-00000000b0b2")!;
     cloud.tables.get("cabinet_members")!.set(String(member.id), { ...member, deleted_at: null, tombstone_version: 1, updated_at: "2031-01-01T00:00:00.000000+00:00" });
     await on("A", async () => {
       await sync();
       expect(await remainingMilli(box)).toBe(195_000);
     });
-    expect(devices.A.prepare("SELECT table_name FROM sync_state WHERE table_name LIKE 'cabinet:%'").all(), "one mark a cabinet").toEqual([{ table_name: `cabinet:${HOUSE}@1` }]);
+    expect(dbA("SELECT table_name FROM sync_state WHERE table_name LIKE 'cabinet:%'").all(), "one mark a cabinet").toEqual([{ table_name: `cabinet:${HOUSE}@1` }]);
   });
 
   it("lets a viewer read the household and sends none of its writes", async () => {
@@ -1322,8 +1323,17 @@ describe("a shared cabinet", () => {
       await sync();
       expect(await remainingMilli(box)).toBe(200_000);
     });
-    expect(devices.A.prepare("SELECT user_id FROM cabinet_members ORDER BY user_id").all(), "its membership goes, the others stay").toEqual([{ user_id: USER }, { user_id: OTHER }]);
+    expect(dbA("SELECT user_id FROM cabinet_members ORDER BY user_id").all(), "its membership goes, the others stay").toEqual([{ user_id: USER }, { user_id: OTHER }]);
     cloud.deleteAccount(OTHER);
+    // A full page proves nothing gone; rows older than the cursor reach no pull.
+    const page = cloud.tables.get("cabinet_members")!;
+    const full = Array.from({ length: (await import("../../src/kit/sync/engine")).SWEEP_LIMIT }, (_, n) => `full-${n}`);
+    for (const id of full) page.set(id, { id, user_id: USER, updated_at: "2000-01-01T00:00:00Z" });
+    await on("A", async () => {
+      await sync();
+      expect(await remainingMilli(box), "a full page drops nothing").toBe(200_000);
+    });
+    for (const id of full) page.delete(id);
     await on("A", async () => {
       await sync();
       expect(await remainingMilli(box)).toBe(0);
@@ -1344,7 +1354,7 @@ describe("a shared cabinet", () => {
       expect((await readCabinet()).map((product) => product.boxes[0]!.id), "only A's own").toEqual([mine]);
     });
     expect(count(devices.A, `SELECT COUNT(*) AS n FROM packages WHERE cabinet_id = '${HOUSE}'`), "kept within the week").toBe(1);
-    devices.A.prepare("UPDATE cabinets SET deleted_at = ? WHERE id = ?").run(new Date(Date.now() - 8 * 86_400_000).toISOString(), HOUSE);
+    dbA("UPDATE cabinets SET deleted_at = ? WHERE id = ?").run(new Date(Date.now() - 8 * 86_400_000).toISOString(), HOUSE);
     await on("A", sync);
     for (const table of ["cabinets", "cabinet_members", "packages", "products"]) {
       const column = table === "cabinets" ? "id" : "cabinet_id";
@@ -1368,7 +1378,7 @@ describe("a shared cabinet", () => {
       await sync();
       expect(await remainingMilli(box)).toBe(200_000);
     });
-    expect(devices.A.prepare("SELECT table_name FROM sync_state WHERE table_name LIKE 'cabinet:%' ORDER BY table_name").all()).toEqual([
+    expect(dbA("SELECT table_name FROM sync_state WHERE table_name LIKE 'cabinet:%' ORDER BY table_name").all()).toEqual([
       { table_name: `cabinet:${HOUSE}@0` },
       { table_name: `cabinet:${HOUSE}~1` },
     ]);
@@ -1433,7 +1443,7 @@ describe("an invitation into a household (F2.2)", () => {
       await sync();
       expect(await remainingMilli(box)).toBe(200_000);
     });
-    expect(devices.A.prepare("SELECT user_id, role, name FROM cabinet_members ORDER BY role").all()).toEqual([
+    expect(dbA("SELECT user_id, role, name FROM cabinet_members ORDER BY role").all()).toEqual([
       { user_id: USER, role: "editor", name: "Ece" },
       { user_id: OTHER, role: "owner", name: "Can" },
     ]);
@@ -1485,7 +1495,7 @@ describe("an invitation into a household (F2.2)", () => {
       await sync();
       expect(received()).toEqual([]);
     });
-    expect(devices.A.prepare(`SELECT role FROM cabinet_members WHERE cabinet_id = '${SECOND}' AND user_id = '${USER}'`).get()).toEqual({ role: "viewer" });
+    expect(dbA(`SELECT role FROM cabinet_members WHERE cabinet_id = '${SECOND}' AND user_id = '${USER}'`).get()).toEqual({ role: "viewer" });
   });
 
   it("forgets the offers with the session, follows a withdrawal, and tries again when they do not arrive", async () => {
@@ -1545,9 +1555,9 @@ describe("documents", () => {
     await on("A", async () => {
       expect(await sync()).toBe(true);
       expect(await readDocuments()).toEqual([expect.objectContaining({ title: "Reçete", fileType: "pdf" })]);
-      expect(devices.A.prepare("SELECT COUNT(*) AS n FROM document_files").get(), "not after a pull").toEqual({ n: 0 });
+      expect(dbA("SELECT COUNT(*) AS n FROM document_files").get(), "not after a pull").toEqual({ n: 0 });
       expect(await fetchDocumentFile(fileId, "pdf")).toBe(PDF);
-      expect(devices.A.prepare("SELECT COUNT(*) AS n FROM document_files WHERE id = ?").get(fileId), "kept once fetched").toEqual({ n: 1 });
+      expect(dbA("SELECT COUNT(*) AS n FROM document_files WHERE id = ?").get(fileId), "kept once fetched").toEqual({ n: 1 });
       expect(await fetchDocumentFile(fileId, "jpeg"), "never as a type its bytes are not").toBeNull();
     });
   });
@@ -1588,7 +1598,7 @@ describe("documents", () => {
     await on("A", async () => {
       expect(await sync()).toBe(true);
       expect(await readDocuments()).toEqual([]);
-      expect(devices.A.prepare("SELECT COUNT(*) AS n FROM document_files").get(), "nor kept on the device").toEqual({ n: 0 });
+      expect(dbA("SELECT COUNT(*) AS n FROM document_files").get(), "nor kept on the device").toEqual({ n: 0 });
       expect((await cloud.client().storage.from("documents").download(`${fileId}/file.pdf`)).error).toMatchObject({ status: 404 });
     });
     expect(cloud.rows("documents").find((row) => row.id === id), "nothing an editor bringing it back would read").toMatchObject({ title: "", note: null, file_id: null });
@@ -1848,7 +1858,7 @@ describe("doses", () => {
     await on("A", async () => {
       expect(await sync()).toBe(true);
       expect(await remainingMilli(box), "the move came with the pull, and the answer it brought back took it out").toBe(30_000);
-      expect(devices.A.prepare("SELECT COUNT(*) AS n FROM sync_state WHERE table_name LIKE 'settle:%'").get(), "nothing is left to settle").toEqual({ n: 0 });
+      expect(dbA("SELECT COUNT(*) AS n FROM sync_state WHERE table_name LIKE 'settle:%'").get(), "nothing is left to settle").toEqual({ n: 0 });
       expect(await sync()).toBe(true);
     });
     expect(cloud.rows("dose_logs")).toEqual([expect.objectContaining({ status: "skipped", answered_by: USER })]);
@@ -1877,13 +1887,13 @@ describe("photos and files, each call on its own", () => {
         expect(heard).toHaveBeenCalledTimes(1);
         const [letter] = await readDeadLetters();
 
-        devices.A.prepare("DELETE FROM photos WHERE id = ?").run(photoId);
+        dbA("DELETE FROM photos WHERE id = ?").run(photoId);
         expect(await retryDeadLetter(letter!.id), "nothing left to offer").toBe("missing");
         expect(await readDeadLetters(), "the only trace left").toHaveLength(1);
         expect(refusedFiles.has(photoId)).toBe(true);
         expect(heard).toHaveBeenCalledTimes(1);
 
-        devices.A.prepare("INSERT INTO photos (id, data, thumb, created_at) VALUES (?, ?, ?, ?)").run(photoId, JPEG, JPEG, nowIsoOf());
+        dbA("INSERT INTO photos (id, data, thumb, created_at) VALUES (?, ?, ?, ?)").run(photoId, JPEG, JPEG, nowIsoOf());
         expect(await retryDeadLetter(letter!.id)).toBe("requeued");
         expect(refusedFiles.has(photoId), "offered again").toBe(false);
         expect(heard).toHaveBeenCalledTimes(2);
@@ -1896,7 +1906,7 @@ describe("photos and files, each call on its own", () => {
 
   it("keeps the clue of a document file the device no longer holds", async () => {
     await on("A", async () => {
-      devices.A.prepare("INSERT INTO sync_dead_letters (outbox_id, table_name, row_id, payload, reason, quarantined_at) VALUES (-1, 'document_files', ?, '{}', 'refused', ?)").run("gone", nowIsoOf());
+      dbA("INSERT INTO sync_dead_letters (outbox_id, table_name, row_id, payload, reason, quarantined_at) VALUES (-1, 'document_files', ?, '{}', 'refused', ?)").run("gone", nowIsoOf());
       const [letter] = await readDeadLetters();
       expect(await retryDeadLetter(letter!.id)).toBe("missing");
       expect(await readDeadLetters()).toHaveLength(1);
@@ -1972,7 +1982,7 @@ describe("photos and files, each call on its own", () => {
       await sync();
     });
     for (const object of cloud.objects.values()) object.at -= 31 * 86_400_000;
-    devices.A.prepare("UPDATE photos SET created_at = ?").run(new Date(Date.now() - 31 * 86_400_000).toISOString());
+    dbA("UPDATE photos SET created_at = ?").run(new Date(Date.now() - 31 * 86_400_000).toISOString());
     await on("A", async () => {
       const before = cloud.requests.length;
       await expect(sweepUnnamedPhotos(client(), ended())).rejects.toBeInstanceOf(SessionEpochCancelledError);
@@ -1981,7 +1991,7 @@ describe("photos and files, each call on its own", () => {
       const controller = new AbortController();
       await expect(sweepUnnamedPhotos(endingAfter("remove", controller), controller.signal)).rejects.toBeInstanceOf(SessionEpochCancelledError);
       expect(cloud.objects.size, "Storage had answered").toBe(0);
-      expect(devices.A.prepare("SELECT id FROM photos WHERE id = ?").all(photoId), "the device's copy waits for a session that is there").toHaveLength(1);
+      expect(dbA("SELECT id FROM photos WHERE id = ?").all(photoId), "the device's copy waits for a session that is there").toHaveLength(1);
     });
   });
 
@@ -1991,7 +2001,7 @@ describe("photos and files, each call on its own", () => {
       await sync();
       harness.cloud = { client: () => null };
       await expect(purgeOwnPhotos()).resolves.toBeUndefined();
-      expect(devices.A.prepare("SELECT uploaded_at IS NOT NULL AS sent FROM photos").get()).toEqual({ sent: 1 });
+      expect(dbA("SELECT uploaded_at IS NOT NULL AS sent FROM photos").get()).toEqual({ sent: 1 });
     });
   });
 });

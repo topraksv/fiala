@@ -226,6 +226,8 @@ describe("a remembered list", () => {
     arrive(JSON.stringify([item("a"), item("b"), item("c"), item("d")]));
     await settle();
     expect(list.get()).toEqual([item("b"), item("a"), item("c")]);
+    list.add(item("a"));
+    expect(list.get(), "added again, it moves up").toEqual([item("a"), item("b"), item("c")]);
   });
 
   it("drops the oldest while the stored list would pass SecureStore's 2,048 bytes", async () => {

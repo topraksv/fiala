@@ -283,14 +283,12 @@ describe("unaudited dependencies", () => {
     expect(inRange("2.0.0-beta.1", "<3.0.0")).toBe(false);
   });
 
-  // qs 6.16.0 sat behind a pinned override while 6.16.1 had been out nineteen days, because a moderate advisory blocked nothing.
   describe("a fix within the installed major", () => {
     const vulnerable = (name: string, range: string, severity: string, nodes = [`node_modules/${name}`]) => ({
       [name]: { nodes, via: [{ ...advisory(`GHSA-${name}`, severity, name), range }] },
     });
     const installed = (versions: Record<string, string>) => (node: string) => versions[node];
 
-    // node-forge 1.4.1 waited seven days behind a quarantine while 1.4.0's high advisories stood; a fix is due the day it ships.
     it("fails at any severity as soon as a fix is published", () => {
       const audit = report(vulnerable("qs", ">=6.7.0 <=6.16.0", "moderate"));
       const fixes = remedies(audit, installed({ "node_modules/qs": "6.16.0" }), () => ({ "6.16.0": "2026-09-01T00:00:00Z", "6.16.1": "2026-11-03T22:06:17Z", "7.0.0": "2026-01-01T00:00:00Z" }));

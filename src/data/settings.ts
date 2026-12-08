@@ -38,9 +38,9 @@ export type ProfileChoice = keyof typeof PROFILE;
 
 function storedChoice(all: readonly Setting[], choice: ProfileChoice): unknown {
   try {
-    return JSON.parse(String(all.find(({ key }) => key === PROFILE[choice])?.value));
+    return JSON.parse(all.find(({ key }) => key === PROFILE[choice])!.value);
   } catch {
-    return null;
+    // None, or unreadable: no choice.
   }
 }
 

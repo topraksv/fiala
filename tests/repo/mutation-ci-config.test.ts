@@ -88,9 +88,8 @@ describe("mutation scope", () => {
     expect(["static.ts", "plain.ts", "new.ts", "gone.ts", "missing.ts"].map(weightOf)).toEqual([3000, 1000, 2000, 50, 0]);
     expect(weigherOf({}, sizeOf)("new.ts")).toBe(200);
   });
-  // A static mutant runs only the tests that load its file; one that cannot be traced keeps every test.
   it("runs a static mutant against the tests whose imports reach its file, and an untraceable test always", () => {
-    const root = mkdtempSync(join(tmpdir(), "helix-import-graph-"));
+    const root = mkdtempSync(join(tmpdir(), "import-graph-"));
     const write = (path: string, text: string) => {
       mkdirSync(join(root, path, ".."), { recursive: true });
       writeFileSync(join(root, path), text);

@@ -31,14 +31,14 @@
       "measuredDate": "2026-12-07"
     },
     "src/data/settings.ts": {
-      "score": 97.96,
-      "killed": 96,
+      "score": 100,
+      "killed": 61,
       "timeout": 0,
-      "survived": 2,
+      "survived": 0,
       "noCoverage": 0,
-      "cost": 2545,
-      "measuredOn": "acd0ec4702d4562f7ad9f1943b57bdfe6509323c",
-      "measuredDate": "2026-10-24"
+      "cost": 1693,
+      "measuredOn": "d56b352d69aca15592802ae74072b1c237175f2c",
+      "measuredDate": "2026-12-08"
     },
     "src/db/ids.ts": {
       "score": 100,
@@ -170,6 +170,16 @@
       "measuredOn": "acd0ec4702d4562f7ad9f1943b57bdfe6509323c",
       "measuredDate": "2026-10-24"
     },
+    "src/kit/data/settings.ts": {
+      "score": 100,
+      "killed": 37,
+      "timeout": 0,
+      "survived": 0,
+      "noCoverage": 0,
+      "cost": 872,
+      "measuredOn": "d56b352d69aca15592802ae74072b1c237175f2c",
+      "measuredDate": "2026-12-08"
+    },
     "src/kit/db/client.ts": {
       "score": 92.79,
       "killed": 103,
@@ -179,6 +189,16 @@
       "cost": 895,
       "measuredOn": "99d349482eb6a8f7ddc7dab87f14ed40f599eb03",
       "measuredDate": "2026-10-22"
+    },
+    "src/kit/db/ids.ts": {
+      "score": 100,
+      "killed": 10,
+      "timeout": 0,
+      "survived": 0,
+      "noCoverage": 0,
+      "cost": 426,
+      "measuredOn": "d56b352d69aca15592802ae74072b1c237175f2c",
+      "measuredDate": "2026-12-08"
     },
     "src/kit/db/migrate.ts": {
       "score": 72.22,
@@ -191,14 +211,14 @@
       "measuredDate": "2026-10-24"
     },
     "src/kit/db/mutations.ts": {
-      "score": 93.9,
-      "killed": 151,
-      "timeout": 3,
-      "survived": 10,
+      "score": 95.81,
+      "killed": 158,
+      "timeout": 2,
+      "survived": 7,
       "noCoverage": 0,
-      "cost": 9484,
-      "measuredOn": "acd0ec4702d4562f7ad9f1943b57bdfe6509323c",
-      "measuredDate": "2026-10-24"
+      "cost": 7274,
+      "measuredOn": "d56b352d69aca15592802ae74072b1c237175f2c",
+      "measuredDate": "2026-12-08"
     },
     "src/kit/domain/dates.ts": {
       "score": 100,
