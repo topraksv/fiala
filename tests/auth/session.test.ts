@@ -78,7 +78,7 @@ vi.mock("../../src/kit/services/kv", () => {
   };
 });
 vi.mock("../../src/services/reminders", () => ({ cancelReminders: async () => void device.cancelled++ }));
-// The app's own parts, recorded: the shared session's hooks are driven through stand-ins in every member; a member's own parts are tested beside them.
+// Stand-ins for the member's own parts; each member tests its real ones beside this.
 const parts = vi.hoisted(() => ({ unsent: 0, calls: [] as string[] }));
 vi.mock("../../src/parts/session-parts", () => ({
   SESSION_PARTS: {

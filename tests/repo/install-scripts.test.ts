@@ -69,7 +69,7 @@ function packagesWithInstallScripts(root = "node_modules"): string[] {
 
 /** Every install hook is an allowlisted decision; a new one fails here, and an entry no longer installed must be pruned. */
 const manifest = JSON.parse(readFileSync("package.json", "utf8")) as { dependencies?: Record<string, string> };
-// `unrs-resolver` arrives with Expo's lint configuration; a member without Expo (gital-fiyat) never installs it.
+// Expo's lint configuration brings `unrs-resolver`.
 const ALLOWED = ["esbuild", ...("expo" in (manifest.dependencies ?? {}) ? ["unrs-resolver"] : [])];
 
 describe("install-time code execution", () => {
