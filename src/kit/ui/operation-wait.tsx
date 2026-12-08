@@ -13,7 +13,7 @@ import Snowflake from "lucide-react-native/icons/snowflake";
 import Trash from "lucide-react-native/icons/trash";
 
 import { SIGN_OUT_PENDING_CHANGES, useSession, type AccountOperation } from "../auth/session";
-import { setAccountFrozen } from "../../data/settings";
+import { setAccountFrozen } from "../data/settings";
 import { tr } from "../../i18n/tr";
 import { Button, EmptyState } from "../../ui/components";
 import { appConfirm, appError, appPrompt } from "./dialog";

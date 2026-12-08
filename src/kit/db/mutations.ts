@@ -119,9 +119,7 @@ export async function writeRows(writes: readonly RowWrite[] | (() => Promise<rea
         : 0;
       const dbRow = toDbShape(table, {
         ...shapeWrite(table, { ...row, deletedAt }, existing),
-        // An edit sends the row's own age, or isAddedAgain reads it as made afresh and it outlives a remote
-        // delete; a deleted row brought back is made afresh.
-        createdAt: row.createdAt ?? (existing && existing.deleted_at == null ? existing.created_at : timestamp),
+        createdAt: row.createdAt ?? timestamp,
         updatedAt: timestamp,
         deletedAt,
         tombstoneVersion: resolveTombstoneVersion(

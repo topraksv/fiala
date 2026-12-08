@@ -1,18 +1,10 @@
-/**
- * What follows the person to every device (`docs/ARCHITECTURE.md`, "Tables"),
- * a key and its JSON value: whether the account is frozen, which is why a
- * frozen account locks every device, and each device's last sign-in.
- */
+/** Fiala's keys beside the kit's (`src/kit/data/settings.ts`): health consent, profile choices, the open household. */
 
-import { isNull } from "drizzle-orm";
-import { getDb } from "../kit/db/client";
-import { deterministicId, naturalKeys } from "../db/ids";
-import { editRow, findRow, nowIso, writeRows, type RowWrite } from "../kit/db/mutations";
-import { settings } from "../parts/schema";
-import { LOGIN_KEY_PREFIX, type DeviceLogin } from "../kit/domain/logins";
-import type { LiveResult } from "../kit/data/live-query";
+import { findRow, nowIso, writeRows } from "../kit/db/mutations";
+import { readSettings, settingWrite, writeSetting, type Setting } from "../kit/data/settings";
 
-const ACCOUNT_FROZEN = "account_frozen";
+export * from "../kit/data/settings";
+
 /** Explicit consent to keep health data (KVKK m. 6), apart from the notice's acceptance at sign-up. */
 export const HEALTH_CONSENT = "health_consent";
 /** Raised when the consent's text changes what it covers, so it is asked again. */
@@ -20,39 +12,6 @@ export const HEALTH_CONSENT = "health_consent";
 // 3: documents and their files (F3.1), a prescription's or a lab result's, which no earlier text named.
 // 4: a person's allergies and chronic conditions (F7.7), which no earlier text named.
 const HEALTH_CONSENT_VERSION = 4;
-
-interface Setting {
-  key: string;
-  /** JSON, as written. */
-  value: string;
-}
-
-export function readSettings(): Promise<Setting[]> {
-  return getDb().select({ key: settings.key, value: settings.value }).from(settings).where(isNull(settings.deletedAt));
-}
-
-export const isFrozen = (all: readonly Setting[]) => all.some(({ key, value }) => key === ACCOUNT_FROZEN && value === "true");
-
-/**
- * What the lock reads from the live settings: `null` until the device knows,
- * so a frozen account's data never shows for a frame. A read that failed opens
- * the app, whose screens then say what failed, rather than a blank for ever.
- */
-export function frozenFrom({ data, status, updatedAt }: Pick<LiveResult<Setting>, "data" | "status" | "updatedAt">): boolean | null {
-  if (updatedAt) return isFrozen(data);
-  return status === "error" ? false : null;
-}
-
-async function settingWrite(key: string, json: unknown): Promise<RowWrite[]> {
-  const id = await deterministicId(naturalKeys.setting(key));
-  const value = JSON.stringify(json);
-  const there = await findRow("settings", id);
-  return there ? editRow("settings", there, { value, deletedAt: null }) : [{ table: "settings", row: { id, key, value, deletedAt: null } }];
-}
-
-export const writeSetting = (key: string, json: unknown) => writeRows(() => settingWrite(key, json));
-
-export const setAccountFrozen = (frozen: boolean) => writeSetting(ACCOUNT_FROZEN, frozen);
 
 /** Missing, unreadable or of another version, there is no consent. */
 export function hasHealthConsent(all: readonly Setting[]): boolean {
@@ -120,5 +79,3 @@ export function openHouseholdOf<T extends { id: string }>(all: readonly Setting[
 }
 
 export const chooseHousehold = (id: string) => writeSetting(OPEN_HOUSEHOLD, id);
-
-export const recordDeviceLogin = (device: string, login: DeviceLogin) => writeSetting(LOGIN_KEY_PREFIX + device, login);

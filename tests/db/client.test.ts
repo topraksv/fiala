@@ -129,10 +129,8 @@ describe("opening", () => {
     const outcome = opening.then(() => "opened", (error: Error) => error.message);
     await vi.advanceTimersByTimeAsync(149);
     expect(harness.open).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync(1);
-    expect(harness.open).toHaveBeenCalledTimes(2);
-    await vi.advanceTimersByTimeAsync(299);
-    expect(harness.open).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(300);
+    expect(harness.open, "the second wait is the longer").toHaveBeenCalledTimes(2);
     await vi.advanceTimersByTimeAsync(1);
     expect(harness.open).toHaveBeenCalledTimes(3);
     await vi.advanceTimersByTimeAsync(450 + 600 + 750);

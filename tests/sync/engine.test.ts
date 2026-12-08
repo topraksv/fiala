@@ -48,7 +48,7 @@ const { pulledOnce, useSyncStatus } = await import("../../src/kit/sync/status");
 const { tr } = await import("../../src/i18n/tr");
 const { migratedDatabase } = await import("../helpers");
 const { migrateDb } = await import("../../src/kit/db/migrate");
-const { deterministicId, naturalKeys } = await import("../../src/db/ids");
+const { settingId } = await import("../../src/kit/data/settings");
 const { addNamed, addPackage, openHousehold, readCabinet, remainingMilli, setPhoto, takeFrom } = await import("../../src/data/cabinet");
 const { readPhoto } = await import("../../src/kit/data/photos");
 const { fetchMissingPhotos, purgeOwnPhotos, refusedFiles, sendPendingPhotos, sweepUnnamedPhotos, unsentPhotoCount } = await import("../../src/kit/sync/photos");
@@ -81,7 +81,6 @@ async function on<T>(device: keyof typeof devices, work: () => Promise<T>): Prom
 
 let signedIn = USER;
 const sync = () => syncNow(signedIn);
-const idOf = (key: string) => deterministicId(naturalKeys.setting(key));
 const put = (key: string, value: unknown) => writeSetting(key, value);
 const valueOf = async (key: string) => {
   const found = (await readSettings()).find((setting) => setting.key === key);
@@ -231,7 +230,7 @@ describe("two devices of one person", () => {
   });
 
   it("keeps a delete over an edit from a device that never saw it", async () => {
-    const id = await idOf("greeting");
+    const id = await settingId("greeting");
     await on("A", async () => {
       await put("greeting", "merhaba");
       await sync();
@@ -252,7 +251,7 @@ describe("two devices of one person", () => {
   });
 
   it("puts a row made afresh, on a device that never saw it deleted, back", async () => {
-    const id = await idOf("greeting");
+    const id = await settingId("greeting");
     await on("A", async () => {
       await put("greeting", "merhaba");
       await sync();
@@ -321,7 +320,7 @@ describe("what the server will not take", () => {
     await on("A", async () => {
       await put("undone", 1);
       await put("twice", 2);
-      const [undone, twice] = [await idOf("undone"), await idOf("twice")];
+      const [undone, twice] = [await settingId("undone"), await settingId("twice")];
       await sync();
       // Only the newest event of a row is sent, so the server never sees the
       // generation these moved through.
@@ -346,7 +345,7 @@ describe("what the server will not take", () => {
   });
 
   it("does not bring back, by stepping down, a row another device deleted", async () => {
-    const id = await idOf("greeting");
+    const id = await settingId("greeting");
     await on("A", async () => {
       await put("greeting", "merhaba");
       await sync();
@@ -369,7 +368,7 @@ describe("what the server will not take", () => {
   it("keeps the row queued when the server cannot be asked which generation it holds", async () => {
     await on("A", async () => {
       await put("greeting", "merhaba");
-      const id = await idOf("greeting");
+      const id = await settingId("greeting");
       await sync();
       await deleteAndRestore(id);
       const release = cloud.hold("upsert settings");
@@ -400,7 +399,7 @@ describe("what the server will not take", () => {
   it("sets aside a row the schema could not have written", async () => {
     await on("A", async () => {
       await put("greeting", "merhaba");
-      const id = await idOf("odd");
+      const id = await settingId("odd");
       devices.A.prepare(
         "INSERT INTO outbox (table_name, row_id, op, payload, idempotency_key, created_at) VALUES ('settings', ?, 'upsert', ?, 'odd', '2026-09-27')",
       ).run(id, JSON.stringify({ id, key: "odd", value: "1", bogus: true }));
@@ -523,7 +522,7 @@ describe("what the server will not take", () => {
 
   it("sends a set-aside row again on a retry, forgets it once a newer version lands, and forgets the clue on a dismiss", async () => {
     await on("A", async () => {
-      const id = await idOf("big");
+      const id = await settingId("big");
       await put("big", TOO_LONG);
       await sync();
       const [letter] = await readDeadLetters();
@@ -551,7 +550,7 @@ describe("what the server will not take", () => {
   it("sends what an older version set aside once more after an update, and a refusal of its own only once", async () => {
     await on("A", async () => {
       await put("greeting", "merhaba");
-      const id = await idOf("greeting");
+      const id = await settingId("greeting");
       await sync();
       // A delete taken back, refused for its generation, set aside with nothing
       // left to send.
@@ -582,7 +581,7 @@ describe("what the server will not take", () => {
     const id = await on("A", async () => {
       await put("greeting", "merhaba");
       await sync();
-      return idOf("greeting");
+      return settingId("greeting");
     });
     await on("B", async () => {
       await sync();
@@ -773,7 +772,7 @@ describe("the session", () => {
       await running;
       expect(await valueOf("greeting")).toBe("selam");
       await sync();
-      expect(serverRow(await idOf("greeting"))?.value).toBe('"selam"');
+      expect(serverRow(await settingId("greeting"))?.value).toBe('"selam"');
     });
   });
 
@@ -1126,7 +1125,7 @@ describe("photos", () => {
 describe("what one copy must not do to another's", () => {
   /** A setting A deleted, which B then pulls: the server holds a column B's build is about to lose. */
   async function deletedSetting() {
-    const id = await idOf("greeting");
+    const id = await settingId("greeting");
     await on("A", async () => {
       await put("greeting", "merhaba");
       await sync();

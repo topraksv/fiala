@@ -14,7 +14,7 @@ import { create } from "zustand";
 import { Platform } from "react-native";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { recordDeviceLogin, setAccountFrozen } from "../../data/settings";
+import { recordDeviceLogin, setAccountFrozen } from "../data/settings";
 import { pendingOutboxCount, resetLocalWorkspace } from "../db/mutations";
 import { useSyncStatus } from "../sync/status";
 import { tr } from "../../i18n/tr";

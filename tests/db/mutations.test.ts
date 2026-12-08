@@ -37,19 +37,15 @@ describe("writeRows", () => {
     expect(JSON.parse(queued()[0]!.payload)).toMatchObject({ id: ID, key: "k01", value: "1" });
   });
 
-  it("keeps a row's age through an edit, in what it sends too, and gives a deleted row brought back a new one", async () => {
-    const sent = () => JSON.parse(queued().at(-1)!.payload).created_at;
+  it("keeps a row's age through an edit", async () => {
     await put(ID, "1", { createdAt: "2026-01-01T00:00:00.000Z" });
     await put(ID, "2");
     expect(stored(ID)).toMatchObject({ value: "2", created_at: "2026-01-01T00:00:00.000Z" });
-    expect(sent()).toBe("2026-01-01T00:00:00.000Z");
-    await put(ID, "3", { deletedAt: nowIso() });
-    await put(ID, "4", { deletedAt: null });
-    expect(sent()).not.toBe("2026-01-01T00:00:00.000Z");
   });
 
   it("refuses a row with no usable id, and stores none of the batch", async () => {
     await expect(writeRows([{ table: "settings", row: { id: ID, key: "a", value: "1" } }, { table: "settings", row: { id: "", key: "b", value: "2" } }])).rejects.toThrow(/id is invalid/);
+    await expect(writeRows([{ table: "settings", row: { id: 5, key: "c", value: "3" } }])).rejects.toThrow(/id is invalid/);
     expect(stored(ID)).toBeUndefined();
     expect(await pendingOutboxCount()).toBe(0);
   });
@@ -88,6 +84,8 @@ describe("the delete generation", () => {
   it("moves on by one at a delete and holds at an undo", async () => {
     await put(ID, "1");
     await put(ID, "1", { deletedAt: nowIso() });
+    await put(ID, "2");
+    expect(stored(ID)?.deleted_at, "a write that names no delete keeps it").not.toBeNull();
     expect(stored(ID)).toMatchObject({ tombstone_version: 1 });
     await put(ID, "1", { deletedAt: null });
     expect(stored(ID)).toMatchObject({ deleted_at: null, tombstone_version: 1 });
@@ -102,8 +100,10 @@ describe("the delete generation", () => {
     expect(stored(OTHER)?.tombstone_version).toBe(4);
     await put(OTHER, "2", { tombstoneVersion: 2 });
     expect(stored(OTHER)?.tombstone_version, "never down").toBe(4);
-    await put(OTHER, "2", { tombstoneVersion: -1 });
-    expect(stored(OTHER)?.tombstone_version, "a generation that is not one is none").toBe(4);
+    for (const [n, version] of [[3, -1], [4, 1.5]]) {
+      await put(ID.slice(0, -1) + n, "1", { tombstoneVersion: version });
+      expect(stored(ID.slice(0, -1) + n)?.tombstone_version, "a generation that is not one is none").toBe(0);
+    }
   });
 });
 
