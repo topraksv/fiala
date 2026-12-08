@@ -1,8 +1,8 @@
 {
-  "src": 991033,
+  "src": 991017,
   "srcLines": 24811,
-  "tests": 580949,
-  "testsLines": 12415,
+  "tests": 583060,
+  "testsLines": 12453,
   "raised": [
     {
       "on": "2026-11-30",
@@ -177,6 +177,14 @@
       "tests": 582843,
       "testsLines": 12392,
       "reason": "the kit's photo query stays valid SQL with no photo table (the empty kit app)"
+    },
+    {
+      "on": "2026-12-08",
+      "src": 991017,
+      "srcLines": 24811,
+      "tests": 583060,
+      "testsLines": 12453,
+      "reason": "100% logic coverage (owner decision 4, modernize 2026-12-08): branches no test reached"
     }
   ]
 }

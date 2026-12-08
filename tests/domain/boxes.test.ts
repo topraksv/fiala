@@ -358,6 +358,7 @@ describe("a catalogue name split into the form's fields", () => {
     expect(split("PAROL HOT 12 POSET GRANUL")).toEqual(["Parol Hot", null, "12 poset granul", null]);
     expect(split("% 0,4 LIDODEKS İÇİNDE ÇÖZELTİ,  250 ML")).toEqual(["% 0,4 Lidodeks İçinde Çözelti", null, null, "250 ml"]);
     expect(split("BEPANTHEN KREM")).toEqual(["Bepanthen Krem", null, null, null]);
+    expect(split("(20 TABLET)"), "a pack alone stays the name").toEqual(["(20 Tablet)", null, null, "20 tablet"]);
     expect(split("ASPIRIN 100 MG")).toEqual(["Aspirin", "100 mg", null, null]);
   });
 

@@ -477,7 +477,7 @@ export const useSession = create<SessionStore>((set, get) => ({
         for (const purge of SESSION_PARTS.purge) await purge(supabase);
         ({ error } = await supabase.rpc("delete_own_account"));
       } catch (failure) {
-        error = { message: failure instanceof Error ? failure.message : String(failure) };
+        error = { message: String(failure) };
       }
       if (error) {
         startSyncSession(userId);
@@ -518,7 +518,7 @@ export const useSession = create<SessionStore>((set, get) => ({
     }
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) {
-      brake = recordVerificationFailure(brake, owner, Date.now());
+      if (!unreachable(error)) brake = recordVerificationFailure(brake, owner, Date.now());
       return /invalid login credentials|invalid_credentials/i.test(error.message) ? tr.account.wrongPassword : friendlyAuthError(error.message);
     }
     if (data.user.id !== owner) {

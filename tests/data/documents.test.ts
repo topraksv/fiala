@@ -122,16 +122,20 @@ describe("a document", () => {
     const person = await addNamed("people", "me", "Annem");
     const box = await addPackage("me", { name: "Coraspin" }, { unit: "tablet" }, 1000);
     const id = await addDocument("me", { ...FIELDS, personId: person }, { base64: PDF, type: "pdf" });
+    const product = String(all("SELECT product_id FROM packages")[0]!.product_id);
     await linkDocument(id, { packageId: box }, true);
+    await linkDocument(id, { productId: product }, true);
     const { id: moved, written } = (await moveDocument(id, house))!;
     const there = (await readDocuments())[0]!;
-    expect(there).toMatchObject({ id: moved, cabinetId: house, title: "Kardiyoloji", note: "Sabah", reference: "1A2B3C", packageIds: [box] });
+    expect(there).toMatchObject({ id: moved, cabinetId: house, title: "Kardiyoloji", note: "Sabah", reference: "1A2B3C", packageIds: [box], productIds: [product] });
     expect(all(`SELECT cabinet_id, name FROM people WHERE id = '${there.personId}'`), "a person of the same name, made there").toEqual([{ cabinet_id: house, name: "Annem" }]);
     expect(all(`SELECT title, person_id, issued_on, note, reference, file_id IS NOT NULL AS file, deleted_at IS NOT NULL AS gone FROM documents WHERE id = '${id}'`)).toEqual([
       { title: "", person_id: null, issued_on: null, note: null, reference: null, file: 0, gone: 1 },
     ]);
     expect(all("SELECT cabinet_id, document_id, deleted_at IS NULL AS live FROM document_links ORDER BY live")).toEqual([
       { cabinet_id: "me", document_id: id, live: 0 },
+      { cabinet_id: "me", document_id: id, live: 0 },
+      { cabinet_id: house, document_id: moved, live: 1 },
       { cabinet_id: house, document_id: moved, live: 1 },
     ]);
     expect(await moveDocument(moved, house), "nothing to move where it is").toBeNull();

@@ -32,7 +32,9 @@ const device = vi.hoisted(() => ({
 const cloud = vi.hoisted(() => ({
   configured: true,
   users: [] as CloudUser[],
-  session: null as { user: { id: string; email: string; last_sign_in_at?: string } } | null,
+  session: null as { user: { id: string; email?: string; last_sign_in_at?: string } } | null,
+  /** Auth's types leave a user's address and last sign-in optional. */
+  bare: false,
   sessionError: null as { name: string; message: string } | null,
   rpcError: null as { message: string } | null,
   updateError: null as { message: string } | null,
@@ -45,6 +47,8 @@ const cloud = vi.hoisted(() => ({
   emailChange: null as { to: string; owed: Map<string, string> } | null,
   /** A client that throws instead of answering, as a fetch polyfill can. */
   throws: false,
+  /** Auth out of reach: auth-js answers with the error it makes of a failed fetch. */
+  offline: false,
   calls: [] as string[],
   listeners: new Set<(event: string) => void>(),
 }));
@@ -115,7 +119,7 @@ vi.mock("../../src/kit/sync/photos", async (importOriginal) => ({
   },
 }));
 vi.mock("../../src/kit/sync/supabase", () => {
-  const user = (found: CloudUser) => ({ id: found.id, email: found.email, last_sign_in_at: "2026-09-26T09:00:00.000Z" });
+  const user = (found: CloudUser) => (cloud.bare ? { id: found.id } : { id: found.id, email: found.email, last_sign_in_at: "2026-09-26T09:00:00.000Z" });
   const client = {
     auth: {
       getSession: async () => {
@@ -124,6 +128,7 @@ vi.mock("../../src/kit/sync/supabase", () => {
       },
       getUser: async () => ({ data: { user: cloud.session?.user ?? null } }),
       signInWithPassword: async ({ email, password }: { email: string; password: string }) => {
+        if (cloud.offline) return { data: { user: null, session: null }, error: UNREACHED };
         // Auth reads an address in any case.
         const found = cloud.users.find((candidate) => candidate.email === email.toLowerCase() && candidate.password === password);
         if (!found) return { data: { user: null, session: null }, error: { message: "Invalid login credentials" } };
@@ -140,13 +145,14 @@ vi.mock("../../src/kit/sync/supabase", () => {
       signOut: async ({ scope }: { scope: string }) => {
         cloud.calls.push(`signOut:${scope}`);
         if (cloud.throws) throw new TypeError("Network request failed");
+        if (cloud.offline && scope === "others") return { error: UNREACHED };
         cloud.session = null;
         // A global revoke after the account is deleted finds no user to revoke.
         return { error: scope === "global" ? { message: "User not found" } : null };
       },
       updateUser: async (change: Record<string, string>) => {
         cloud.calls.push(`updateUser:${Object.keys(change).sort().join(",")}`);
-        return { error: cloud.updateError };
+        return { error: cloud.offline ? UNREACHED : cloud.updateError };
       },
       verifyOtp: async ({ email, token, type }: { email: string; token: string; type: string }) => {
         cloud.calls.push(`verifyOtp:${email}:${token}:${type}`);
@@ -249,6 +255,8 @@ const notes = () => Number((harness.db!.prepare("SELECT COUNT(*) AS n FROM setti
 /** The device cannot be emptied: every delete of the person's rows fails as a full disk's would. */
 const stick = () => harness.db!.exec("CREATE TRIGGER stuck BEFORE DELETE ON settings BEGIN SELECT RAISE(ABORT, 'disk I/O error'); END");
 const live = () => (cloud.session = { user: { id: A.id, email: A.email, last_sign_in_at: "2026-09-26T09:00:00.000Z" } });
+// What auth-js makes of a failed fetch.
+const UNREACHED = { name: "AuthRetryableFetchError", message: "Failed to fetch" };
 const SAME_PASSWORD = { message: "New password should be different from the old password." };
 const count = (table: string) => Number((harness.db!.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n);
 const sent = () => harness.db!.exec("DELETE FROM outbox");
@@ -263,7 +271,7 @@ beforeEach(() => {
   device.failing.clear();
   device.readFailsOnce.clear();
   device.cancelled = 0;
-  Object.assign(cloud, { configured: true, users: [A, B], session: null, sessionError: null, rpcError: null, updateError: null, signUpError: null, resetError: null, verifyError: null, signUpSession: true, savedPassword: null, emailChange: null, throws: false, calls: [] });
+  Object.assign(cloud, { configured: true, users: [A, B], session: null, sessionError: null, rpcError: null, updateError: null, signUpError: null, resetError: null, verifyError: null, signUpSession: true, bare: false, offline: false, savedPassword: null, emailChange: null, throws: false, calls: [] });
   Object.assign(sync, { calls: [], flushSends: false, purgeFails: false, sent: [], onFlush: null });
   useSession.setState({ userId: null, email: null, ready: false, previousLoginAt: null });
   Object.assign(parts, { unsent: 0, calls: [] });
@@ -287,6 +295,7 @@ describe("whose rows the device holds", () => {
     useSession.setState({ userId: null });
 
     expect(await session().signIn(B.email, B.password)).toBe(tr.auth.errOtherAccountPending);
+    expect(await session().signUp("c@ev.com", "yeni-parola1")).toEqual({ status: "error", message: tr.auth.errOtherAccountPending });
     expect(cloud.calls).toContain("signOut:local");
     expect(session().userId).toBeNull();
     expect(notes()).toBe(1);
@@ -327,7 +336,7 @@ describe("whose rows the device holds", () => {
 
     useSession.setState({ userId: null, ready: false });
     cloud.session = null;
-    cloud.sessionError = { name: "AuthRetryableFetchError", message: "Failed to fetch" };
+    cloud.sessionError = UNREACHED;
     await session().bootstrap();
     expect(session()).toMatchObject({ ready: true, userId: null });
   });
@@ -336,12 +345,16 @@ describe("whose rows the device holds", () => {
     await session().signIn(A.email, A.password);
     const first = session().previousLoginAt;
     useSession.setState({ userId: null });
-    await session().signIn(A.email, A.password);
+    cloud.bare = true; // Auth's types leave both optional: the address typed and the clock stand in.
+    await session().signIn(A.email.toUpperCase(), A.password);
+    expect(session().email).toBe(A.email.toUpperCase());
     const device = await deviceId(harnessKv);
     const [row] = (await readSettings()).filter(({ key }) => key === `login.${device}`);
     expect(JSON.parse(row!.value)).toMatchObject({ previous: expect.any(String), device: "iPhone" });
     expect(lastLogin(await readSettings(), device)).toMatchObject({ here: true, at: JSON.parse(row!.value).previous });
     expect(first).toBeNull();
+    await session().bootstrap();
+    expect(session().email, "a session reopened has none to type").toBeNull();
   });
 
   it("names a wrong password in Turkish", async () => {
@@ -389,7 +402,7 @@ describe("opening the app", () => {
     device.stored.set(OWNER, A.id);
     device.stored.set(LAST_USER, A.id);
     device.stored.set(LAST_EMAIL, A.email);
-    cloud.sessionError = { name: "AuthRetryableFetchError", message: "Failed to fetch" };
+    cloud.sessionError = UNREACHED;
     await session().bootstrap();
     expect(session()).toMatchObject({ ready: true, userId: A.id, email: A.email });
     expect(sync.calls, "offline too: it syncs once the network is back").toEqual([`start:${A.id}`]);
@@ -509,11 +522,15 @@ describe("ending the other sessions", () => {
     expect(cloud.calls).toEqual(["signOut:others"]);
     expect(session().userId).toBe(A.id);
     expect(notes()).toBe(1);
+    cloud.offline = true;
+    expect(await session().signOutOthers()).toBe(tr.auth.errNetwork);
+    expect(session().userId).toBe(A.id);
   });
 });
 
 describe("creating an account", () => {
   it("opens a new account at once when Auth gives it a session, with no sign-in before", async () => {
+    cloud.bare = true;
     expect(await session().signUp("c@ev.com", "yeni-parola1")).toEqual({ status: "signed-in" });
     expect(session()).toMatchObject({ userId: "u-c@ev.com", email: "c@ev.com", previousLoginAt: null });
     expect(device.stored.get(OWNER)).toBe("u-c@ev.com");
@@ -534,7 +551,7 @@ describe("creating an account", () => {
     await session().signUp("c@ev.com", "yeni-parola1");
     cloud.verifyError = { name: "AuthApiError", message: "Token has expired or is invalid" };
     expect(await session().confirmSignUp("c@ev.com", "000000")).toBe(tr.auth.errCode);
-    cloud.verifyError = { name: "AuthRetryableFetchError", message: "Failed to fetch" };
+    cloud.verifyError = UNREACHED;
     expect(await session().confirmSignUp("c@ev.com", "123456")).toBe(tr.auth.errNetwork);
     cloud.verifyError = { name: "AuthApiError", message: "Too many requests" };
     expect(await session().confirmSignUp("c@ev.com", "123456")).toBe(tr.auth.errRateLimit);
@@ -839,7 +856,7 @@ describe("changing the e-mail address", () => {
 
   it("tells a dropped connection from a refused code, and changes nothing on either", async () => {
     await asked();
-    cloud.verifyError = { name: "AuthRetryableFetchError", message: "Failed to fetch" };
+    cloud.verifyError = UNREACHED;
     expect(await session().confirmEmailChange(NEW, { current: "111111", next: "222222" })).toEqual({ error: tr.auth.errNetwork, accepted: { current: false, next: false } });
     expect(session().email).toBe(A.email);
   });
@@ -855,7 +872,10 @@ describe("changing the e-mail address", () => {
 describe("checking the password again", () => {
   it("says a wrong password plainly, and pauses after a run of them", async () => {
     await session().signIn(A.email, A.password);
-    for (let i = 0; i < VERIFY_MAX_FAILURES; i++) expect(await session().verifyPassword("yanlis")).toBe(tr.account.wrongPassword);
+    cloud.offline = true;
+    expect(await session().verifyPassword("yanlis")).toBe(tr.auth.errNetwork);
+    cloud.offline = false;
+    for (let i = 0; i < VERIFY_MAX_FAILURES; i++) expect(await session().verifyPassword("yanlis"), "a check that never reached Auth is no try").toBe(tr.account.wrongPassword);
     expect(await session().verifyPassword(A.password)).toBe(tr.auth.errRateLimit);
     vi.useFakeTimers({ now: Date.now() + VERIFY_COOLDOWN_MS, toFake: ["Date"] });
     expect(await session().verifyPassword(A.password)).toBeNull();
@@ -891,6 +911,9 @@ describe("checking the password again", () => {
     expect(await session().changePassword(A.password, A.password)).toBe(tr.auth.errSamePassword);
     cloud.updateError = { message: "Email rate limit exceeded" };
     expect(await session().changeEmail("yeni@ev.com")).toBe(tr.auth.errRateLimit);
+    cloud.offline = true;
+    expect(await session().changePassword(A.password, "yeni-parola2")).toBe(tr.auth.errNetwork);
+    expect(await session().changeEmail("yeni@ev.com")).toBe(tr.auth.errNetwork);
   });
 
   it("asks for a new sign-in when no address is known anywhere", async () => {
@@ -976,7 +999,7 @@ describe("a forgotten password", () => {
   });
 
   it("tells a refused code from a dropped connection, and saves nothing on either", async () => {
-    cloud.verifyError = { name: "AuthRetryableFetchError", message: "Failed to fetch" };
+    cloud.verifyError = UNREACHED;
     expect(await session().resetPassword("a@ev.com", "123456", "yeni-parola1")).toBe(tr.auth.errNetwork);
     cloud.verifyError = { name: "AuthApiError", message: "Token has expired or is invalid", code: "otp_expired" };
     expect(await session().resetPassword("a@ev.com", "123456", "yeni-parola1")).toBe(tr.auth.errCode);

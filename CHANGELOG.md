@@ -10,6 +10,7 @@ bölümü olmayan sürüm yayımlanamaz.
 
 ## Sonraki sürüm
 
+- İnternet yokken şifre doğrulaması artık deneme sayılmıyor; bağlantı gelince doğru şifre beklemeden kabul ediliyor.
 - Başka bir cihazdan oturum kapatıldığında hatırlatma ve rehber tercihlerin artık bu cihazda açılan bir sonraki hesaba geçmiyor.
 
 ## 0.3.2

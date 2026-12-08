@@ -33,6 +33,12 @@ describe("bounded secure auth storage", () => {
     expect(memory.values.get("session.n")).toBe("3");
     expect(await storage.getItem("session")).toBe(long);
 
+    const shorter = "y".repeat(SECURE_STORAGE_CHUNK_SIZE + 1);
+    await storage.setItem("session", shorter);
+    expect([await storage.getItem("session"), memory.values.has("session.2")]).toEqual([shorter, false]);
+    memory.values.delete("session.1");
+    expect(await storage.getItem("session"), "a chunk lost reads as no session").toBeNull();
+
     await storage.setItem("session", "short");
     expect(await storage.getItem("session")).toBe("short");
     expect(memory.values.has("session.n")).toBe(false);
@@ -56,9 +62,12 @@ describe("bounded secure auth storage", () => {
     expect(memory.values.size).toBe(0);
   });
 
-  it("cleans the bounded legacy range even when the marker is corrupt", async () => {
+  it("cleans the bounded legacy range even when the marker is corrupt, removing or writing", async () => {
     const memory = memoryBackend({ "session.n": "Infinity", "session.63": "orphan", session: "legacy" });
     await createSecureChunkedStorage(memory.backend).removeItem("session");
     expect(memory.values.size).toBe(0);
+    memory.values.set("session.n", "Infinity").set("session.63", "orphan");
+    await createSecureChunkedStorage(memory.backend).setItem("session", "short");
+    expect([...memory.values]).toEqual([["session", "short"]]);
   });
 });
