@@ -1,5 +1,5 @@
 /**
- * The account session (SPEC 2.1) over a stubbed Supabase and the real write
+ * The account session over a stubbed Supabase and the real write
  * layer on Node's SQLite, the sync engine replaced by a recorder. A workspace
  * belongs to one account, sync runs only while its account is open, a
  * sign-out sends what is waiting and asks before it destroys what could not
@@ -27,7 +27,6 @@ const device = vi.hoisted(() => ({
   failing: new Set<string>(),
   /** Keys whose next read throws, and the one after answers. */
   readFailsOnce: new Set<string>(),
-  /** Times every scheduled reminder was taken off the phone. */
   cancelled: 0,
 }));
 const cloud = vi.hoisted(() => ({
@@ -76,19 +75,26 @@ vi.mock("../../src/kit/services/kv", () => {
       set: async (key: string, value: string) => void (reach(key), device.dropped.has(key) || device.stored.set(key, value)),
       remove: async (key: string) => void (reach(key), device.stored.delete(key)),
     },
-    // The guide's lists, as far as an account switch reaches them: forgetting.
-    kvList: (key: string) => ({ forget: async () => void device.stored.delete(key) }),
   };
 });
+vi.mock("../../src/services/reminders", () => ({ cancelReminders: async () => void device.cancelled++ }));
+// The app's own parts, recorded: the shared session's hooks are driven through stand-ins in every member; a member's own parts are tested beside them.
+const parts = vi.hoisted(() => ({ unsent: 0, calls: [] as string[] }));
+vi.mock("../../src/parts/session-parts", () => ({
+  SESSION_PARTS: {
+    unsent: [async () => parts.unsent],
+    purge: [async () => void cloud.calls.push("parts:purge")],
+    forget: [async () => void parts.calls.push("forget")],
+  },
+}));
 const sync = vi.hoisted(() => ({
   calls: [] as string[],
   flushSends: false,
+  purgeFails: false,
   /** What a flush that sends took from the outbox. */
   sent: [] as Record<string, unknown>[],
   onFlush: null as (() => void) | null,
-  purgeFails: false,
 }));
-vi.mock("../../src/services/reminders", () => ({ cancelReminders: async () => void device.cancelled++ }));
 vi.mock("../../src/sync/engine", () => ({
   startSyncSession: (userId: string) => void sync.calls.push(`start:${userId}`),
   stopSyncSession: async () => void sync.calls.push("stop"),
@@ -106,12 +112,6 @@ vi.mock("../../src/kit/sync/photos", async (importOriginal) => ({
   purgeOwnPhotos: async () => {
     cloud.calls.push("photos:purge");
     if (sync.purgeFails) throw new Error("Failed to fetch");
-  },
-}));
-vi.mock("../../src/sync/documents", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../src/sync/documents")>()),
-  purgeOwnDocuments: async () => {
-    cloud.calls.push("documents:purge");
   },
 }));
 vi.mock("../../src/kit/sync/supabase", () => {
@@ -140,8 +140,7 @@ vi.mock("../../src/kit/sync/supabase", () => {
       signOut: async ({ scope }: { scope: string }) => {
         cloud.calls.push(`signOut:${scope}`);
         if (cloud.throws) throw new TypeError("Network request failed");
-        // Every other device's session ends; this one's stays.
-        if (scope !== "others") cloud.session = null;
+        cloud.session = null;
         // A global revoke after the account is deleted finds no user to revoke.
         return { error: scope === "global" ? { message: "User not found" } : null };
       },
@@ -214,30 +213,45 @@ vi.mock("../../src/kit/sync/supabase", () => {
   };
 });
 
-const { LOCAL_USER_ID, SIGN_OUT_PENDING_CHANGES, useSession } = await import("../../src/kit/auth/session");
+const { isValidNewPassword, LOCAL_USER_ID, SIGN_OUT_PENDING_CHANGES, useSession } = await import("../../src/kit/auth/session");
 const { VERIFY_COOLDOWN_MS, VERIFY_MAX_FAILURES } = await import("../../src/kit/auth/verification-brake");
-const { frozenFrom, isFrozen, readSettings, setAccountFrozen, writeSetting } = await import("../../src/data/settings");
-const { openHousehold, setPhoto } = await import("../../src/data/cabinet");
-const { addDocument } = await import("../../src/data/documents");
+const { writeRows } = await import("../../src/kit/db/mutations");
+const { photoColumn } = await import("../../src/kit/data/photos");
+const { frozenFrom, isFrozen, readSettings, setAccountFrozen } = await import("../../src/kit/data/settings");
 const { deviceId } = await import("../../src/kit/auth/login-history");
 const { lastLogin } = await import("../../src/kit/domain/logins");
 const { kv: harnessKv } = await import("../../src/kit/services/kv");
 const { tr } = await import("../../src/i18n/tr");
 const { pulledOnce, useSyncStatus } = await import("../../src/kit/sync/status");
 const { migratedDatabase } = await import("../helpers");
+const { APP } = await import("../../src/parts/identity");
+const { namePhoto } = await import("./session-fixture");
 
-const OWNER = "fiala.auth.owner";
-const LAST_USER = "fiala.auth.last_user";
-const LAST_EMAIL = "fiala.auth.last_email";
+const OWNER = `${APP}.auth.owner`;
+const LAST_USER = `${APP}.auth.last_user`;
+const LAST_EMAIL = `${APP}.auth.last_email`;
+const LOGIN = `${APP}.login`;
 const A: CloudUser = { id: "user-a", email: "a@ev.com", password: "parola-a1" };
 const B: CloudUser = { id: "user-b", email: "b@ev.com", password: "parola-b1" };
 
 const session = () => useSession.getState();
+/**
+ * The person's own data: a note kept as a setting stands in for any member's rows, as the wipe is the same.
+ */
+let made = 0;
+async function keep(note: string): Promise<string> {
+  const id = `00000000-0000-7000-8000-${String(++made).padStart(12, "0")}`;
+  await writeRows([{ table: "settings", row: { id, key: `note.${id}`, value: JSON.stringify(note), deletedAt: null } }]);
+  return id;
+}
+const readNotes = async () => (await readSettings()).filter(({ key }) => key.startsWith("note.")).map(({ value }) => JSON.parse(value) as string);
+const notes = () => Number((harness.db!.prepare("SELECT COUNT(*) AS n FROM settings WHERE key LIKE 'note.%'").get() as { n: number }).n);
+/** The device cannot be emptied: every delete of the person's rows fails as a full disk's would. */
+const stick = () => harness.db!.exec("CREATE TRIGGER stuck BEFORE DELETE ON settings BEGIN SELECT RAISE(ABORT, 'disk I/O error'); END");
+const live = () => (cloud.session = { user: { id: A.id, email: A.email, last_sign_in_at: "2026-09-26T09:00:00.000Z" } });
+const SAME_PASSWORD = { message: "New password should be different from the old password." };
 const count = (table: string) => Number((harness.db!.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n);
 const sent = () => harness.db!.exec("DELETE FROM outbox");
-/** A row the account made, which a device must hold for one account only. */
-const makeRow = () => writeSetting("market", 1);
-const rows = () => Number((harness.db!.prepare("SELECT COUNT(*) AS n FROM settings WHERE key = 'market'").get() as { n: number }).n);
 /** Let the auth listener's deferred work run. */
 const settle = () => new Promise((done) => setTimeout(done, 0));
 
@@ -250,16 +264,17 @@ beforeEach(() => {
   device.readFailsOnce.clear();
   device.cancelled = 0;
   Object.assign(cloud, { configured: true, users: [A, B], session: null, sessionError: null, rpcError: null, updateError: null, signUpError: null, resetError: null, verifyError: null, signUpSession: true, savedPassword: null, emailChange: null, throws: false, calls: [] });
-  Object.assign(sync, { calls: [], flushSends: false, sent: [], onFlush: null, purgeFails: false });
+  Object.assign(sync, { calls: [], flushSends: false, purgeFails: false, sent: [], onFlush: null });
   useSession.setState({ userId: null, email: null, ready: false, previousLoginAt: null });
+  Object.assign(parts, { unsent: 0, calls: [] });
 });
 
 describe("whose rows the device holds", () => {
   it("gives the rows made before accounts to the first account that signs in", async () => {
-    await makeRow();
+    await keep("Market");
     expect(await session().signIn(A.email, A.password)).toBeNull();
     expect(session()).toMatchObject({ userId: A.id, email: A.email });
-    expect(rows()).toBe(1);
+    expect(await readNotes()).toEqual(["Market"]);
     expect(device.stored.get(OWNER)).toBe(A.id);
     expect(device.stored.get(LAST_USER)).toBe(A.id);
     expect(sync.calls, "and syncs them under it").toEqual([`start:${A.id}`]);
@@ -267,26 +282,21 @@ describe("whose rows the device holds", () => {
 
   it("will not let another account sign in over rows never sent, and empties the device once they were", async () => {
     await session().signIn(A.email, A.password);
-    await makeRow();
-    device.stored.set("fiala.reminders.names", "true");
-    device.stored.set("fiala.guide.recentMedicines", '[{"id":"a","title":"Parol"}]');
-    device.stored.set("fiala.guide.place", '{"province":"İzmir","district":null}');
+    await keep("Market");
+    await photoColumn({ data: "data:image/jpeg;base64,AA", thumb: "data:image/jpeg;base64,AA" });
     useSession.setState({ userId: null });
 
     expect(await session().signIn(B.email, B.password)).toBe(tr.auth.errOtherAccountPending);
-    expect(device.stored.get("fiala.reminders.names"), "A's opt-in, while A's rows wait").toBe("true");
     expect(cloud.calls).toContain("signOut:local");
     expect(session().userId).toBeNull();
-    expect(rows()).toBe(1);
+    expect(notes()).toBe(1);
 
     sent();
     expect(await session().signIn(B.email, B.password)).toBeNull();
-    expect(rows()).toBe(0);
+    expect([notes(), count("photos")]).toEqual([0, 0]);
     expect(count("outbox"), "B's own sign-in, its flag and its device, and nothing of A's").toBe(2);
     expect(device.stored.get(OWNER)).toBe(B.id);
-    expect(device.cancelled, "A's reminders, with A's rows").toBe(1);
-    expect(device.stored.has("fiala.reminders.names"), "B has not let a lock screen name its medicines").toBe(false);
-    expect(["fiala.guide.recentMedicines", "fiala.guide.place"].map((key) => device.stored.has(key)), "nor opened A's medicines, or chosen A's place").toEqual([false, false]);
+    expect(device.cancelled).toBe(1);
   });
 
   it("refuses a sign-in whose ownership it could not record, or read", async () => {
@@ -298,16 +308,16 @@ describe("whose rows the device holds", () => {
     // wipe and hand one account's rows to the next.
     device.dropped.clear();
     await session().signIn(A.email, A.password);
-    await makeRow();
+    await keep("Market");
     sent();
     useSession.setState({ userId: null });
     device.readFailsOnce.add(OWNER);
     expect(await session().signIn(B.email, B.password)).toBe(tr.auth.errWorkspaceOwner);
-    expect([rows(), device.stored.get(OWNER)]).toEqual([1, A.id]);
+    expect([notes(), device.stored.get(OWNER)]).toEqual([1, A.id]);
   });
 
   it("opens the account though the device will not remember it, which then cannot reopen offline", async () => {
-    device.failing.add(LAST_USER).add(LAST_EMAIL).add("fiala.login.");
+    device.failing.add(LAST_USER).add(LAST_EMAIL).add(`${LOGIN}.`);
     expect(await session().signIn(A.email, A.password)).toBeNull();
     expect(session()).toMatchObject({ userId: A.id, email: A.email, previousLoginAt: null });
 
@@ -341,36 +351,36 @@ describe("whose rows the device holds", () => {
 
 describe("opening the app", () => {
   it("opens a live session's own workspace; opening is a sign-in, so previous is the open before", async () => {
-    cloud.session = { user: { id: A.id, email: A.email, last_sign_in_at: "2026-09-26T09:00:00.000Z" } };
+    live();
     device.stored.set(OWNER, A.id);
-    device.stored.set(`fiala.login.current.${A.id}`, "2026-09-25T08:00:00.000Z");
-    device.stored.set(`fiala.login.previous.${A.id}`, "2026-09-24T08:00:00.000Z");
+    device.stored.set(`${LOGIN}.current.${A.id}`, "2026-09-25T08:00:00.000Z");
+    device.stored.set(`${LOGIN}.previous.${A.id}`, "2026-09-24T08:00:00.000Z");
     await session().bootstrap();
     expect(session()).toMatchObject({ ready: true, userId: A.id, email: A.email, previousLoginAt: "2026-09-25T08:00:00.000Z" });
     expect(sync.calls).toEqual([`start:${A.id}`]);
-    expect(device.stored.get(`fiala.login.previous.${A.id}`)).toBe("2026-09-25T08:00:00.000Z");
-    expect(device.stored.get(`fiala.login.current.${A.id}`)).not.toBe("2026-09-25T08:00:00.000Z");
+    expect(device.stored.get(`${LOGIN}.previous.${A.id}`)).toBe("2026-09-25T08:00:00.000Z");
+    expect(device.stored.get(`${LOGIN}.current.${A.id}`)).not.toBe("2026-09-25T08:00:00.000Z");
   });
 
   it("advances on every cold start, but not twice in one launch after a sign-in", async () => {
-    cloud.session = { user: { id: A.id, email: A.email, last_sign_in_at: "2026-09-26T09:00:00.000Z" } };
+    live();
     device.stored.set(OWNER, A.id);
     await session().bootstrap();
-    const first = device.stored.get(`fiala.login.current.${A.id}`);
+    const first = device.stored.get(`${LOGIN}.current.${A.id}`);
     expect(session().previousLoginAt, "a first open has no open before it").toBeNull();
     useSession.setState({ userId: null, ready: false });
     await new Promise((r) => setTimeout(r, 5));
     await session().bootstrap();
     expect(session().previousLoginAt).toBe(first);
-    const second = device.stored.get(`fiala.login.current.${A.id}`);
+    const second = device.stored.get(`${LOGIN}.current.${A.id}`);
     await session().bootstrap();
-    expect(device.stored.get(`fiala.login.current.${A.id}`), "already open: no second record").toBe(second);
+    expect(device.stored.get(`${LOGIN}.current.${A.id}`), "already open: no second record").toBe(second);
   });
 
   it("counts one opening when two starts overlap, as React's double effect makes them", async () => {
-    cloud.session = { user: { id: A.id, email: A.email, last_sign_in_at: "2026-09-26T09:00:00.000Z" } };
+    live();
     device.stored.set(OWNER, A.id);
-    device.stored.set(`fiala.login.current.${A.id}`, "2026-09-25T08:00:00.000Z");
+    device.stored.set(`${LOGIN}.current.${A.id}`, "2026-09-25T08:00:00.000Z");
     await Promise.all([session().bootstrap(), session().bootstrap()]);
     expect(session().previousLoginAt, "not the overlapping start's own record").toBe("2026-09-25T08:00:00.000Z");
   });
@@ -404,7 +414,7 @@ describe("opening the app", () => {
 
   it("signs a session out whose workspace belongs to rows another account never sent", async () => {
     device.stored.set(OWNER, A.id);
-    await makeRow();
+    await keep("Market");
     cloud.session = { user: { id: B.id, email: B.email } };
     await session().bootstrap();
     expect(session()).toMatchObject({ ready: true, userId: null });
@@ -438,31 +448,67 @@ describe("opening the app", () => {
   it("keeps what was never sent behind sign-in when Supabase ends the session by itself", async () => {
     await session().bootstrap();
     await session().signIn(A.email, A.password);
-    await makeRow();
+    await keep("Market");
     for (const listener of cloud.listeners) listener("SIGNED_OUT");
     await settle();
     expect(session().userId).toBeNull();
     expect(sync.calls).toEqual([`start:${A.id}`, "stop"]);
-    expect(rows()).toBe(1);
+    expect(notes()).toBe(1);
     expect(device.stored.has(LAST_USER)).toBe(false);
     expect(device.stored.get(OWNER)).toBe(A.id);
-    expect(device.cancelled, "the rows wait behind sign-in, not on the lock screen").toBe(1);
+    expect(device.cancelled).toBe(1);
 
     for (const listener of cloud.listeners) listener("TOKEN_REFRESHED");
     await session().signIn(A.email, A.password);
-    expect(rows()).toBe(1);
+    expect(await readNotes()).toEqual(["Market"]);
   });
 
   it("empties the device when Supabase ends a session whose rows the server already holds", async () => {
     await session().bootstrap();
     await session().signIn(A.email, A.password);
-    await makeRow();
+    await keep("Market");
     sent();
     for (const listener of cloud.listeners) listener("SIGNED_OUT");
-    await vi.waitFor(() => expect(rows()).toBe(0));
+    await vi.waitFor(() => expect(notes()).toBe(0));
     expect(session().userId).toBeNull();
     await vi.waitFor(() => expect(device.stored.has(LAST_EMAIL)).toBe(false));
     expect([device.stored.has(LAST_USER), device.stored.get(OWNER)]).toEqual([false, A.id]);
+    expect(parts.calls, "its account keeps its preferences").toEqual([]);
+    expect(await session().signIn(B.email, B.password)).toBeNull();
+    expect(parts.calls, "the next account's switch forgets them").toEqual(["forget"]);
+  });
+});
+
+describe("the app's own parts", () => {
+  it("counts what else only this device holds before letting another account in, and forgets the first's preferences", async () => {
+    await session().signIn(A.email, A.password);
+    sent();
+    parts.unsent = 1;
+    useSession.setState({ userId: null });
+    expect(await session().signIn(B.email, B.password)).toBe(tr.auth.errOtherAccountPending);
+    expect(parts.calls).toEqual([]);
+    parts.unsent = 0;
+    expect(await session().signIn(B.email, B.password)).toBeNull();
+    expect(parts.calls).toEqual(["forget"]);
+  });
+
+  it("forgets the preferences at sign-out too", async () => {
+    await session().signIn(A.email, A.password);
+    sent();
+    expect(await session().signOut()).toBeNull();
+    expect(parts.calls).toEqual(["forget"]);
+  });
+});
+
+describe("ending the other sessions", () => {
+  it("ends the account's other sessions and keeps this one, with its data", async () => {
+    await session().signIn(A.email, A.password);
+    await keep("Market");
+    cloud.calls.length = 0;
+    expect(await session().signOutOthers()).toBeNull();
+    expect(cloud.calls).toEqual(["signOut:others"]);
+    expect(session().userId).toBe(A.id);
+    expect(notes()).toBe(1);
   });
 });
 
@@ -510,69 +556,61 @@ describe("creating an account", () => {
 });
 
 describe("signing out", () => {
-  it("sends what is waiting first, and then has nothing to ask", async () => {
+  it("sends what is waiting first, and then signs out without asking", async () => {
     await session().signIn(A.email, A.password);
-    await makeRow();
+    await keep("Market");
     sync.flushSends = true;
+    useSyncStatus.getState().set({ state: "idle", error: null, lastSyncAt: "2026-10-04T10:00:00.000Z" });
     expect(await session().signOut()).toBeNull();
     expect(sync.calls, "sync stops before the device is emptied under it").toEqual([`start:${A.id}`, "flush", "stop"]);
-    expect(rows()).toBe(0);
+    expect([notes(), session().userId]).toEqual([0, null]);
+    expect(pulledOnce(useSyncStatus.getState()), "the emptied copy has pulled nothing yet").toBe(false);
   });
 
   it("asks before destroying what could not be sent, then empties the device", async () => {
     await session().signIn(A.email, A.password);
-    await makeRow();
-    device.stored.set("fiala.reminders.names", "true");
-    device.stored.set("fiala.guide.starredMedicines", '[{"id":"a","title":"Parol"}]');
+    await keep("Market");
     expect(await session().signOut()).toBe(SIGN_OUT_PENDING_CHANGES);
     expect(session().userId).toBe(A.id);
-    expect(rows()).toBe(1);
+    expect(notes()).toBe(1);
 
     expect(await session().signOut({ force: true })).toBeNull();
     expect(session().userId).toBeNull();
-    expect([rows(), count("outbox")]).toEqual([0, 0]);
+    expect([notes(), count("outbox")]).toEqual([0, 0]);
     // Only this device: the phone stays signed in when the web signs out.
     expect(cloud.calls).toEqual(["signOut:local"]);
     for (const key of [OWNER, LAST_USER, LAST_EMAIL]) expect(device.stored.has(key)).toBe(false);
     expect(device.cancelled).toBe(1);
-    // With the owner mark gone, the next account's sign-in sees no switch to forget them at.
-    expect(["fiala.reminders.names", "fiala.guide.starredMedicines"].map((key) => device.stored.has(key)), "A's opt-in and A's stars").toEqual([false, false]);
   });
 
-  it("asks as well for a write the server set aside, and for a photo or a file Storage never took", async () => {
+  it("asks as well for a write the server set aside, and for a photo Storage never took", async () => {
     await session().signIn(A.email, A.password);
-    const photo = "data:image/jpeg;base64,AA";
-    const house = await openHousehold(A.id, "Ev");
-    await setPhoto("cabinets", house, { data: photo, thumb: photo });
-    await addDocument(
-      house,
-      { kind: "prescription", title: "Reçete", personId: null, issuedOn: null, note: null, reference: null },
-      { base64: Buffer.from("%PDF-1.7 reçete").toString("base64"), type: "pdf" },
-    );
+    await keep("Market");
     harness.db!.exec(
       `INSERT INTO sync_dead_letters (outbox_id, table_name, row_id, payload, reason, quarantined_at)
-         SELECT id, table_name, row_id, payload, 'refused', created_at FROM outbox WHERE table_name = 'documents';
+         SELECT id, table_name, row_id, payload, 'refused', created_at FROM outbox WHERE table_name = 'settings';
        DELETE FROM outbox`,
     );
-    expect(await session().signOut(), "refused by the server, the document is nowhere but here").toBe(SIGN_OUT_PENDING_CHANGES);
+    expect(await session().signOut(), "refused by the server, the note is nowhere but here").toBe(SIGN_OUT_PENDING_CHANGES);
     harness.db!.exec("DELETE FROM sync_dead_letters");
-    expect(await session().signOut(), "the rows went up; the photo and the file did not").toBe(SIGN_OUT_PENDING_CHANGES);
-    harness.db!.exec("UPDATE photos SET uploaded_at = '2026-09-27T00:00:00.000Z'");
-    expect(await session().signOut(), "the file alone is still unsent").toBe(SIGN_OUT_PENDING_CHANGES);
-    harness.db!.exec("UPDATE photos SET uploaded_at = NULL; UPDATE document_files SET uploaded_at = '2026-09-27T00:00:00.000Z'");
-    expect(await session().signOut(), "and so is the photo alone").toBe(SIGN_OUT_PENDING_CHANGES);
-    harness.db!.exec("UPDATE photos SET uploaded_at = '2026-09-27T00:00:00.000Z'");
+    // Only where a member's table names a photo (`namePhoto`): the kit app has none.
+    if (namePhoto) {
+      await namePhoto(A.id);
+      sent();
+      expect(await session().signOut(), "the row went up and its photo did not").toBe(SIGN_OUT_PENDING_CHANGES);
+      harness.db!.exec("UPDATE photos SET uploaded_at = '2026-09-27T00:00:00.000Z'");
+    }
     expect(await session().signOut()).toBeNull();
   });
 
   it("keeps everything, the account still signed in, when the device cannot be emptied", async () => {
     await session().signIn(A.email, A.password);
-    await makeRow();
-    harness.db!.exec("CREATE TRIGGER stuck BEFORE DELETE ON settings BEGIN SELECT RAISE(ABORT, 'disk I/O error'); END");
+    await keep("Market");
+    stick();
     const waiting = count("outbox");
     expect(await session().signOut({ force: true })).toBe(tr.auth.errWorkspaceReset);
     expect(session().userId).toBe(A.id);
-    expect([rows(), count("outbox")]).toEqual([1, waiting]);
+    expect([notes(), count("outbox")]).toEqual([1, waiting]);
     expect(cloud.calls).toEqual([]);
     expect(sync.calls.at(-1), "still signed in, so still syncing").toBe(`start:${A.id}`);
 
@@ -581,15 +619,6 @@ describe("signing out", () => {
     sent();
     expect(await session().signIn(B.email, B.password)).toBe(tr.auth.errWorkspaceReset);
     expect(device.stored.get(OWNER)).toBe(A.id);
-  });
-
-  it("signs out without asking when nothing is waiting", async () => {
-    await session().signIn(A.email, A.password);
-    sent();
-    useSyncStatus.getState().set({ state: "idle", error: null, lastSyncAt: "2026-10-04T10:00:00.000Z" });
-    expect(await session().signOut()).toBeNull();
-    expect(session().userId).toBeNull();
-    expect(pulledOnce(useSyncStatus.getState()), "the emptied copy has pulled nothing yet").toBe(false);
   });
 });
 
@@ -606,28 +635,28 @@ describe("freezing the account", () => {
 
   it("sends the freeze with everything else, then signs out", async () => {
     await session().signIn(A.email, A.password);
-    await makeRow();
+    await keep("Market");
     sync.flushSends = true;
     expect(await session().freezeAccount()).toBeNull();
     expect(frozenSent().at(-1)).toBe("true");
     expect(session()).toMatchObject({ userId: null, operation: null });
-    expect(rows()).toBe(0);
+    expect(notes()).toBe(0);
   });
 
   it("freezes nothing, and keeps the account open, when what waits cannot be sent", async () => {
     await session().signIn(A.email, A.password);
-    await makeRow();
+    await keep("Market");
     expect(await session().freezeAccount()).toBe(tr.account.freezeSyncFailed);
     expect(session()).toMatchObject({ userId: A.id, operation: null });
     expect(isFrozen(await readSettings())).toBe(false);
-    expect(rows()).toBe(1);
+    expect(notes()).toBe(1);
   });
 
   it("puts the flag back when the device cannot be emptied, and says why", async () => {
     await session().signIn(A.email, A.password);
     sync.flushSends = true;
-    harness.db!.exec("CREATE TRIGGER stuck BEFORE DELETE ON settings BEGIN SELECT RAISE(ABORT, 'disk I/O error'); END");
-    await makeRow();
+    stick();
+    await keep("Market");
     sent();
     expect(await session().freezeAccount()).toBe(tr.auth.errWorkspaceReset);
     expect(isFrozen(await readSettings())).toBe(false);
@@ -645,7 +674,7 @@ describe("freezing the account", () => {
 
   it("says so when the flag cannot be put back, since every launch here opens on the lock", async () => {
     await session().signIn(A.email, A.password);
-    await makeRow();
+    await keep("Market");
     sync.onFlush = () => harness.db!.exec("CREATE TRIGGER stuck BEFORE UPDATE ON settings BEGIN SELECT RAISE(ABORT, 'disk I/O error'); END");
     expect(await session().freezeAccount()).toBe(tr.account.freezeRollbackFailed);
     expect(isFrozen(await readSettings())).toBe(true);
@@ -689,56 +718,56 @@ describe("freezing the account", () => {
 describe("deleting the account", () => {
   it("deletes nothing on the device when the server could not delete the account", async () => {
     await session().signIn(A.email, A.password);
-    await makeRow();
+    await keep("Market");
     cloud.rpcError = { message: "Failed to fetch" };
     expect(await session().deleteAccount()).toBe(tr.account.deleteCloudFailed);
     cloud.rpcError = { message: "JWT expired" };
     expect(await session().deleteAccount()).toBe(tr.auth.errSessionExpired);
     expect(session().userId).toBe(A.id);
-    expect(rows()).toBe(1);
+    expect(notes()).toBe(1);
     expect(sync.calls.at(-1), "and syncs again, the photos it took down sent back").toBe(`start:${A.id}`);
   });
 
   it("deletes nothing when the account's photos could not be taken down first", async () => {
     await session().signIn(A.email, A.password);
-    await makeRow();
+    await keep("Market");
     sync.purgeFails = true;
     expect(await session().deleteAccount()).toBe(tr.account.deleteCloudFailed);
     expect(cloud.calls).toEqual(["photos:purge"]);
     expect(session().userId).toBe(A.id);
-    expect(rows()).toBe(1);
+    expect(notes()).toBe(1);
   });
 
   it("then empties the device and ends every session the account had", async () => {
     await session().signIn(A.email, A.password);
-    await makeRow();
+    await keep("Market");
     expect(await session().deleteAccount()).toBeNull();
     expect(sync.calls).toEqual([`start:${A.id}`, "stop"]);
-    expect(cloud.calls).toEqual(["photos:purge", "documents:purge", "rpc:delete_own_account", "signOut:global", "signOut:local"]);
+    expect(cloud.calls, "the app's own files with the photos, before the account").toEqual(["photos:purge", "parts:purge", "rpc:delete_own_account", "signOut:global", "signOut:local"]);
     expect(session().userId).toBeNull();
-    expect(rows()).toBe(0);
+    expect(notes()).toBe(0);
     for (const key of [OWNER, LAST_USER, LAST_EMAIL]) expect(device.stored.has(key)).toBe(false);
     expect(device.cancelled).toBe(1);
   });
 
   it("leaves a device it could not empty to be emptied by whoever signs in next", async () => {
     await session().signIn(A.email, A.password);
-    await makeRow();
-    harness.db!.exec("CREATE TRIGGER stuck BEFORE DELETE ON settings BEGIN SELECT RAISE(ABORT, 'disk I/O error'); END");
+    await keep("Market");
+    stick();
     expect(await session().deleteAccount()).toBe(tr.account.deleteWipeFailed);
     expect(session().userId).toBeNull();
-    expect(rows()).toBe(1);
+    expect(notes()).toBe(1);
     harness.db!.exec("DROP TRIGGER stuck");
     // Nobody is left to send the deleted account's rows to, so they never block the next one.
     expect(await session().signIn(B.email, B.password)).toBeNull();
-    expect(rows()).toBe(0);
+    expect(notes()).toBe(0);
     expect(device.stored.get(OWNER)).toBe(B.id);
   });
 
   it("never leaves that device ownerless when the marker cannot be written", async () => {
     await session().signIn(A.email, A.password);
-    await makeRow();
-    harness.db!.exec("CREATE TRIGGER stuck BEFORE DELETE ON settings BEGIN SELECT RAISE(ABORT, 'disk I/O error'); END");
+    await keep("Market");
+    stick();
     device.dropped.add(OWNER);
     expect(await session().deleteAccount()).toBe(tr.account.deleteWipeFailed);
     expect(device.stored.get(OWNER)).toBe(A.id);
@@ -747,7 +776,7 @@ describe("deleting the account", () => {
     expect(await session().signIn(B.email, B.password)).toBe(tr.auth.errOtherAccountPending);
     expect(session().userId).toBeNull();
     expect(await session().signIn(B.email, B.password, { takeOver: true }), "the person holding the device gave A's unsent rows up").toBeNull();
-    expect(rows()).toBe(0);
+    expect(harness.db!.prepare(`SELECT COUNT(*) AS n FROM settings WHERE value = '"Market"'`).get()).toEqual({ n: 0 });
     expect(device.stored.get(OWNER)).toBe(B.id);
   });
 });
@@ -842,14 +871,14 @@ describe("checking the password again", () => {
 
   it("ends a session the check opened for another account, keeping the rows for this one", async () => {
     await session().signIn(A.email, A.password);
-    await makeRow();
+    await keep("Market");
     useSession.setState({ email: B.email });
     expect(await session().verifyPassword(B.password)).toBe(tr.auth.errSessionExpired);
     expect(cloud.calls).toEqual(["signOut:local"]);
     expect(session().userId).toBeNull();
     expect(device.stored.get(OWNER)).toBe(A.id);
     expect(await session().signIn(A.email, A.password)).toBeNull();
-    expect(rows()).toBe(1);
+    expect(notes()).toBe(1);
   });
 
   it("changes the password with the current one, and the address trimmed", async () => {
@@ -858,20 +887,10 @@ describe("checking the password again", () => {
     expect(await session().changePassword(A.password, "yeni-parola1")).toBeNull();
     expect(await session().changeEmail("  yeni@ev.com ")).toBeNull();
     expect(cloud.calls.slice(-2)).toEqual(["updateUser:current_password,password", "updateUser:email"]);
-    cloud.updateError = { message: "New password should be different from the old password." };
+    cloud.updateError = SAME_PASSWORD;
     expect(await session().changePassword(A.password, A.password)).toBe(tr.auth.errSamePassword);
     cloud.updateError = { message: "Email rate limit exceeded" };
     expect(await session().changeEmail("yeni@ev.com")).toBe(tr.auth.errRateLimit);
-  });
-
-  it("ends the account's other sessions and keeps this one, with its data", async () => {
-    await session().signIn(A.email, A.password);
-    await makeRow();
-    cloud.calls.length = 0;
-    expect(await session().signOutOthers()).toBeNull();
-    expect(cloud.calls).toEqual(["signOut:others"]);
-    expect(session().userId).toBe(A.id);
-    expect(rows()).toBe(1);
   });
 
   it("asks for a new sign-in when no address is known anywhere", async () => {
@@ -898,7 +917,7 @@ describe("a forgotten password", () => {
   it("sets the new password with the code on a client of its own, signing nobody in", async () => {
     expect(await session().resetPassword("a@ev.com", "123456", "kisa")).toBe(tr.auth.errWeakPassword);
     expect(cloud.calls, "a short password spends no code").toEqual([]);
-    cloud.updateError = { message: "New password should be different from the old password." };
+    cloud.updateError = SAME_PASSWORD;
     expect(await session().resetPassword("a@ev.com", "123456", "eski-parola1")).toBe(tr.auth.errSamePassword);
     cloud.updateError = null;
     expect(await session().resetPassword(" a@ev.com ", "000000", "yeni-parola1")).toBeNull();
@@ -913,7 +932,7 @@ describe("a forgotten password", () => {
   });
 
   it("checks a fresh code once another is asked for, or for another address", async () => {
-    cloud.updateError = { message: "New password should be different from the old password." };
+    cloud.updateError = SAME_PASSWORD;
     await session().resetPassword("a@ev.com", "123456", "eski-parola1");
     await session().resetPassword("b@ev.com", "222222", "eski-parola1");
     await session().requestPasswordReset("a@ev.com");
@@ -927,7 +946,7 @@ describe("a forgotten password", () => {
   });
 
   it("keeps the checked code when a resend is refused", async () => {
-    cloud.updateError = { message: "New password should be different from the old password." };
+    cloud.updateError = SAME_PASSWORD;
     await session().resetPassword("a@ev.com", "123456", "eski-parola1");
     cloud.resetError = { message: "For security purposes, you can only request this after 60 seconds." };
     expect(await session().requestPasswordReset("a@ev.com")).not.toBeNull();
@@ -951,7 +970,7 @@ describe("a forgotten password", () => {
     expect(await session().resetPassword("a@Ev.com", "123456", "yeni-parola1")).toBeNull();
     expect(session()).toMatchObject({ userId: A.id, email: A.email });
     expect(cloud.session?.user.email, "the main client holds a session the reset did not revoke").toBe(A.email);
-    cloud.session = { user: { id: A.id, email: A.email, last_sign_in_at: "2026-09-26T09:00:00.000Z" } };
+    live();
     expect(await session().resetPassword(B.email, "123456", "baska-parola1"), "another account's reset leaves this one alone").toBeNull();
     expect(session().userId).toBe(A.id);
   });
@@ -965,3 +984,10 @@ describe("a forgotten password", () => {
   });
 });
 
+
+describe("a new password", () => {
+  it("takes eight characters, counting a Turkish letter or an emoji as one, and refuses seven", () => {
+    expect(["12345678", "şifreğüç", "parola😀1"].map(isValidNewPassword)).toEqual([true, true, true]);
+    expect(["1234567", "şifreğü", ""].map(isValidNewPassword)).toEqual([false, false, false]);
+  });
+});

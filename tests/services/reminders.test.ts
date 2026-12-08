@@ -44,7 +44,7 @@ vi.mock("expo-notifications", () => ({
   },
 }));
 vi.mock("../../src/kit/services/kv", () => ({
-  kv: { get: async (key: string) => phone.stored.get(key) ?? null, set: async (key: string, value: string) => void phone.stored.set(key, value) },
+  kv: { get: async (key: string) => phone.stored.get(key) ?? null, set: async (key: string, value: string) => void phone.stored.set(key, value), remove: async (key: string) => void phone.stored.delete(key) },
 }));
 vi.mock("../../src/data/cabinet", () => ({
   readCabinet: async () => {
@@ -52,6 +52,10 @@ vi.mock("../../src/data/cabinet", () => ({
     return [{ name: "Parol", strength: "500 mg", boxes: phone.boxes }];
   },
 }));
+
+// Only the reminders' part of session-parts runs here.
+vi.mock("../../src/sync/documents", () => ({ purgeOwnDocuments: async () => {}, unsentDocumentCount: async () => 0 }));
+vi.mock("../../src/services/guide", () => ({ forgetGuide: async () => {} }));
 
 vi.mock("../../src/data/doses", () => ({
   readDosePlans: async () => phone.plans,
@@ -185,9 +189,14 @@ describe("reminders on the phone", () => {
 });
 
 describe("what the person chose", () => {
-  it("is off, unnamed, at nine and nothing silenced until chosen", async () => {
+  it("is off, unnamed, at nine and nothing silenced until chosen, and again for the device's next account", async () => {
     expect(await readReminderPreferences()).toEqual({ on: false, names: false, hour: 9, muted: [] });
     expect(REMINDER_DEFAULTS).toEqual({ on: false, names: false, hour: 9, muted: [] });
+    await saveReminderNames(true);
+    await saveReminderHour(12);
+    const { SESSION_PARTS } = await import("../../src/parts/session-parts");
+    for (const forget of SESSION_PARTS.forget) await forget();
+    expect(await readReminderPreferences()).toEqual(REMINDER_DEFAULTS);
   });
 
   it("keeps an hour offered and the groups known, each once, in their own order", async () => {

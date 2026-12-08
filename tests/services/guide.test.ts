@@ -16,6 +16,8 @@ vi.mock("../../src/kit/services/kv", async () => {
   return { kv, kvList: (key: string) => ({ forget: async () => void (forgotten.push(key), stored.delete(key)) }), forgotten };
 });
 
+// Only the guide's part of session-parts runs here.
+vi.mock("../../src/sync/documents", () => ({ purgeOwnDocuments: async () => {}, unsentDocumentCount: async () => 0 }));
 vi.mock("../../src/kit/sync/supabase", () => ({
   getSupabase: () =>
     cloud.configured
@@ -29,7 +31,7 @@ vi.mock("../../src/kit/sync/supabase", () => ({
       : null,
 }));
 
-const { boxAround, boxOfRegion, catalogueByGtin, hoursInTurkish, catalogueEntry, catalogueRelated, distanceKm, forgetGuide, forgetPlace, pharmaciesById, pharmaciesIn, pharmaciesOf, pharmaciesShown, pharmacyPlaces, readLocationOn, readPlace, saveLocationOn, savePlace, searchCatalogue } = await import("../../src/services/guide");
+const { boxAround, boxOfRegion, catalogueByGtin, hoursInTurkish, catalogueEntry, catalogueRelated, distanceKm, forgetPlace, pharmaciesById, pharmaciesIn, pharmaciesOf, pharmaciesShown, pharmacyPlaces, readLocationOn, readPlace, saveLocationOn, savePlace, searchCatalogue } = await import("../../src/services/guide");
 
 const row = (id: string, gtin: string | null, suspended = false) => ({ id, gtin, name: `N${id}`, active_substance: "s", atc: "A", holder: "h", suspended, listed_on: "2026-10-23" });
 
@@ -213,7 +215,8 @@ describe("the place chosen by hand", () => {
   it("goes with every list when the device passes to another account", async () => {
     await savePlace({ province: "İzmir", district: null });
     await saveLocationOn(false);
-    await forgetGuide();
+    const { SESSION_PARTS } = await import("../../src/parts/session-parts");
+    for (const forget of SESSION_PARTS.forget) await forget();
     expect(stored.has("fiala.guide.place")).toBe(false);
     expect(await readLocationOn(), "the location is on again").toBe(true);
     const { forgotten } = (await import("../../src/kit/services/kv")) as unknown as { forgotten: string[] };

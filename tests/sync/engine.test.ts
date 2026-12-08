@@ -32,6 +32,8 @@ vi.mock("../../src/kit/services/kv", () => ({
     remove: async (key: string) => void harness.kv.delete(key),
   },
 }));
+// Only the document parts of session-parts run here.
+vi.mock("../../src/services/guide", () => ({ forgetGuide: async () => {} }));
 vi.mock("expo-constants", () => ({
   default: {
     get expoConfig() {
@@ -54,7 +56,9 @@ const { readPhoto } = await import("../../src/kit/data/photos");
 const { fetchMissingPhotos, purgeOwnPhotos, refusedFiles, sendPendingPhotos, sweepUnnamedPhotos, unsentPhotoCount } = await import("../../src/kit/sync/photos");
 const { SessionEpochCancelledError } = await import("../../src/kit/sync/session-epoch");
 const { addDocument, moveDocument, readDocuments } = await import("../../src/data/documents");
-const { fetchDocumentFile, purgeOwnDocuments, sendPendingDocuments, sweepUnnamedDocuments, unsentDocumentCount } = await import("../../src/sync/documents");
+const { fetchDocumentFile, sendPendingDocuments, sweepUnnamedDocuments } = await import("../../src/sync/documents");
+const { SESSION_PARTS } = await import("../../src/parts/session-parts");
+const unsentDocumentCount = () => SESSION_PARTS.unsent[0]!();
 const nowIsoOf = () => new Date().toISOString();
 const { addDosePlan, answerDose, readDoseAnswers, readDosePlans } = await import("../../src/data/doses");
 const { acceptInvite, answerOffer, cancelInvites, createInvite, offerCabinet, peekInvite, useOffers } = await import("../../src/sync/sharing");
@@ -67,6 +71,12 @@ let devices: { A: DatabaseSync; B: DatabaseSync; C: DatabaseSync };
 /** A and B are one person's two devices; C is another person's. */
 const OWNER_OF = { A: USER, B: USER, C: OTHER } as const;
 const dbA = (sql: string) => devices.A.prepare(sql);
+const asked = (before: number, kind: string) => cloud.requests.slice(before).filter((request) => request.startsWith(kind));
+/** Another person's household, with A's person in it as an editor. */
+function inHousehold(house: string): void {
+  cloud.insertAsServer("cabinets", { id: house, owner_id: OTHER, name: "Ev" });
+  for (const [n, user_id, role, name] of [[1, OTHER, "owner", "Can"], [2, USER, "editor", "Ece"]]) cloud.insertAsServer("cabinet_members", { id: house.slice(0, -1) + n, cabinet_id: house, user_id, role, name, seen_at: null });
+}
 
 /** Work on one device, its sync session open for the length of it, as the app holds one while signed in. */
 async function on<T>(device: keyof typeof devices, work: () => Promise<T>): Promise<T> {
@@ -935,7 +945,7 @@ describe("photos", () => {
       cloud.downloadFailure = null;
       const before = cloud.requests.length;
       await sync();
-      expect(cloud.requests.slice(before).filter((request) => request.startsWith("download")), "not asked again this session").toEqual([]);
+      expect(asked(before, "download"), "not asked again this session").toEqual([]);
       expect(await thumbs()).toEqual([null]);
     });
   });
@@ -957,7 +967,7 @@ describe("photos", () => {
 
       const before = cloud.requests.length;
       await sync();
-      expect(cloud.requests.slice(before).filter((request) => request.startsWith("upload")), "not offered again").toEqual([]);
+      expect(asked(before, "upload"), "not offered again").toEqual([]);
       const [letter] = await readDeadLetters();
       expect(letter, "waits under Bekleyen Kayıtlar").toMatchObject({ tableName: "photos", rowId: photoId, reason: "refused" });
       expect(await unsentPhotoCount(), "counted once, as the clue").toBe(0);
@@ -1006,13 +1016,13 @@ describe("photos", () => {
       cloud.failOn.set("rpc unnamed_photos", { message: "boom", code: "XX000" });
       expect(await sync(), "a sweep that cannot ask waits for the next session").toBe(true);
       expect(cloud.objects.size).toBe(200);
-      expect(cloud.requests.slice(before).filter((request) => request.startsWith("remove"))).toEqual([]);
+      expect(asked(before, "remove")).toEqual([]);
     });
     await on("A", async () => {
       const before = cloud.requests.length;
       await sync();
       expect(cloud.objects.size).toBe(0);
-      expect(cloud.requests.slice(before).filter((request) => request.startsWith("remove"))).toEqual(["remove 100", "remove 100"]);
+      expect(asked(before, "remove")).toEqual(["remove 100", "remove 100"]);
     });
     for (let at = 0; at < 100; at++) {
       const id = `019f6bba-2c65-7ea8-a6c9-${String(at).padStart(12, "0")}`;
@@ -1022,7 +1032,7 @@ describe("photos", () => {
       const before = cloud.requests.length;
       await purgeOwnPhotos();
       expect(cloud.objects.size).toBe(0);
-      expect(cloud.requests.slice(before).filter((request) => request.startsWith("remove"))).toEqual(["remove 100", "remove 100"]);
+      expect(asked(before, "remove")).toEqual(["remove 100", "remove 100"]);
     });
   });
 
@@ -1538,9 +1548,7 @@ describe("documents", () => {
 
   /** C's household with A in it, and C's prescription there, sent. */
   async function shared(): Promise<{ id: string; fileId: string }> {
-    cloud.insertAsServer("cabinets", { id: HOUSE, owner_id: OTHER, name: "Ev" });
-    cloud.insertAsServer("cabinet_members", { id: "0190a000-0000-7000-8000-00000000c0c1", cabinet_id: HOUSE, user_id: OTHER, role: "owner", name: "Can", seen_at: null });
-    cloud.insertAsServer("cabinet_members", { id: "0190a000-0000-7000-8000-00000000c0c2", cabinet_id: HOUSE, user_id: USER, role: "editor", name: "Ece", seen_at: null });
+    inHousehold(HOUSE);
     const id = await on("C", async () => {
       const made = await addDocument(HOUSE, FIELDS, { base64: PDF, type: "pdf" });
       expect(await sync()).toBe(true);
@@ -1641,7 +1649,7 @@ describe("documents", () => {
     await on("C", async () => {
       const before = cloud.requests.length;
       expect(await sync()).toBe(true);
-      expect(cloud.requests.slice(before).filter((request) => request.startsWith("upload"))).toEqual([]);
+      expect(asked(before, "upload")).toEqual([]);
       const [letter] = await readDeadLetters();
       expect(letter, "waits under Bekleyen Kayıtlar, named by its document").toMatchObject({ tableName: "document_files", rowId: fileId, reason: "refused", subject: FIELDS.title });
       await dismissDeadLetter(letter!.id);
@@ -1679,7 +1687,7 @@ describe("documents", () => {
     devices.C.prepare("INSERT INTO document_files (id, data, created_at) VALUES ('unsent', ?, ?)").run(PDF, new Date(Date.now() - 29 * 86_400_000).toISOString());
     const before = cloud.requests.length;
     await on("C", () => sync());
-    expect(cloud.requests.slice(before).filter((request) => request.startsWith("remove")), "a hundred at a time").toEqual(["remove 100", "remove 100"]);
+    expect(asked(before, "remove"), "a hundred at a time").toEqual(["remove 100", "remove 100"]);
     expect([...cloud.documentObjects.keys()]).toEqual([`${kept}/file.pdf`]);
     expect(devices.C.prepare("SELECT id FROM document_files ORDER BY id").all(), "the device's goes once Storage had it; one never sent waits the month").toEqual([{ id: kept }, { id: "unsent" }]);
     devices.C.prepare("UPDATE document_files SET created_at = ? WHERE id = 'unsent'").run(new Date(Date.now() - 31 * 86_400_000).toISOString());
@@ -1723,7 +1731,7 @@ describe("documents", () => {
     const { fileId } = await shared();
     const sent = cloud.documentObjects.get(`${fileId}/file.pdf`)!;
     for (let at = 1; at < 200; at += 1) cloud.documentObjects.set(`0190d000-0000-7000-8000-${String(at).padStart(12, "0")}/file.pdf`, { ...sent });
-    const purge = () => purgeOwnDocuments(cloud.client() as unknown as Parameters<typeof purgeOwnDocuments>[0]);
+    const purge = () => SESSION_PARTS.purge[0]!(cloud.client() as unknown as Parameters<(typeof SESSION_PARTS.purge)[number]>[0]);
     for (const failing of ["rpc own_document_objects", "remove "]) {
       cloud.failOn.set(failing, { message: "Failed to fetch" });
       await expect(on("C", purge), failing).rejects.toThrow("document purge");
@@ -1731,7 +1739,7 @@ describe("documents", () => {
     expect(cloud.documentObjects.size, "kept while the purge failed").toBe(200);
     const before = cloud.requests.length;
     await on("C", purge);
-    expect(cloud.requests.slice(before).filter((request) => request.startsWith("remove")), "a hundred at a time").toEqual(["remove 100", "remove 100"]);
+    expect(asked(before, "remove"), "a hundred at a time").toEqual(["remove 100", "remove 100"]);
     expect(cloud.documentObjects.size).toBe(0);
     expect(devices.C.prepare("SELECT uploaded_at FROM document_files WHERE id = ?").get(fileId), "marked unsent, should the account survive").toEqual({ uploaded_at: null });
   });
@@ -1752,7 +1760,7 @@ describe("documents", () => {
       await addDocument(HOUSE, { ...FIELDS, title: "Tahlil" }, { base64: PDF, type: "pdf" });
       const before = cloud.requests.length;
       await expect(sendPendingDocuments(client(), ended())).rejects.toBeInstanceOf(SessionEpochCancelledError);
-      expect(cloud.requests.slice(before).filter((request) => request.startsWith("upload"))).toEqual([]);
+      expect(asked(before, "upload")).toEqual([]);
       await deleteRows("documents", [id]);
       expect(await sync()).toBe(true);
     });
@@ -1760,7 +1768,7 @@ describe("documents", () => {
     await on("C", async () => {
       const before = cloud.requests.length;
       await expect(sweepUnnamedDocuments(client(), ended())).rejects.toBeInstanceOf(SessionEpochCancelledError);
-      expect(cloud.requests.slice(before).filter((request) => request.startsWith("remove"))).toEqual([]);
+      expect(asked(before, "remove")).toEqual([]);
     });
     expect(cloud.documentObjects.size, "left for a session that is still there").toBe(2);
   });
@@ -1771,9 +1779,7 @@ describe("doses", () => {
   const DOSE = { dueOn: "2026-10-20", dueTime: "08:00" };
 
   it("brings a household's plan to a member, who answers it from the household's box, and the last answer is the one both read", async () => {
-    cloud.insertAsServer("cabinets", { id: HOUSE, owner_id: OTHER, name: "Ev" });
-    cloud.insertAsServer("cabinet_members", { id: "0190a000-0000-7000-8000-00000000d0d1", cabinet_id: HOUSE, user_id: OTHER, role: "owner", name: "Can", seen_at: null });
-    cloud.insertAsServer("cabinet_members", { id: "0190a000-0000-7000-8000-00000000d0d2", cabinet_id: HOUSE, user_id: USER, role: "editor", name: "Ece", seen_at: null });
+    inHousehold(HOUSE);
     const { box, plan } = await on("C", async () => {
       const made = await addPackage(HOUSE, { name: "Coraspin" }, { unit: "tablet" }, 30_000);
       const productId = String((devices.C.prepare("SELECT product_id FROM packages").get() as { product_id: string }).product_id);
@@ -1812,9 +1818,7 @@ describe("doses", () => {
   });
 
   it("takes a dose two devices both say was taken, offline, out of the box once", async () => {
-    cloud.insertAsServer("cabinets", { id: HOUSE, owner_id: OTHER, name: "Ev" });
-    cloud.insertAsServer("cabinet_members", { id: "0190a000-0000-7000-8000-00000000d0d1", cabinet_id: HOUSE, user_id: OTHER, role: "owner", name: "Can", seen_at: null });
-    cloud.insertAsServer("cabinet_members", { id: "0190a000-0000-7000-8000-00000000d0d2", cabinet_id: HOUSE, user_id: USER, role: "editor", name: "Ece", seen_at: null });
+    inHousehold(HOUSE);
     const { box, plan } = await on("C", async () => {
       const made = await addPackage(HOUSE, { name: "Coraspin" }, { unit: "tablet" }, 30_000);
       const productId = String((devices.C.prepare("SELECT product_id FROM packages").get() as { product_id: string }).product_id);
@@ -1836,9 +1840,7 @@ describe("doses", () => {
   });
 
   it("gives a dose answered two ways offline the move its last answer wants, once the answer is pulled", async () => {
-    cloud.insertAsServer("cabinets", { id: HOUSE, owner_id: OTHER, name: "Ev" });
-    cloud.insertAsServer("cabinet_members", { id: "0190a000-0000-7000-8000-00000000d0d1", cabinet_id: HOUSE, user_id: OTHER, role: "owner", name: "Can", seen_at: null });
-    cloud.insertAsServer("cabinet_members", { id: "0190a000-0000-7000-8000-00000000d0d2", cabinet_id: HOUSE, user_id: USER, role: "editor", name: "Ece", seen_at: null });
+    inHousehold(HOUSE);
     const { box, plan } = await on("C", async () => {
       const made = await addPackage(HOUSE, { name: "Coraspin" }, { unit: "tablet" }, 30_000);
       const productId = String((devices.C.prepare("SELECT product_id FROM packages").get() as { product_id: string }).product_id);
@@ -1952,7 +1954,7 @@ describe("photos and files, each call on its own", () => {
       expect(devices.B.prepare("SELECT COUNT(*) AS n FROM photos").get()).toEqual({ n: 0 });
       const before = cloud.requests.length;
       await sync();
-      expect(cloud.requests.slice(before).filter((request) => request.startsWith("download"))).toEqual([]);
+      expect(asked(before, "download")).toEqual([]);
     });
   });
 
@@ -1961,7 +1963,7 @@ describe("photos and files, each call on its own", () => {
       const made = await boxWithPhoto();
       const before = cloud.requests.length;
       await expect(sendPendingPhotos(client(), ended())).rejects.toBeInstanceOf(SessionEpochCancelledError);
-      expect(cloud.requests.slice(before).filter((request) => request.startsWith("upload"))).toEqual([]);
+      expect(asked(before, "upload")).toEqual([]);
       await sync();
       return made;
     });
@@ -1971,7 +1973,7 @@ describe("photos and files, each call on its own", () => {
       cloud.downloadFailure = null;
       const before = cloud.requests.length;
       await expect(fetchMissingPhotos(client(), ended())).rejects.toBeInstanceOf(SessionEpochCancelledError);
-      expect(cloud.requests.slice(before).filter((request) => request.startsWith("download"))).toEqual([]);
+      expect(asked(before, "download")).toEqual([]);
 
       const controller = new AbortController();
       await expect(fetchMissingPhotos(endingAfter("download", controller), controller.signal)).rejects.toBeInstanceOf(SessionEpochCancelledError);
@@ -1986,7 +1988,7 @@ describe("photos and files, each call on its own", () => {
     await on("A", async () => {
       const before = cloud.requests.length;
       await expect(sweepUnnamedPhotos(client(), ended())).rejects.toBeInstanceOf(SessionEpochCancelledError);
-      expect(cloud.requests.slice(before).filter((request) => request.startsWith("remove"))).toEqual([]);
+      expect(asked(before, "remove")).toEqual([]);
 
       const controller = new AbortController();
       await expect(sweepUnnamedPhotos(endingAfter("remove", controller), controller.signal)).rejects.toBeInstanceOf(SessionEpochCancelledError);
