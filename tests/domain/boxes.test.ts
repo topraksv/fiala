@@ -29,7 +29,6 @@ import {
   remainingByUnit,
   sameSubstanceHeld,
   nearly,
-  TYPO_FROM,
   normalGtin,
   parseAmount,
   parseDay,
@@ -273,7 +272,6 @@ describe("searching the cabinet", () => {
     const majezik = ["Majezik", "100 mg", "flurbiprofen"];
     for (const query of ["majezk", "majezikk", "mjaezik", "majesik", "majez", "majeik", "flurbi", "flrubi", "flurrbi", "mjae", "majez 100"]) expect(matchesSearch(majezik, query), query).toBe(true);
     for (const query of ["majzk", "mjzk", "mjz", "mja", "kezaj", "majezik 200"]) expect(matchesSearch(majezik, query), query).toBe(false);
-    expect(TYPO_FROM).toBe(4);
     expect(matchesSearch(["Parol"], "paro"), "a word's start is no slip").toBe(true);
     expect(matchesSearch(["Parl"], "parol"), "one missing from the whole word").toBe(true);
     expect(matchesSearch(["Parolin"], "pxrol"), "one changed at the start's middle").toBe(true);

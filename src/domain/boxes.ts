@@ -287,7 +287,7 @@ export function sameSubstanceHeld<P extends { name: string; activeSubstance?: st
 }
 
 /** With fewer letters, one slip would match half the cabinet: "par" is Parol as much as Majezik's "mar". Gital's. */
-export const TYPO_FROM = 4;
+const TYPO_FROM = 4;
 
 /**
  * Whether two strings are one letter apart at most: one changed, missing,
