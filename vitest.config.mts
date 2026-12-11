@@ -7,13 +7,14 @@ export default defineConfig({
     environment: "node",
     coverage: {
       provider: "v8",
-      // The layers that decide what a record means or what gets written. A
+      // The layers that decide what a record means, what gets written and what
+      // leaves the device (services). A
       // glob rather than a list: a new file there is gated the day it lands,
       // with nobody having to remember to add it. Screens and tokens are not
       // here — their rules are owned by contract tests, not by line counts.
       // The write layer and its ids are named alone: the rest of `src/db`
       // opens the native driver or imports `.sql`, which Vitest cannot load.
-      include: ["src/domain/**/*.ts", "src/data/**/*.ts", "src/db/ids.ts", "src/auth/**/*.ts", "src/sync/**/*.ts", "src/kit/domain/**/*.ts", "src/kit/data/**/*.ts", "src/kit/db/mutations.ts", "src/kit/auth/**/*.ts", "src/kit/sync/**/*.ts", "src/parts/sync-parts.ts", "src/parts/write-parts.ts", "src/parts/reset-parts.ts"],
+      include: ["src/domain/**/*.ts", "src/services/**/*.ts", "src/kit/services/**/*.ts", "src/data/**/*.ts", "src/db/ids.ts", "src/auth/**/*.ts", "src/sync/**/*.ts", "src/kit/domain/**/*.ts", "src/kit/data/**/*.ts", "src/kit/db/mutations.ts", "src/kit/auth/**/*.ts", "src/kit/sync/**/*.ts", "src/parts/sync-parts.ts", "src/parts/write-parts.ts", "src/parts/reset-parts.ts"],
       // React's binding over the live stores: one hook call per store, and
       // what it would decide is `live-query.ts`, which is gated. `supabase.ts`
       // only builds the client, which every test replaces.

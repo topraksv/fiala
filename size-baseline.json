@@ -1,6 +1,6 @@
 {
-  "src": 992198,
-  "srcLines": 24832,
+  "src": 992387,
+  "srcLines": 24840,
   "tests": 588385,
   "testsLines": 12560,
   "raised": [
@@ -217,6 +217,14 @@
       "tests": 588413,
       "testsLines": 12563,
       "reason": "C1: the kit's vitest.config.mts reads each member's coverage exemptions from src/parts/coverage-parts.ts (none here); the kit app's six config copies are gone"
+    },
+    {
+      "on": "2026-12-11",
+      "src": 992387,
+      "srcLines": 24840,
+      "tests": 588385,
+      "testsLines": 12560,
+      "reason": "C10: one coverage scope from the kit, services included; the files below the floor when they joined it are listed in src/parts/coverage-parts.ts until T4 closes them"
     }
   ]
 }
