@@ -3,19 +3,15 @@ import type { DocumentPickerAsset } from "expo-document-picker";
 
 import { UserFacingError } from "../domain/user-error";
 
-/**
- * Expo's file reader, loaded on a phone alone. Metro folds `Platform.OS` on
- * the web build, so the branch and expo-file-system leave the web bundle;
- * imported outright, it was 23 KB of the web entry.
- */
+/** Expo's file reader. Metro folds the web side to `null`, which drops the import: 23 KB of the web entry. */
 async function expoFile(uri: string) {
+  /* v8 ignore next 2 -- the web side: every caller has returned before it there */
   const fileSystem = Platform.OS === "web" ? null : await import("expo-file-system");
-  return new fileSystem!.File(uri);
+  if (!fileSystem) throw new Error("expo-file-system is native");
+  return new fileSystem.File(uri);
 }
 
-/** Read a document-picker asset through the API native to its platform.
- * Web assets carry a browser File; passing their blob URL to expo-file-system
- * throws before reading. Native assets remain sandbox file URIs. */
+/** A web asset carries a browser File (expo-file-system throws on its blob URL); a native one, a sandbox URI. */
 export async function readPickedText(
   asset: DocumentPickerAsset,
   maxBytes: number,
@@ -56,7 +52,7 @@ export async function readPickedBytes(
 }
 
 function assertKnownSize(sizes: readonly (number | null | undefined)[], maxBytes: number, message: string): void {
-  // `Number.isFinite` is false for anything but a finite number: an unknown size passes to the byte count.
+  // An unknown size is not finite, so it passes to the byte count.
   if (sizes.some((size) => Number.isFinite(size) && (size as number) > maxBytes)) {
     throw new UserFacingError(message);
   }

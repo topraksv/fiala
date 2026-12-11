@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const blobX = { uri: "blob:x", name: "x.csv" } as never;
 const platform = vi.hoisted(() => ({ os: "web" }));
 const nativeFile = vi.hoisted(() => ({
   size: 0,
@@ -233,27 +234,27 @@ describe("picked file limits", () => {
   it("reads a web fallback whole, chunk after chunk, and refuses one whose stated length is past the limit before reading", async () => {
     const stream = () => new ReadableStream<Uint8Array>({ start(controller) { controller.enqueue(Uint8Array.of(1, 2)); controller.enqueue(Uint8Array.of(3)); controller.close(); } });
     vi.stubGlobal("fetch", vi.fn(async () => new Response(stream())));
-    await expect(readPickedBytes({ uri: "blob:x", name: "x.csv" } as never, 10, "Büyük.")).resolves.toEqual(Uint8Array.of(1, 2, 3));
+    await expect(readPickedBytes(blobX, 10, "Büyük.")).resolves.toEqual(Uint8Array.of(1, 2, 3));
     const stated = new Response(stream(), { headers: { "content-length": "11" } });
     const read = vi.spyOn(stated.body!, "getReader");
     vi.stubGlobal("fetch", vi.fn(async () => stated));
-    await expect(readPickedBytes({ uri: "blob:x", name: "x.csv" } as never, 10, "Büyük.")).rejects.toThrow("Büyük.");
+    await expect(readPickedBytes(blobX, 10, "Büyük.")).rejects.toThrow("Büyük.");
     expect(read).not.toHaveBeenCalled();
   });
 
   it("reads a web fallback with no stream from its buffer, within the limit", async () => {
     const bodiless = (size: number) => ({ ok: true, headers: new Headers(), body: null, arrayBuffer: async () => new Uint8Array(size).fill(7).buffer });
     vi.stubGlobal("fetch", vi.fn(async () => bodiless(3)));
-    await expect(readPickedBytes({ uri: "blob:x", name: "x.csv" } as never, 10, "Büyük.")).resolves.toEqual(Uint8Array.of(7, 7, 7));
+    await expect(readPickedBytes(blobX, 10, "Büyük.")).resolves.toEqual(Uint8Array.of(7, 7, 7));
     vi.stubGlobal("fetch", vi.fn(async () => bodiless(11)));
-    await expect(readPickedBytes({ uri: "blob:x", name: "x.csv" } as never, 10, "Büyük.")).rejects.toThrow("Büyük.");
+    await expect(readPickedBytes(blobX, 10, "Büyük.")).rejects.toThrow("Büyük.");
   });
 
   it("lets go of a stream it stopped reading", async () => {
-    const cancel = vi.fn();
+    const cancel = vi.fn(async () => { throw new Error("gone"); });
     const stream = new ReadableStream<Uint8Array>({ pull(controller) { controller.enqueue(new Uint8Array(6)); }, cancel });
     vi.stubGlobal("fetch", vi.fn(async () => new Response(stream)));
-    await expect(readPickedBytes({ uri: "blob:x", name: "x.csv" } as never, 10, "Büyük.")).rejects.toThrow("Büyük.");
+    await expect(readPickedBytes(blobX, 10, "Büyük.")).rejects.toThrow("Büyük.");
     expect(cancel).toHaveBeenCalled();
   });
 });

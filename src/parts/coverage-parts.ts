@@ -4,7 +4,6 @@
  */
 export const COVERAGE_EXEMPT = [
   "src/kit/services/pdf-text.ts",
-  "src/kit/services/picked-file.ts",
   "src/services/export-import.ts",
   "src/services/guide.ts",
 ];
