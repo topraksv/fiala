@@ -1,4 +1,7 @@
+import { readFileSync } from "node:fs";
 import { defineConfig, devices } from "@playwright/test";
+
+const { baseUrl } = JSON.parse(readFileSync("app.json", "utf8")).expo.experiments;
 
 /**
  * The browser suite: the local-only export
@@ -36,7 +39,7 @@ export default defineConfig({
   ],
   webServer: {
     command: "node scripts/serve-web-export.mjs dist-e2e 4173",
-    url: "http://127.0.0.1:4173/fiala/",
+    url: `http://127.0.0.1:4173${baseUrl}/`,
     reuseExistingServer: !process.env.CI,
     timeout: 30_000,
   },

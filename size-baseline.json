@@ -1,6 +1,6 @@
 {
-  "src": 992096,
-  "srcLines": 24830,
+  "src": 992198,
+  "srcLines": 24832,
   "tests": 588413,
   "testsLines": 12563,
   "raised": [
@@ -209,6 +209,14 @@
       "tests": 588449,
       "testsLines": 12565,
       "reason": "C15 module graph in the kit (modernize item 3, owner decision 11): helix's cycle, domain-purity and route-leaf contract for every Expo member; it caught fiala's domain reading a type from the schema"
+    },
+    {
+      "on": "2026-12-11",
+      "src": 992198,
+      "srcLines": 24832,
+      "tests": 588413,
+      "testsLines": 12563,
+      "reason": "C1: the kit's vitest.config.mts reads each member's coverage exemptions from src/parts/coverage-parts.ts (none here); the kit app's six config copies are gone"
     }
   ]
 }

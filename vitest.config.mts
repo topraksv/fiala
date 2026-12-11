@@ -1,4 +1,5 @@
 import { defineConfig } from "vitest/config";
+import { COVERAGE_EXEMPT } from "./src/parts/coverage-parts";
 
 export default defineConfig({
   test: {
@@ -16,7 +17,7 @@ export default defineConfig({
       // React's binding over the live stores: one hook call per store, and
       // what it would decide is `live-query.ts`, which is gated. `supabase.ts`
       // only builds the client, which every test replaces.
-      exclude: ["src/data/hooks.ts", "src/kit/sync/supabase.ts"],
+      exclude: ["src/data/hooks.ts", "src/kit/sync/supabase.ts", ...COVERAGE_EXEMPT],
       reportsDirectory: "coverage",
       reporter: ["text", "json-summary"],
       thresholds: {
