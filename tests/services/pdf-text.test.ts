@@ -4,63 +4,35 @@ import { deflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { MAX_PDF_BYTES, extractPdfText } from "../../src/kit/services/pdf-text";
 
-function makePdf(
-  lines: string[],
-  options: { compress?: boolean; encrypt?: boolean; filter?: string } = {},
-): Uint8Array {
-  const { compress = true, encrypt = false, filter } = options;
+function makePdf(lines: string[], { compress = true, encrypt = false, filter = "" } = {}): Uint8Array {
   const content = ["BT /F1 10 Tf 40 800 Td"]
     .concat(lines.map((line, index) =>
       `${index === 0 ? "" : "0 -14 Td "}(${line.replace(/([()\\])/g, "\\$1")}) Tj`))
     .concat(["ET"])
     .join("\n");
-  const body = compress ? deflateSync(Buffer.from(content, "latin1")) : Buffer.from(content, "latin1");
-  const declaredFilter = filter ?? (compress ? " /Filter /FlateDecode" : "");
-  const parts: Buffer[] = [];
-  const push = (value: string | Buffer) =>
-    parts.push(Buffer.isBuffer(value) ? value : Buffer.from(value, "latin1"));
-  push("%PDF-1.4\n");
-  push("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
-  push("2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n");
-  push("3 0 obj\n<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>\nendobj\n");
-  push(`4 0 obj\n<< /Length ${body.length}${declaredFilter} >>\nstream\n`);
-  push(body);
-  push("\nendstream\nendobj\n");
-  push(`trailer\n<< /Root 1 0 R${encrypt ? " /Encrypt 9 0 R" : ""} >>\n%%EOF\n`);
-  return new Uint8Array(Buffer.concat(parts));
-}
-
-/**
- * A PDF whose ToUnicode CMap is a work bomb: each `<0000> <FFFF> <0041>` range is accepted
- * and then walked, so repeating it makes synchronous work the entry cap never bounded.
- */
-function makeCmapBombPdf(rangeCount: number): Uint8Array {
-  const cmap = `begincmap\nbeginbfrange\n${"<0000> <FFFF> <0041>\n".repeat(rangeCount)}endbfrange\nendcmap`;
-  // Uncompressed on purpose (so not built with `pdfOf`): the inflate bound is not what is under test here.
-  const cmapBody = Buffer.from(cmap, "latin1");
-  const content = "BT /F1 10 Tf 40 800 Td <00410042> Tj ET";
-  const contentBody = deflateSync(Buffer.from(content, "latin1"));
-  const parts: Buffer[] = [];
-  const push = (value: string | Buffer) =>
-    parts.push(Buffer.isBuffer(value) ? value : Buffer.from(value, "latin1"));
-  push("%PDF-1.4\n");
-  push("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
-  push("2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n");
-  push("3 0 obj\n<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources << /Font << /F1 6 0 R >> >> >>\nendobj\n");
-  push(`4 0 obj\n<< /Length ${contentBody.length} /Filter /FlateDecode >>\nstream\n`);
-  push(contentBody);
-  push("\nendstream\nendobj\n");
-  push("6 0 obj\n<< /Type /Font /Subtype /Type0 /Encoding /Identity-H /ToUnicode 7 0 R >>\nendobj\n");
-  push(`7 0 obj\n<< /Length ${cmapBody.length} >>\nstream\n`);
-  push(cmapBody);
-  push("\nendstream\nendobj\n");
-  push("trailer\n<< /Root 1 0 R >>\n%%EOF\n");
-  return new Uint8Array(Buffer.concat(parts));
+  const body = compress ? deflateSync(Buffer.from(content, "latin1")).toString("latin1") : content;
+  return plainPdf(
+    "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n" +
+    `3 0 obj\n<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>\nendobj\n4 0 obj\n<< /Length ${body.length}${filter || (compress ? " /Filter /FlateDecode" : "")} >>\nstream\n${body}\nendstream\nendobj\n`,
+    encrypt ? " /Encrypt 9 0 R" : "",
+  );
 }
 
 /** `body` between a PDF header and a trailer, uncompressed. */
-const plainPdf = (body: string) =>
-  new Uint8Array(Buffer.from(`%PDF-1.5\n${body}trailer\n<< /Root 1 0 R >>\n%%EOF\n`, "latin1"));
+const plainPdf = (body: string, trailer = "") =>
+  new Uint8Array(Buffer.from(`%PDF-1.5\n${body}trailer\n<< /Root 1 0 R${trailer} >>\n%%EOF\n`, "latin1"));
+/**
+ * A PDF whose ToUnicode CMap is a work bomb: each `<0000> <FFFF> <0041>` range is accepted
+ * and then walked, so repeating it makes synchronous work the entry cap never bounded.
+ * Uncompressed: the inflate bound is not what is under test here.
+ */
+const makeCmapBombPdf = (rangeCount: number) => plainPdf(
+  "3 0 obj\n<< /Type /Page /Contents 4 0 R /Resources << /Font << /F1 6 0 R >> >> >>\nendobj\n" +
+  "4 0 obj\n<< >>\nstream\nBT /F1 10 Tf 40 800 Td <00410042> Tj ET\nendstream\nendobj\n" +
+  "6 0 obj\n<< /Type /Font /Subtype /Type0 /Encoding /Identity-H /ToUnicode 7 0 R >>\nendobj\n" +
+  `7 0 obj\n<< >>\nstream\nbegincmap\nbeginbfrange\n${"<0000> <FFFF> <0041>\n".repeat(rangeCount)}endbfrange\nendcmap\nendstream\nendobj\n`,
+);
+
 const MEGABYTE = "a".repeat(1_000_000);
 const NO_TEXT = { ok: false, reason: "no_text_layer" } as const;
 
@@ -135,13 +107,14 @@ describe("reading the fonts a statement's text is set in", () => {
       1: CATALOG,
       2: "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
       3: page(4, "/F1 5 0 R /F2 7 0 R"),
-      4: ["", "BT /F1 10 Tf 40 800 Td <0001> Tj /F2 10 Tf <0001> Tj ET"],
+      4: ["", "BT /F1 10 Tf 40 800 Td <0001> Tj /F2 10 Tf <00010002000300040005> Tj ET"],
       5: glyphFont(6),
       6: toUnicode({ "0001": "M" }),
       7: glyphFont(8),
-      8: toUnicode({ "0001": "Z" }),
+      // A range may list its letters; a malformed entry, an empty one or a range backwards or of two letters maps nothing.
+      8: ["", "begincmap beginbfchar\n<0001> <005A>\n< > <0041>\n<0002> <>\nendbfchar beginbfchar endbfchar\nbeginbfrange\n<0003> <0004> [<0058> <0059>]\n<0009> <0001> <0041>\n<0005> <0006> <00410042>\nendbfrange"],
     }));
-    expect(result).toEqual({ ok: true, text: "MZ", pageCount: 1 });
+    expect(result).toEqual({ ok: true, text: "MZXY", pageCount: 1 });
   });
 
   it("reads a plain font's text beside a glyph font's, through a font dictionary of its own", async () => {
@@ -343,13 +316,16 @@ describe("reading the fonts a statement's text is set in", () => {
 
 describe("reading a PDF's text layer", () => {
   it("reads an uncompressed text layer too", async () => {
-    const result = await extractPdfText(makePdf(["NAKIT AVANS"], { compress: false }));
-    expect(result.ok && result.text).toContain("NAKIT AVANS");
+    // A line set glyph by glyph closes up, its doubled spaces kept as one; a line of words stays as it is.
+    const result = await extractPdfText(makePdf(["NAKIT AVANS", "Hesap ozeti donem borcu ve asgari odeme", "S o n  Ö d e m e"], { compress: false }));
+    expect(result.ok && result.text).toBe("NAKIT AVANS\nHesap ozeti donem borcu ve asgari odeme\nSon Ödeme");
   });
 
   it("survives a literal string containing brackets and backslashes", async () => {
     const result = await extractPdfText(makePdf(["A (B) \\ C"]));
     expect(result.ok && result.text).toContain("A (B) \\ C");
+    const escaped = await extractPdfText(plainPdf("4 0 obj\n<< >>\nstream\nBT (1\\b2\\f3\\r4\\t5\\101\\nX) Tj ET\nendstream\nendobj\n"));
+    expect(escaped.ok && escaped.text).toBe("1\b2\f3\r4 5A\nX");
   });
 });
 
@@ -366,11 +342,7 @@ describe("refusing what it cannot read, with a reason", () => {
 
   /** A scan is an image: there is no text layer, and none may be invented. */
   it("names a scanned statement instead of returning nothing", async () => {
-    const scanned = makePdf([], { compress: false });
-    const result = await extractPdfText(scanned);
-    expect(result.ok).toBe(false);
-    if (result.ok) return;
-    expect(result.reason).toBe("no_text_layer");
+    expect(await extractPdfText(makePdf([], { compress: false }))).toEqual(NO_TEXT);
   });
 
   it("refuses a file larger than a statement can plausibly be", async () => {
@@ -381,10 +353,9 @@ describe("refusing what it cannot read, with a reason", () => {
 
   /** An encoding this cannot decode is skipped, never guessed at. */
   it("skips a stream compressed with a filter it does not implement", async () => {
-    const result = await extractPdfText(makePdf(["GIZLENMIS"], { compress: false, filter: " /Filter /LZWDecode" }));
-    expect(result.ok).toBe(false);
-    if (result.ok) return;
-    expect(result.reason).toBe("no_text_layer");
+    expect(await extractPdfText(makePdf(["GIZLENMIS"], { compress: false, filter: " /Filter /LZWDecode" }))).toEqual(NO_TEXT);
+    // Nor is a stream that says deflate but is not, however short: an inflater can spin on it.
+    for (const body of ["BT (X) Tj ET", ""]) expect(await extractPdfText(plainPdf(`4 0 obj\n<< /Filter /FlateDecode >>\nstream\n${body}\nendstream\nendobj\n`))).toEqual(NO_TEXT);
   });
 
   it("does not hang or throw on a truncated stream", async () => {
@@ -436,13 +407,10 @@ describe("refusing what it cannot read, with a reason", () => {
     const lines = Array.from({ length: 4_000 }, () => "MIGROS MARKET ODEME 1.234,56");
     const pdf = makePdf([...lines, "KAPANIS BAKIYESI 9.876,54"]);
 
-    const result = await extractPdfText(pdf);
-
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
+    const text = await extractPdfText(pdf).then((result) => (result.ok ? result.text : ""));
     // The last line is the assertion: truncation loses the tail, where the closing balance is.
-    expect(result.text).toContain("KAPANIS BAKIYESI 9.876,54");
-    expect(result.text.match(/MIGROS MARKET/g)).toHaveLength(4_000);
+    expect(text).toContain("KAPANIS BAKIYESI 9.876,54");
+    expect(text.match(/MIGROS MARKET/g)).toHaveLength(4_000);
   });
 
   // An over-allocated output buffer would leak unzeroed memory into the text, so the check is exact.
@@ -464,14 +432,9 @@ describe("refusing what it cannot read, with a reason", () => {
   });
 
   it("bounds what a single stream may expand to", async () => {
-    const bomb = deflateSync(Buffer.alloc(2_000_000, 0x41));
-    const parts: Buffer[] = [
-      Buffer.from("%PDF-1.4\n4 0 obj\n<< /Filter /FlateDecode >>\nstream\n", "latin1"),
-      bomb,
-      Buffer.from("\nendstream\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n", "latin1"),
-    ];
+    const bomb = deflateSync(Buffer.alloc(2_000_000, 0x41)).toString("latin1");
     const started = Date.now();
-    const result = await extractPdfText(new Uint8Array(Buffer.concat(parts)));
+    const result = await extractPdfText(plainPdf(`4 0 obj\n<< /Filter /FlateDecode >>\nstream\n${bomb}\nendstream\nendobj\n`));
     expect(Date.now() - started).toBeLessThan(10_000);
     // It must decide rather than exhaust memory.
     expect(result).toEqual({ ok: false, reason: "no_text_layer" });
@@ -479,12 +442,8 @@ describe("refusing what it cannot read, with a reason", () => {
 
   it("names a file of streams that each expand to the ceiling unreadable", async () => {
     // A refused stream must count towards the budget, or each is inflated in full again.
-    const bomb = deflateSync(Buffer.alloc(25 * 1024 * 1024));
-    const parts = [Buffer.from("%PDF-1.4\n", "latin1")];
-    for (let object = 10; object < 16; object += 1) {
-      parts.push(Buffer.from(`${object} 0 obj\n<< /Length ${bomb.length} /Filter /FlateDecode >>\nstream\n`, "latin1"), bomb, Buffer.from("\nendstream\nendobj\n", "latin1"));
-    }
-    parts.push(Buffer.from("trailer\n<< /Root 1 0 R >>\n%%EOF\n", "latin1"));
-    expect(await extractPdfText(new Uint8Array(Buffer.concat(parts)))).toEqual({ ok: false, reason: "unreadable" });
+    const bomb = deflateSync(Buffer.alloc(25 * 1024 * 1024)).toString("latin1");
+    const streams = Array.from({ length: 6 }, (_, i) => `${i + 10} 0 obj\n<< /Length ${bomb.length} /Filter /FlateDecode >>\nstream\n${bomb}\nendstream\nendobj\n`);
+    expect(await extractPdfText(plainPdf(streams.join("")))).toEqual({ ok: false, reason: "unreadable" });
   }, 30_000);
 });

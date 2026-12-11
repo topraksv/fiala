@@ -553,10 +553,7 @@ function hexValue(token: string): number | null {
 function hexToString(token: string): string {
   const digits = token.replace(/[<>\s]/g, "");
   let out = "";
-  for (let index = 0; index + 3 < digits.length + 1; index += 4) {
-    const unit = Number.parseInt(digits.slice(index, index + 4), 16);
-    if (Number.isFinite(unit)) out += String.fromCharCode(unit);
-  }
+  for (let index = 0; index + 4 <= digits.length; index += 4) out += String.fromCharCode(Number.parseInt(digits.slice(index, index + 4), 16));
   return out;
 }
 
@@ -612,21 +609,12 @@ function decodeCids(raw: string, toUnicode: ToUnicodeMap): string {
   return out;
 }
 
+const ESCAPES: Readonly<Record<string, string>> = { n: "\n", r: "\r", t: "\t", b: "\b", f: "\f" };
+
 /** Unescape a PDF literal string body. */
 function unescapeLiteral(body: string): string {
-  return body.replace(/\\([nrtbf()\\]|[0-7]{1,3})/g, (_match, code: string) => {
-    switch (code) {
-      case "n": return "\n";
-      case "r": return "\r";
-      case "t": return "\t";
-      case "b": return "\b";
-      case "f": return "\f";
-      case "(": return "(";
-      case ")": return ")";
-      case "\\": return "\\";
-      default: return String.fromCharCode(Number.parseInt(code, 8));
-    }
-  });
+  return body.replace(/\\([nrtbf()\\]|[0-7]{1,3})/g, (_match, code: string) =>
+    ESCAPES[code] ?? (/\d/.test(code) ? String.fromCharCode(Number.parseInt(code, 8)) : code));
 }
 
 /**

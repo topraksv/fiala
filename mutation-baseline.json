@@ -321,14 +321,14 @@
       "measuredDate": "2026-10-24"
     },
     "src/kit/services/pdf-text.ts": {
-      "score": 66.3,
-      "killed": 1033,
-      "timeout": 45,
-      "survived": 492,
-      "noCoverage": 56,
-      "cost": 46824,
-      "measuredOn": "acd0ec4702d4562f7ad9f1943b57bdfe6509323c",
-      "measuredDate": "2026-10-24"
+      "score": 69.41,
+      "killed": 1080,
+      "timeout": 34,
+      "survived": 474,
+      "noCoverage": 17,
+      "cost": 35644,
+      "measuredOn": "fc15cf6bff5b2f8401d0ffdccbfe17419281be58",
+      "measuredDate": "2026-12-11"
     },
     "src/kit/services/picked-file.ts": {
       "score": 93.29,

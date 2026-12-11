@@ -32,6 +32,7 @@ vi.mock("../../src/kit/sync/supabase", () => ({
           return { data: harness.stored.has(`${bucket}/${path}`) || harness.stored.has(path), error: null };
         },
         download: async (path: string) => {
+          if (harness.unreachable) throw new Error("offline");
           const bytes = harness.stored.get(path);
           return bytes ? { data: new Blob([bytes as BlobPart]), error: null } : { data: null, error: { status: 404, message: "Object not found" } };
         },
@@ -250,6 +251,8 @@ describe("a backup with its files", () => {
     harness.stored.set(`${fileId}/file.pdf`, Buffer.from(PDF, "base64"));
     expect((await archive(ME)).missing).toBe(0);
     expect(count("document_files"), "a backup leaves the device as it found it").toBe(0);
+    harness.unreachable = true;
+    expect((await archive(ME)).missing, "Storage out of reach").toBe(1);
     harness.stored.clear();
     harness.db!.exec("DELETE FROM photos");
     expect((await archive(ME)).missing, "neither here nor in Storage: said, never left out unsaid").toBe(2);

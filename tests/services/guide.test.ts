@@ -186,8 +186,11 @@ describe("using the location", () => {
     expect(stored.has("fiala.guide.location"), "on is the absence of the key").toBe(false);
     await saveLocationOn(false);
     const { kv } = await import("../../src/kit/services/kv");
-    vi.spyOn(kv, "get").mockRejectedValueOnce(new Error("locked"));
+    for (const method of ["get", "set", "remove"] as const) vi.spyOn(kv, method).mockRejectedValue(new Error("locked"));
     expect(await readLocationOn(), "a store that cannot be read").toBe(true);
+    // A choice that cannot be kept is lost, never thrown at the screen that made it.
+    await Promise.all([saveLocationOn(false), saveLocationOn(true), savePlace({ province: "İzmir", district: null }), forgetPlace()]);
+    vi.restoreAllMocks();
   });
 });
 
