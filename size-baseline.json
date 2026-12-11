@@ -1,8 +1,8 @@
 {
   "src": 991955,
   "srcLines": 24812,
-  "tests": 588087,
-  "testsLines": 12527,
+  "tests": 588604,
+  "testsLines": 12541,
   "raised": [
     {
       "on": "2026-11-30",
@@ -225,6 +225,14 @@
       "tests": 588385,
       "testsLines": 12560,
       "reason": "C10: one coverage scope from the kit, services included; the files below the floor when they joined it are listed in src/parts/coverage-parts.ts until T4 closes them"
+    },
+    {
+      "on": "2026-12-11",
+      "src": 991955,
+      "srcLines": 24812,
+      "tests": 588604,
+      "testsLines": 12541,
+      "reason": "legal-notice into the kit (C3): the shared test is one kit file, this app's hosts and declarations its fixture"
     }
   ]
 }
