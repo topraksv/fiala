@@ -14,5 +14,5 @@
   // Deno's, with remote imports; a test imports what it runs of them.
   // Expo's generated types exist only where Expo has run. Expo CLI writes them
   // back into `include` and never reads `exclude`, so they are left out here.
-  "exclude": ["node_modules", "dist", "coverage", "supabase/functions", "expo-env.d.ts", ".expo"]
+  "exclude": ["node_modules", "dist", "dist-e2e", "coverage", "test-results", "playwright-report", "supabase/functions", "expo-env.d.ts", ".expo"]
 }
