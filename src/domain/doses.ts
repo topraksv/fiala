@@ -5,8 +5,11 @@
  * is at 08:00 wherever the phone is.
  */
 
-import type { DoseStatus } from "../parts/schema";
 import { localDay } from "./boxes";
+
+/** What became of a dose (F3.8); a dose nobody answered is none of these. */
+export const DOSE_STATUSES = ["taken", "skipped", "snoozed", "missed"] as const;
+export type DoseStatus = (typeof DOSE_STATUSES)[number];
 
 /** All seven weekdays, Monday's bit first. */
 export const EVERY_DAY = 127;

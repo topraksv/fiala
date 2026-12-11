@@ -10,6 +10,7 @@
 
 import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
+import { DOSE_STATUSES } from "../domain/doses";
 import { outbox, photos, syncColumns, syncDeadLetters, syncState } from "../kit/db/sync-tables";
 
 export { outbox, photos, syncDeadLetters, syncState };
@@ -296,10 +297,6 @@ export const dosePlans = sqliteTable("dose_plans", {
   /** Who planned it, stamped by the server; none until it is pushed, which is this device's own. */
   createdBy: text("created_by"),
 });
-
-/** What became of a dose (F3.8); a dose nobody answered is none of these. */
-export const DOSE_STATUSES = ["taken", "skipped", "snoozed", "missed"] as const;
-export type DoseStatus = (typeof DOSE_STATUSES)[number];
 
 /**
  * The answer to one dose of a plan, in the plan's cabinet. Its id is a hash

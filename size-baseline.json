@@ -1,8 +1,8 @@
 {
-  "src": 992157,
-  "srcLines": 24832,
-  "tests": 585249,
-  "testsLines": 12492,
+  "src": 992102,
+  "srcLines": 24830,
+  "tests": 588449,
+  "testsLines": 12565,
   "raised": [
     {
       "on": "2026-11-30",
@@ -201,6 +201,14 @@
       "tests": 585249,
       "testsLines": 12492,
       "reason": "C4 reminders in the kit (modernize item 3, owner decision 11): the parts seam, the tray clear and notifyNow; the mutation probe asked two pins of the switch"
+    },
+    {
+      "on": "2026-12-11",
+      "src": 992102,
+      "srcLines": 24830,
+      "tests": 588449,
+      "testsLines": 12565,
+      "reason": "C15 module graph in the kit (modernize item 3, owner decision 11): helix's cycle, domain-purity and route-leaf contract for every Expo member; it caught fiala's domain reading a type from the schema"
     }
   ]
 }

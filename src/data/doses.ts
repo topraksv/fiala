@@ -10,8 +10,8 @@ import { uuidv7 } from "uuidv7";
 import { getSqliteAsync } from "../kit/db/client";
 import { deterministicId, naturalKeys } from "../db/ids";
 import { deleteRows, editRow, findLiveRow, findRow, fromDbShape, nowIso, writeRows, writeUndoable, type RowSnapshot, type RowsWritten, type RowWrite } from "../kit/db/mutations";
-import type { DoseStatus, PackageUnit } from "../parts/schema";
-import { isTime, SNOOZE_MINUTES, TIMES_MAX, type DoseAnswer, type PlanFacts } from "../domain/doses";
+import type { PackageUnit } from "../parts/schema";
+import { isTime, SNOOZE_MINUTES, TIMES_MAX, type DoseAnswer, type DoseStatus, type PlanFacts } from "../domain/doses";
 import { inLiveCabinet } from "./cabinet";
 
 export interface DosePlanFields {

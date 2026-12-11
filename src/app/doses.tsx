@@ -18,9 +18,8 @@ import Plus from "lucide-react-native/icons/plus";
 
 import type { CabinetDosePlan, ReadDoseAnswer } from "../data/doses";
 import { useDoseAnswers, useDosePlans, useHouseholds, usePeople } from "../data/hooks";
-import type { DoseStatus } from "../parts/schema";
 import { formatDay, localDay } from "../domain/boxes";
-import { dosesOfDay, shiftDay, weekdayOf, type DayDose } from "../domain/doses";
+import { dosesOfDay, shiftDay, weekdayOf, type DayDose, type DoseStatus } from "../domain/doses";
 import { tr } from "../i18n/tr";
 import { Body, Button, Card, ChoiceTile, EmptyState, IconButton, ListRow, ReadFailed, rowsOf, Screen, SectionHeader, useTileColumns } from "../ui/components";
 import { answerWithUndo, doseAmount, PlanRows } from "../ui/doses";
