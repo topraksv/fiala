@@ -340,6 +340,36 @@
       "measuredOn": "73333fd7d328b5144869860fe4259222cee01217",
       "measuredDate": "2026-10-23"
     },
+    "src/kit/services/reminder-switch.ts": {
+      "score": 100,
+      "killed": 7,
+      "timeout": 0,
+      "survived": 0,
+      "noCoverage": 0,
+      "cost": 24,
+      "measuredOn": "297cebee62be7ac63b914081f3d13890264bcb5a",
+      "measuredDate": "2026-12-11"
+    },
+    "src/kit/services/reminders.native.ts": {
+      "score": 100,
+      "killed": 97,
+      "timeout": 0,
+      "survived": 0,
+      "noCoverage": 0,
+      "cost": 402,
+      "measuredOn": "297cebee62be7ac63b914081f3d13890264bcb5a",
+      "measuredDate": "2026-12-11"
+    },
+    "src/kit/services/reminders.ts": {
+      "score": 100,
+      "killed": 6,
+      "timeout": 0,
+      "survived": 0,
+      "noCoverage": 0,
+      "cost": 60,
+      "measuredOn": "297cebee62be7ac63b914081f3d13890264bcb5a",
+      "measuredDate": "2026-12-11"
+    },
     "src/kit/services/share.ts": {
       "score": 100,
       "killed": 25,
@@ -512,33 +542,13 @@
     },
     "src/services/reminder-preferences.ts": {
       "score": 100,
-      "killed": 37,
+      "killed": 56,
       "timeout": 0,
       "survived": 0,
       "noCoverage": 0,
-      "cost": 631,
-      "measuredOn": "73333fd7d328b5144869860fe4259222cee01217",
-      "measuredDate": "2026-10-23"
-    },
-    "src/services/reminders.native.ts": {
-      "score": 100,
-      "killed": 87,
-      "timeout": 0,
-      "survived": 0,
-      "noCoverage": 0,
-      "cost": 913,
-      "measuredOn": "73333fd7d328b5144869860fe4259222cee01217",
-      "measuredDate": "2026-10-23"
-    },
-    "src/services/reminders.ts": {
-      "score": 100,
-      "killed": 4,
-      "timeout": 0,
-      "survived": 0,
-      "noCoverage": 0,
-      "cost": 60,
-      "measuredOn": "73333fd7d328b5144869860fe4259222cee01217",
-      "measuredDate": "2026-10-23"
+      "cost": 328,
+      "measuredOn": "297cebee62be7ac63b914081f3d13890264bcb5a",
+      "measuredDate": "2026-12-11"
     },
     "src/sync/documents.ts": {
       "score": 100,
