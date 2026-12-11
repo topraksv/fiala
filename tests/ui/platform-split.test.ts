@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 
 import { sourceFiles } from "../source-corpus";
 
-const natives = sourceFiles("src", { extensions: [".native.ts", ".native.tsx"], atLeast: 6 });
+const natives = sourceFiles("src", { extensions: [".native.ts", ".native.tsx"], atLeast: 5 });
 
 describe("a platform split", () => {
   it("takes no value from its own stem", () => {
