@@ -25,6 +25,7 @@ vi.mock("../../src/data/doses", () => ({
 
 const { REMINDER_PARTS } = await import("../../src/parts/reminder-parts");
 const { REMINDER_DEFAULTS, readDoseRinging, readNoticesSeenAt, readReminderPreferences, saveDoseRinging, saveNoticesSeenAt, saveReminderHour, saveReminderMuted, saveReminderNames } = await import("../../src/services/reminder-preferences");
+const { saveRemindersOn } = await import("../../src/kit/services/reminder-switch");
 const { localDay } = await import("../../src/domain/boxes");
 const { shiftDay } = await import("../../src/domain/doses");
 
@@ -85,6 +86,8 @@ describe("what the person chose", () => {
     expect(REMINDER_DEFAULTS).toEqual({ on: false, names: false, hour: 9, muted: [] });
     await saveReminderNames(true);
     await saveReminderHour(12);
+    await saveRemindersOn(true);
+    expect(await readReminderPreferences()).toEqual({ on: true, names: true, hour: 12, muted: [] });
     const { SESSION_PARTS } = await import("../../src/parts/session-parts");
     for (const forget of SESSION_PARTS.forget) await forget();
     expect(await readReminderPreferences()).toEqual(REMINDER_DEFAULTS);
