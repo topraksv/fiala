@@ -1,10 +1,7 @@
 /**
- * A screen that throws while drawing would otherwise
- * unmount the whole tree to a blank page with no way back. This catches it and
- * shows a themed screen whose retry mounts the routes again. It sits inside
- * the theme so the fallback wears the palette. Nothing leaves the device:
- * The app collects no crash reports (`docs/PRIVACY.md`), so the error reaches the
- * console only in development.
+ * A screen that throws while drawing would unmount the whole tree to a blank page with no way back. This shows a
+ * themed screen (it sits inside the theme) whose retry mounts the routes again. No crash report leaves the device
+ * (`docs/PRIVACY.md`): the error reaches the console in development only.
  */
 
 import { Component, type ReactNode } from "react";
@@ -16,17 +13,17 @@ import { Button, EmptyState } from "../../ui/components";
 
 /** `onShown` is told once the fallback is laid out: the launch screen leaves for it as it would for the routes. */
 export class ErrorBoundary extends Component<{ children: ReactNode; onShown?: () => void }, { failed: boolean }> {
-  state = { failed: false };
+  override state = { failed: false };
 
   static getDerivedStateFromError() {
     return { failed: true };
   }
 
-  componentDidCatch(error: unknown, info: { componentStack?: string | null }) {
+  override componentDidCatch(error: unknown, info: { componentStack?: string | null }) {
     if (__DEV__) console.error("error-boundary", error, info.componentStack);
   }
 
-  render() {
+  override render() {
     if (!this.state.failed) return this.props.children;
     return (
       <View accessibilityRole="alert" accessibilityLiveRegion="assertive" style={{ flex: 1 }} onLayout={this.props.onShown}>
