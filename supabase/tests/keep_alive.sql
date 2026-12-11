@@ -1,4 +1,4 @@
--- The heartbeat (migration 1): `keepalive.yml` writes it with the service-role
+-- The heartbeat: `keepalive.yml` writes it with the service-role
 -- key, and no client role may touch it.
 begin;
 

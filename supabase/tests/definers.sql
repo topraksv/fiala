@@ -1,4 +1,4 @@
--- The definers behind invokers (migration 1): what PostgREST exposes runs as
+-- The definers behind invokers: what PostgREST exposes runs as
 -- its caller. A definer a client role can execute belongs in `definers`,
 -- behind an invoker of the same name.
 begin;

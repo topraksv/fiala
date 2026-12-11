@@ -1,4 +1,4 @@
--- Feedback's send limit (migration 1): five an hour and twenty a day for an
+-- Feedback's send limit: five an hour and twenty a day for an
 -- account, ten a day between everyone signed out, and a ledger no client reads.
 begin;
 
