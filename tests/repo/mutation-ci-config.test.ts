@@ -62,7 +62,7 @@ describe("mutation scope", () => {
 
   // Every directory with logic; never what carries none.
   it("mutates storage, sync, sign-in and services, never what has nothing to mutate", () => {
-    for (const file of ["src/domain/items.ts", "src/data/items.ts", "src/kit/db/mutations.ts", "src/sync/engine.ts", "src/kit/auth/session.ts", "src/services/reminders.native.ts"]) {
+    for (const file of ["src/domain/items.ts", "src/data/items.ts", "src/kit/db/mutations.ts", "src/sync/engine.ts", "src/kit/auth/session.ts", "src/kit/services/reminders.native.ts"]) {
       expect(isMutationScoped(file), file).toBe(true);
     }
     for (const file of ["src/parts/schema.ts", "src/kit/db/sync-tables.ts", "src/db/migrations/migrations.js", "src/kit/db/expo-sqlite.server.js", "src/kit/sync/realtime-absent.js", "src/data/hooks.ts", "src/ui/theme.ts", "src/app/index.tsx"]) {

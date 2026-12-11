@@ -21,7 +21,7 @@ import { tr } from "../../i18n/tr";
 import { APP } from "../../parts/identity";
 import { SESSION_PARTS } from "../../parts/session-parts";
 import { kv } from "../services/kv";
-import { cancelReminders } from "../../services/reminders";
+import { cancelReminders } from "../services/reminders";
 import { flushOutbox, startSyncSession, stopSyncSession } from "../../sync/engine";
 import { createRecoveryClient, getSupabase, subscribeSupabaseAuthEvents } from "../sync/supabase";
 import { purgeOwnPhotos, unsentPhotoCount } from "../sync/photos";

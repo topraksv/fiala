@@ -24,7 +24,7 @@ import { partOfDay } from "../../kit/domain/dates";
 import { tr } from "../../i18n/tr";
 import { REMINDER_DEFAULTS, REMINDER_HOURS, readReminderPreferences, saveReminderHour, saveReminderMuted, saveReminderNames, type ReminderPreferences } from "../../services/reminder-preferences";
 import { REMINDER_GROUPS, type ReminderGroup } from "../../domain/reminders";
-import { disableReminders, enableReminders, remindersAvailable, replanReminders } from "../../services/reminders";
+import { disableReminders, enableReminders, remindersAvailable, replanReminders } from "../../kit/services/reminders";
 import { forgetPlace, readLocationOn, readPlace, saveLocationOn } from "../../services/guide";
 import { kv } from "../../kit/services/kv";
 import { isSupabaseConfigured } from "../../kit/sync/supabase";

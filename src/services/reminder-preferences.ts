@@ -10,9 +10,10 @@
 
 import { REMINDER_GROUPS, REMINDER_HOUR, type ReminderGroup } from "../domain/reminders";
 import { kv } from "../kit/services/kv";
+import { REMINDERS_KEY } from "../kit/services/reminder-switch";
 
 const KEYS = {
-  on: "fiala.reminders.on",
+  on: REMINDERS_KEY,
   names: "fiala.reminders.names",
   hour: "fiala.reminders.hour",
   muted: "fiala.reminders.muted",
@@ -50,10 +51,6 @@ export async function readReminderPreferences(): Promise<ReminderPreferences> {
     hour: REMINDER_HOURS.find((offered) => String(offered) === hour) ?? REMINDER_HOUR,
     muted: (Object.keys(REMINDER_GROUPS) as ReminderGroup[]).filter((group) => muted?.split(",").includes(group)),
   };
-}
-
-export function saveRemindersOn(on: boolean): Promise<void> {
-  return kv.set(KEYS.on, String(on));
 }
 
 export function saveReminderNames(names: boolean): Promise<void> {

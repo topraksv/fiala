@@ -11,13 +11,12 @@ import LockKeyhole from "lucide-react-native/icons/lock-keyhole";
 
 import { useHouseholds } from "../data/hooks";
 import { tr } from "../i18n/tr";
-import { followReminderTaps, remindersAvailable, replanReminders } from "../services/reminders";
+import { followReminderTaps, remindersAvailable, replanReminders } from "../kit/services/reminders";
 import { useAppLock } from "../ui/app-lock";
 import { Button, EmptyState } from "../ui/components";
 
 export { useNavigationAcrossLock } from "../ui/app-lock";
 
-/** Nothing wraps the routes here. */
 export function RootFrame({ children }: { children: ReactNode }) {
   return children;
 }
@@ -33,7 +32,6 @@ export function LockScreen({ unlock, background }: { unlock: () => Promise<unkno
   );
 }
 
-/** The routes only an account opens. */
 export const SIGNED_IN_ROUTES = [
   "(tabs)",
   "sync-issues",

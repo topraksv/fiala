@@ -1,8 +1,8 @@
 {
-  "src": 991017,
-  "srcLines": 24811,
-  "tests": 583060,
-  "testsLines": 12453,
+  "src": 992157,
+  "srcLines": 24832,
+  "tests": 584958,
+  "testsLines": 12489,
   "raised": [
     {
       "on": "2026-11-30",
@@ -185,6 +185,14 @@
       "tests": 583060,
       "testsLines": 12453,
       "reason": "100% logic coverage (owner decision 4, modernize 2026-12-08): branches no test reached"
+    },
+    {
+      "on": "2026-12-11",
+      "src": 992157,
+      "srcLines": 24832,
+      "tests": 584958,
+      "testsLines": 12489,
+      "reason": "C4 reminders in the kit (modernize item 3, owner decision 11): the parts seam, the tray clear and notifyNow; family-wide unique src 15861 -> 11419, tests 29970 -> 24319"
     }
   ]
 }

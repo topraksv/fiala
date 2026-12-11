@@ -81,7 +81,7 @@ vi.mock("../../src/kit/services/kv", () => {
     },
   };
 });
-vi.mock("../../src/services/reminders", () => ({ cancelReminders: async () => void device.cancelled++ }));
+vi.mock("../../src/kit/services/reminders", () => ({ cancelReminders: async () => void device.cancelled++ }));
 // Stand-ins for the member's own parts; each member tests its real ones beside this.
 const parts = vi.hoisted(() => ({ unsent: 0, calls: [] as string[] }));
 vi.mock("../../src/parts/session-parts", () => ({
