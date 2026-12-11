@@ -553,7 +553,7 @@ function hexValue(token: string): number | null {
 function hexToString(token: string): string {
   const digits = token.replace(/[<>\s]/g, "");
   let out = "";
-  for (let index = 0; index + 4 <= digits.length; index += 4) out += String.fromCharCode(Number.parseInt(digits.slice(index, index + 4), 16));
+  for (let index = 0; index + 3 <= digits.length; index += 4) out += String.fromCharCode(Number.parseInt(digits.slice(index, index + 4), 16));
   return out;
 }
 
