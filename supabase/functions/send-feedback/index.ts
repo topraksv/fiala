@@ -1,12 +1,12 @@
 /**
- * Mails a feedback report to the owner (SPEC 4.1). Server-side because the
+ * Mails a feedback report to the owner. Server-side because the
  * mail password must never reach a client, and the Supabase origin is already
  * in the CSP `connect-src`. It re-checks every rule `src/kit/domain/feedback.ts` states.
  */
 
 import { feedbackSubject } from "./subject.ts";
 // Exact versions: the frozen deno.lock checks bytes, the version picks which.
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.117.2";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.120.0";
 import nodemailer from "npm:nodemailer@9.1.1";
 
 /** Port 465 because Edge Functions refuse 25 and 587. Gmail rewrites a foreign

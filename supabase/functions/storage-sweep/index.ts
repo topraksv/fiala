@@ -8,7 +8,7 @@
  */
 
 // Exact version: the frozen deno.lock checks bytes, the version picks which.
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.116.0";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.120.0";
 
 /** The SQL returns at most this many a call; a run stops after this many calls. */
 const ROUNDS = 20;
