@@ -13,8 +13,9 @@
 # and measuring from `github.event.before` handed its unpublished changes to a
 # follow-up that could not see them.
 #
-# The EXPO_PUBLIC_* values are client-side keys: they ship inside the JS bundle
-# by design (same values as .env), so they are safe here. The service role key
+# The EXPO_PUBLIC_* values are client-side keys, read from the repository's
+# variables (`gh variable set`): they ship inside the JS bundle by design (same
+# values as .env), and a blank one fails `bundle:check`. The service role key
 # is NOT used in this workflow — it lives only in the keepalive secret. The
 # browser suite's export blanks them (`scripts/export-e2e-web.mjs`).
 name: ci
@@ -43,8 +44,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  EXPO_PUBLIC_SUPABASE_URL: https://xadmlgiudcozuiijjbhx.supabase.co
-  EXPO_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_hmReySpqSScnfc_lAesTxA_LTrx9q77
+  EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+  EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
 
 jobs:
   classify:
@@ -58,6 +59,7 @@ jobs:
       base: ${{ steps.base.outputs.sha }}
       mutation_base: ${{ steps.base.outputs.mutation }}
       mutation_shards: ${{ steps.shards.outputs.list }}
+      e2e_matrix: ${{ steps.e2e.outputs.matrix }}
       full_gate: ${{ steps.raw.outputs.full_gate }}
       run_web_build: ${{ steps.route.outputs.run_web_build }}
       run_e2e: ${{ steps.raw.outputs.run_e2e }}
@@ -141,6 +143,16 @@ jobs:
           list=$(node --input-type=module -e 'const { default: config } = await import("./stryker.ci.config.mjs"); console.log(JSON.stringify(Array.from({ length: Math.min(6, Math.max(1, config.mutate.length)) }, (_, i) => i + 1)))')
           echo "list=$list" >> "$GITHUB_OUTPUT"
           echo "mutation shards: $list"
+      # A suite too long for one runner sets the repository variable
+      # E2E_CHROMIUM_SHARDS; the rows are dealt here so each index runs once.
+      - id: e2e
+        name: Deal the browser suite over its runners
+        env:
+          SHARDS: ${{ vars.E2E_CHROMIUM_SHARDS || 1 }}
+        run: |
+          set -euo pipefail
+          rows=$(jq -nc --argjson n "$SHARDS" '[range(1; $n + 1) | {project: "chromium", browser: "chromium", shard: "\(.)/\($n)"}] + [{project: "firefox-critical", browser: "firefox", shard: "1/1"}]')
+          echo "matrix=$rows" >> "$GITHUB_OUTPUT"
       - id: route
         name: Apply an explicit manual target override
         env:
@@ -384,7 +396,7 @@ jobs:
   # The whole suite on every push that can change what it renders, never a
   # subset: a subset leaves the rest to a nightly that reports after the deploy.
   e2e:
-    needs: e2e-build
+    needs: [classify, e2e-build]
     name: e2e (${{ matrix.project }} ${{ matrix.shard }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -393,9 +405,7 @@ jobs:
       # One row per runner. Firefox runs the `@cross-browser` tests on a runner
       # of its own: dealt with the rest, they all landed on the last shard.
       matrix:
-        include:
-          - { project: chromium, browser: chromium, shard: 1/1 }
-          - { project: firefox-critical, browser: firefox, shard: 1/1 }
+        include: ${{ fromJSON(needs.classify.outputs.e2e_matrix) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
