@@ -6,7 +6,7 @@ const calls = vi.hoisted(() => [] as string[]);
 const taps = vi.hoisted(() => ({ last: null as unknown, cleared: 0, listener: null as ((response: unknown) => void) | null, removed: 0 }));
 const phone = vi.hoisted(() => ({
   os: "android",
-  ios: 0,
+  ios: 0 as number | null,
   granted: true,
   planFails: false,
   planned: [] as (string | null)[],
@@ -24,7 +24,7 @@ vi.mock("expo-notifications", () => ({
   IosAuthorizationStatus: { AUTHORIZED: 2, PROVISIONAL: 3, EPHEMERAL: 4 },
   setNotificationHandler: (handler: typeof phone.handler) => void (phone.handler = handler),
   setNotificationChannelAsync: async (...channel: unknown[]) => void phone.channels.push(channel),
-  getPermissionsAsync: async () => ({ granted: phone.granted, ios: { status: phone.ios } }),
+  getPermissionsAsync: async () => ({ granted: phone.granted, ios: phone.ios == null ? undefined : { status: phone.ios } }),
   requestPermissionsAsync: async () => {
     calls.push("ask");
     return { granted: phone.granted };
@@ -85,7 +85,7 @@ describe("reminders on the phone", () => {
     phone.granted = false;
     expect(await enableReminders("me")).toBe(false);
     expect(calls).toEqual(["ask", ...CLEARED]);
-    expect(phone.stored.get(REMINDERS_KEY)).toBe("false");
+    expect(phone.stored.get(`${APP}.reminders.on`), "the key every app wrote before the kit owned it").toBe("false");
     calls.length = 0;
     phone.granted = true;
     expect(await enableReminders("me")).toBe(true);
@@ -101,7 +101,7 @@ describe("reminders on the phone", () => {
   it("on iOS, take an allowed, provisional or passing answer, keep the trigger off a channel, and make none", async () => {
     phone.os = "ios";
     await saveRemindersOn(true);
-    for (const [ios, allowed] of [[2, true], [3, true], [4, true], [1, false], [0, false]] as const) {
+    for (const [ios, allowed] of [[2, true], [3, true], [4, true], [1, false], [0, false], [null, false]] as const) {
       phone.ios = ios;
       phone.granted = !allowed;
       expect(await remindersAllowed()).toBe(allowed);
