@@ -10,6 +10,7 @@
  * identifier, some keep the leading FNC1 as a GS, and some lose the GS that
  * ends a variable field. Each is tolerated; the order of the fields is free.
  */
+import { daysBetweenISO, todayISO } from "../kit/domain/dates";
 
 export interface BoxCode {
   /** Always 14 digits, so a box's barcode and its karekod name one product. */
@@ -166,15 +167,11 @@ export function formatDay(day: string): string {
   return `${date}.${month}.${year}`;
 }
 
-/** Today on the device's own calendar, as `YYYY-MM-DD`: an expiry is a local day. */
-export function localDay(now: Date = new Date()): string {
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-}
+/** Today on the device's own calendar: an expiry is a local day. */
+export const localDay = todayISO;
 
-/** Days from `today` to `day`, both `YYYY-MM-DD`; negative once it has passed. */
-export function daysUntil(day: string, today: string): number {
-  return Math.round((Date.parse(`${day}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
-}
+/** Days from `today` to `day`; negative once it has passed. */
+export const daysUntil = (day: string, today: string): number => daysBetweenISO(today, day);
 
 /** How near a box's expiry is: within `SOON_DAYS` is soon, the day itself still good. */
 export const SOON_DAYS = 30;

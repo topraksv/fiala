@@ -5,6 +5,7 @@
  * is at 08:00 wherever the phone is.
  */
 
+import { addDaysISO } from "../kit/domain/dates";
 import { localDay } from "./boxes";
 
 /** What became of a dose (F3.8); a dose nobody answered is none of these. */
@@ -53,11 +54,7 @@ const dateOf = (day: string, time = "00:00") => {
 export const weekdayOf = (day: string) => 1 << ((dateOf(day).getDay() + 6) % 7);
 
 /** The local day `days` after `day`. */
-export function shiftDay(day: string, days: number): string {
-  const date = dateOf(day);
-  date.setDate(date.getDate() + days);
-  return localDay(date);
-}
+export const shiftDay = addDaysISO;
 
 /** Whether a plan is being taken on a local day, whatever its weekdays: begun, not ended, not paused. */
 export function runsOn(plan: Pick<PlanFacts, "startsOn" | "endsOn" | "paused">, day: string): boolean {

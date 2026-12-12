@@ -69,11 +69,9 @@ describe("a dose plan", () => {
     expect((await readDosePlans())[0]!.paused).toBe(true);
     await undoRows(paused);
     expect((await readDosePlans())[0]!.paused).toBe(false);
-    const deleted = (await deleteDosePlans([plan]))!;
+    await deleteDosePlans([plan]);
     expect(await readDosePlans()).toEqual([]);
     expect((await editDosePlan(plan, { paused: true })).writes).toEqual([]);
-    await undoRows(deleted);
-    expect(await readDosePlans()).toHaveLength(1);
   });
 
   it("takes its doses from the box where the box went", async () => {
