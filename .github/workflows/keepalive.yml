@@ -1,8 +1,9 @@
 # Supabase's free plan pauses a project whose database saw little activity over
 # seven days; its documentation puts the bar at "a few user requests to the
 # database each day". The heartbeat used to run every third day, two requests a
-# run, and two of the family's projects paused under it. It now runs three
-# times a day and makes four database requests each time.
+# run, and two of the family's projects paused under it. It now asks for three
+# runs a day (GitHub delivers one or two) and makes four database requests
+# each time.
 #
 # Only status codes are echoed: a response body would put PostgREST output into
 # a public Actions log. A paused project's host no longer resolves, so that
