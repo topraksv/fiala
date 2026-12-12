@@ -40,4 +40,20 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   return (defaultResolveRequest ?? context.resolveRequest)(context, moduleName, platform);
 };
 
+/**
+ * Module ids counted per environment. Expo's one counter is shared by the server render and the client bundle,
+ * which an export serialises in parallel: whichever came first took the short ids, so one tree's web entry
+ * moved ~800 bytes between exports and the release budget measured a race.
+ */
+config.serializer.createModuleIdFactory = () => {
+  const byEnvironment = new Map();
+  return (modulePath, context) => {
+    const environment = context?.environment ?? "client";
+    if (!byEnvironment.has(environment)) byEnvironment.set(environment, new Map());
+    const ids = byEnvironment.get(environment);
+    if (!ids.has(modulePath)) ids.set(modulePath, ids.size);
+    return ids.get(modulePath);
+  };
+};
+
 module.exports = config;
