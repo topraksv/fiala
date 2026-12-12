@@ -56,7 +56,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: github/codeql-action/init@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
+      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           languages: javascript-typescript
           # `security-and-quality` also reports maintainability queries, which
@@ -68,7 +68,7 @@ jobs:
               - tests/fixtures
       # No build step: CodeQL extracts JS/TS directly from source. Running the
       # Expo web export here would only duplicate the `web-build` job's work.
-      - uses: github/codeql-action/analyze@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
+      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           category: "/language:javascript-typescript"
 
@@ -85,7 +85,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: pipx run zizmor==1.30.1 --format=github .github/
+      - run: pipx run zizmor==1.33.1 --format=github .github/
         env:
           GH_TOKEN: ${{ github.token }}
 
@@ -96,7 +96,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
       # No `npm ci`, and so no `cache: npm`: the audit resolves from
@@ -136,7 +136,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -144,4 +144,4 @@ jobs:
       # Node 22 ships npm 10, whose attestation verifier does not understand
       # the current Playwright provenance bundle. Keep the verifier version
       # explicit so the gate does not change with the runner image.
-      - run: npx --yes npm@12.0.2 audit signatures
+      - run: npx --yes npm@12.2.3 audit signatures

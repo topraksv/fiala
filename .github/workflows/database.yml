@@ -31,7 +31,7 @@ concurrency:
 # actions only, and a refused action fails before any log says why. Pinned, so
 # a scheduled run turns red only for a reason of ours.
 env:
-  SUPABASE: npx --yes supabase@3.0.0
+  SUPABASE: npx --yes supabase@3.6.0
 
 jobs:
   rls:
