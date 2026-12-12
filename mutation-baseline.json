@@ -222,12 +222,12 @@
     },
     "src/kit/domain/dates.ts": {
       "score": 100,
-      "killed": 100,
+      "killed": 101,
       "timeout": 0,
       "survived": 0,
       "noCoverage": 0,
-      "cost": 315,
-      "measuredOn": "5835bf8683a09ddf753c5afc4d88da4ed13a4a01",
+      "cost": 319,
+      "measuredOn": "b4e8ab48dab57920877f9dc734baf2787966bd0b",
       "measuredDate": "2026-12-12"
     },
     "src/kit/domain/feedback.ts": {

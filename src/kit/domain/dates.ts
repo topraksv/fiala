@@ -40,14 +40,17 @@ export function monthCells(key: MonthKey): (ISODate | null)[] {
   return [...Array<null>(lead).fill(null), ...Array.from({ length: daysIn(year, month) }, (_, at) => `${key}-${pad(at + 1)}`)];
 }
 
-/** Whole days from `a` to `b`, measured at noon so a clock change moves nothing. */
+/** Day arithmetic runs at noon UTC, so a clock change moves nothing. */
+const noon = (date: ISODate) => new Date(`${date}T12:00:00Z`);
+
+/** Whole days from `a` to `b`. */
 export function daysBetweenISO(a: ISODate, b: ISODate): number {
-  return Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000);
+  return Math.round((+noon(b) - +noon(a)) / 86_400_000);
 }
 
-/** The day `delta` days from `date`, at noon so a clock change moves nothing. */
+/** The day `delta` days from `date`. */
 export function addDaysISO(date: ISODate, delta: number): ISODate {
-  const d = new Date(`${date}T12:00:00Z`);
+  const d = noon(date);
   d.setUTCDate(d.getUTCDate() + delta);
   return d.toISOString().slice(0, 10);
 }
