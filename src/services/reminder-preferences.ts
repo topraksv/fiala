@@ -10,7 +10,7 @@
 
 import { REMINDER_GROUPS, REMINDER_HOUR, type ReminderGroup } from "../domain/reminders";
 import { kv } from "../kit/services/kv";
-import { REMINDERS_KEY } from "../kit/services/reminder-switch";
+import { readRemindersOn, REMINDERS_KEY } from "../kit/services/reminder-switch";
 
 const KEYS = {
   on: REMINDERS_KEY,
@@ -29,7 +29,7 @@ export async function forgetReminderPreferences(): Promise<void> {
   await Promise.all(Object.values(KEYS).map((key) => kv.remove(key)));
 }
 
-/** The hours offered: early, the default morning, midday, evening and night. */
+/** The hours offered: early, default morning, midday, evening and night. */
 export const REMINDER_HOURS = [7, REMINDER_HOUR, 12, 18, 21] as const;
 
 export interface ReminderPreferences {
@@ -42,11 +42,11 @@ export interface ReminderPreferences {
 /** Off, unnamed, in the morning, nothing silenced: what a phone starts with. */
 export const REMINDER_DEFAULTS: ReminderPreferences = { on: false, names: false, hour: REMINDER_HOUR, muted: [] };
 
-/** Read defensively: an hour not offered is the default, and an unknown or repeated group is dropped. */
+/** Read defensively: an hour not offered is the default, an unknown or repeated group dropped. */
 export async function readReminderPreferences(): Promise<ReminderPreferences> {
-  const [on, names, hour, muted] = await Promise.all([kv.get(KEYS.on), kv.get(KEYS.names), kv.get(KEYS.hour), kv.get(KEYS.muted)]);
+  const [on, names, hour, muted] = await Promise.all([readRemindersOn(), kv.get(KEYS.names), kv.get(KEYS.hour), kv.get(KEYS.muted)]);
   return {
-    on: on === "true",
+    on,
     names: names === "true",
     hour: REMINDER_HOURS.find((offered) => String(offered) === hour) ?? REMINDER_HOUR,
     muted: (Object.keys(REMINDER_GROUPS) as ReminderGroup[]).filter((group) => muted?.split(",").includes(group)),
