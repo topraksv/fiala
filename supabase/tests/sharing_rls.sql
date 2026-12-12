@@ -6,7 +6,7 @@ begin;
 set local role postgres;
 set local search_path = extensions, public, pg_catalog;
 
-select extensions.plan(63);
+select extensions.plan(64);
 
 -- SQLSTATE, not message text, under whichever role is active.
 create function pg_temp.exec_sqlstate(command text)
@@ -222,6 +222,11 @@ select is(
     ('c0000000-0000-7000-8000-00000000000c', 'a4000000-0000-7000-8000-00000000000a', 'a1000000-0000-7000-8000-00000000000a', 'tablet')$$),
   '42501',
   'but adds nothing'
+);
+select is(
+  pg_temp.exec_sqlstate($$update public.cabinet_members set seen_at = 'infinity' where user_id = auth.uid()$$),
+  '23514',
+  'nor marks a time no device can read, which would stop every member''s pull'
 );
 update public.products set note = 'X' where id = 'a1000000-0000-7000-8000-00000000000a';
 set local role postgres;
