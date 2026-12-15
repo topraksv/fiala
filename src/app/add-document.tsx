@@ -107,7 +107,7 @@ export default function AddDocumentScreen() {
   const sources: (readonly [LucideIcon, string, Take])[] = [
     ...(Platform.OS === "web"
       ? [[ImagePlus, tr.documents.image, () => photoFile("library")] as const]
-      : [[Camera, tr.documents.camera, () => photoFile("camera")] as const, [ImagePlus, tr.documents.library, () => photoFile("library")] as const]),
+      : [[Camera, tr.photos.camera, () => photoFile("camera")] as const, [ImagePlus, tr.photos.library, () => photoFile("library")] as const]),
     [FileText, tr.documents.pdf, pdfFile],
   ];
 

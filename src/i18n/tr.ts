@@ -50,9 +50,7 @@ export const tr = {
     /** A box by the name it was given, else its medicine's and strength. */
     boxName: (product: { name: string; strength?: string | null }, box: { nickname: string | null }) => box.nickname ?? tr.common.joined(product.name, product.strength ?? undefined),
   },
-  a11y: {
-    ...shared.a11y,
-  },
+  a11y: shared.a11y,
   errors: {
     ...shared.errors,
     bootFailedTitle: "Fiala açılamadı",
@@ -63,9 +61,7 @@ export const tr = {
     appCrashedHint: "Fiala bu ekranı gösteremedi. Yeniden dene; sorun sürerse uygulamayı kapatıp aç.",
   },
   /** Leaving a form with a draft that was not saved. */
-  forms: {
-    ...shared.forms,
-  },
+  forms: shared.forms,
   tabs: {
     ...shared.tabs,
     status: "Durum",
@@ -435,8 +431,6 @@ export const tr = {
     archivedTile: "Arşivdekiler",
     kindSection: "Türü",
     fileSection: "Dosya",
-    camera: "Fotoğraf çek",
-    library: "Galeriden seç",
     image: "Görsel seç",
     pdf: "PDF seç",
     pdfOf: (size: string) => `PDF, ${size}`,
