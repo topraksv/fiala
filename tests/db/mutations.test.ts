@@ -14,12 +14,13 @@ vi.mock("../../src/kit/db/client", async () => {
   return sqliteClientMock(() => harness.db!);
 });
 
-const { deleteRows, editRow, findRow, fromDbShape, nowIso, onLocalWrite, pendingOutboxCount, readLiveRow, resetLocalWorkspace, undoRows, writeRows } = await import("../../src/kit/db/mutations");
-const { migratedDatabase } = await import("../helpers");
+const { deleteRows, editRow, findRow, fromDbShape, nowIso, onLocalWrite, pendingOutboxCount, readLiveRow, resetLocalWorkspace, undoRows, writeRowBatches, writeRows, writeUndoable } = await import("../../src/kit/db/mutations");
+const { migratedDatabase, OWNER } = await import("../helpers");
+const { shapeWrite } = await import("../../src/parts/write-parts");
 
 const ID = "019f6bba-2c65-7ea8-a6c9-96d891155e01";
 const OTHER = "019f6bba-2c65-7ea8-a6c9-96d891155e02";
-const put = (id: string, value: string, over: Record<string, unknown> = {}) => writeRows([{ table: "settings", row: { id, key: `k${id.slice(-2)}`, value, ...over } }]);
+const put = (id: string, value: string, over: Record<string, unknown> = {}) => writeRows([{ table: "settings", row: { ...OWNER, id, key: `k${id.slice(-2)}`, value, ...over } }]);
 const stored = (id: string) => harness.db!.prepare("SELECT * FROM settings WHERE id = ?").get(id) as Record<string, unknown> | undefined;
 const queued = () => harness.db!.prepare("SELECT row_id, payload FROM outbox ORDER BY id").all() as { row_id: string; payload: string }[];
 
@@ -37,15 +38,47 @@ describe("writeRows", () => {
     expect(JSON.parse(queued()[0]!.payload)).toMatchObject({ id: ID, key: "k01", value: "1" });
   });
 
-  it("keeps a row's age through an edit", async () => {
+  it("keeps a row's age through an edit, and sends the age a write names where the app lets it", async () => {
     await put(ID, "1", { createdAt: "2026-01-01T00:00:00.000Z" });
     await put(ID, "2");
     expect(stored(ID)).toMatchObject({ value: "2", created_at: "2026-01-01T00:00:00.000Z" });
+    expect(JSON.parse(queued().at(-1)!.payload).created_at, "an edit is no fresh row").toBe("2026-01-01T00:00:00.000Z");
+    const before = stored(ID)!;
+    await put(ID, "3", { createdAt: "2026-02-01T00:00:00.000Z" });
+    expect(stored(ID)?.created_at).toBe("2026-01-01T00:00:00.000Z");
+    const named = shapeWrite("settings", { createdAt: "2026-02-01T00:00:00.000Z" }, before as never).createdAt;
+    expect(JSON.parse(queued().at(-1)!.payload).created_at, "a row made afresh on purpose, or the age the app keeps").toBe(named);
+  });
+
+  it("reads a large write a chunk at a time, and a row written twice in it lands on itself", async () => {
+    const ids = Array.from({ length: 401 }, (_, n) => `${ID.slice(0, -3)}${String(n).padStart(3, "0")}`);
+    const rows = (deletedAt: string | null) => ids.map((id) => ({ table: "settings" as const, row: { ...OWNER, id, key: `k${id}`, value: "1", deletedAt } }));
+    const reads: number[] = [];
+    const prepare = harness.db!.prepare.bind(harness.db!);
+    vi.spyOn(harness.db!, "prepare").mockImplementation((sql: string) => {
+      if (sql.startsWith("SELECT * FROM settings WHERE id IN")) reads.push(sql.split("?").length - 1);
+      return prepare(sql);
+    });
+    await writeRows(rows(null).slice(0, 400));
+    await writeRows([...rows(nowIso()), rows(null)[400]!]);
+    expect(reads).toEqual([400, 400, 1]);
+    expect(stored(ids[0]!)?.tombstone_version).toBe(1);
+    expect(stored(ids[400]!), "deleted, then back").toMatchObject({ deleted_at: null, tombstone_version: 1 });
+  });
+
+  it("stores nothing when a later batch or the check after them refuses", async () => {
+    await expect(writeRowBatches([[{ table: "settings", row: { ...OWNER, id: ID, key: "a", value: "1" } }], [{ table: "settings", row: { ...OWNER, id: "", key: "b", value: "2" } }]])).rejects.toThrow(/id is invalid/);
+    await expect(writeRows([{ table: "settings", row: { ...OWNER, id: ID, key: "a", value: "1" } }], { after: async () => {
+      expect(stored(ID), "the check sees what was written").toBeDefined();
+      throw new Error("refused");
+    } })).rejects.toThrow("refused");
+    expect(stored(ID)).toBeUndefined();
+    expect(await pendingOutboxCount()).toBe(0);
   });
 
   it("refuses a row with no usable id, and stores none of the batch", async () => {
-    await expect(writeRows([{ table: "settings", row: { id: ID, key: "a", value: "1" } }, { table: "settings", row: { id: "", key: "b", value: "2" } }])).rejects.toThrow(/id is invalid/);
-    await expect(writeRows([{ table: "settings", row: { id: 5, key: "c", value: "3" } }])).rejects.toThrow(/id is invalid/);
+    await expect(writeRows([{ table: "settings", row: { ...OWNER, id: ID, key: "a", value: "1" } }, { table: "settings", row: { ...OWNER, id: "", key: "b", value: "2" } }])).rejects.toThrow(/id is invalid/);
+    await expect(writeRows([{ table: "settings", row: { ...OWNER, id: 5, key: "c", value: "3" } }])).rejects.toThrow(/id is invalid/);
     expect(stored(ID)).toBeUndefined();
     expect(await pendingOutboxCount()).toBe(0);
   });
@@ -145,6 +178,10 @@ describe("deleting and undoing", () => {
     await undoRows(written);
     expect(stored(ID)).toMatchObject({ deleted_at: null, value: "1" });
     expect(stored(OTHER)).toMatchObject({ deleted_at: null, value: "2" });
+
+    const made = await writeUndoable(async () => [{ table: "settings", row: { ...OWNER, id: "019f6bba-2c65-7ea8-a6c9-96d891155e05", key: "k05", value: "5" } }]);
+    await undoRows(made);
+    expect(stored("019f6bba-2c65-7ea8-a6c9-96d891155e05")?.deleted_at, "a row the write made goes").not.toBeNull();
   });
 
   it("says there was nothing to delete when every row was already gone", async () => {
@@ -165,6 +202,22 @@ describe("deleting and undoing", () => {
     const written = (await deleteRows("settings", [ID]))!;
     harness.db!.exec("DELETE FROM settings");
     await expect(undoRows(written)).rejects.toThrow(/has changed since/);
+  });
+});
+
+describe("a member whose rows name their owner", () => {
+  it("refuses a write over another owner's row, and stores none of it", async () => {
+    vi.resetModules();
+    vi.doMock("../../src/parts/write-parts", async (original) => ({ ...await original<object>(), OWNER_COLUMN: "key" }));
+    try {
+      const owned = await import("../../src/kit/db/mutations");
+      await owned.writeRows([{ table: "settings", row: { ...OWNER, id: ID, key: "a", value: "1" } }]);
+      await owned.writeRows([{ table: "settings", row: { ...OWNER, id: ID, key: "a", value: "2" } }]);
+      await expect(owned.writeRows([{ table: "settings", row: { ...OWNER, id: ID, key: "b", value: "3" } }])).rejects.toThrow(/ownership conflict in settings/);
+      expect(stored(ID)).toMatchObject({ key: "a", value: "2" });
+    } finally {
+      vi.doUnmock("../../src/parts/write-parts");
+    }
   });
 });
 

@@ -14,7 +14,7 @@ import { getTableColumns } from "drizzle-orm";
 import type { SQLiteBindValue } from "expo-sqlite";
 import { getSqliteAsync, withTransaction } from "./client";
 import { SYNCED_TABLES, type SyncedTableName } from "../../parts/schema";
-import { asStored, ASKS_THE_PERSON, LOCAL_TABLES, SERVER_STAMPED, shapeWrite, unmade } from "../../parts/write-parts";
+import { asStored, ASKS_THE_PERSON, LOCAL_TABLES, OWNER_COLUMN, SERVER_STAMPED, shapeWrite, unmade } from "../../parts/write-parts";
 
 export interface RowWrite {
   table: SyncedTableName;
@@ -82,7 +82,9 @@ function upsertSql(table: SyncedTableName, dbRow: Record<string, unknown>): { sq
     .map((key) => `${key} = excluded.${key}`)
     .join(", ");
   return {
-    sql: `INSERT INTO ${table} (${keys.join(", ")}) VALUES (${keys.map(() => "?").join(", ")}) ON CONFLICT(id) DO UPDATE SET ${updates}`,
+    // A screen held across an account switch would otherwise turn the other
+    // account's row under the same id into this one's.
+    sql: `INSERT INTO ${table} (${keys.join(", ")}) VALUES (${keys.map(() => "?").join(", ")}) ON CONFLICT(id) DO UPDATE SET ${updates}${OWNER_COLUMN ? ` WHERE ${table}.${OWNER_COLUMN} = excluded.${OWNER_COLUMN}` : ""}`,
     args: keys.map((key) => dbRow[key] as SQLiteBindValue),
   };
 }
@@ -97,49 +99,102 @@ export function onLocalWrite(listener: () => void): void {
   localWriteListener = listener;
 }
 
+/** Rows are read a chunk at a time: on the web each read is a round trip to the SQLite worker. */
+const READ_CHUNK = 400;
+
+async function storedRows(sqlite: Awaited<ReturnType<typeof getSqliteAsync>>, batch: readonly RowWrite[]): Promise<Map<string, ExistingRow>> {
+  const byTable = new Map<SyncedTableName, Set<string>>();
+  for (const { table, row } of batch) {
+    if (typeof row.id !== "string" || row.id === "") throw new Error(`Write row id is invalid in ${table}`);
+    byTable.set(table, (byTable.get(table) ?? new Set()).add(row.id));
+  }
+  const stored = new Map<string, ExistingRow>();
+  for (const [table, set] of byTable) {
+    const ids = [...set];
+    for (let at = 0; at < ids.length; at += READ_CHUNK) {
+      const chunk = ids.slice(at, at + READ_CHUNK);
+      const rows = await sqlite.getAllAsync<ExistingRow & { id: string }>(`SELECT * FROM ${table} WHERE id IN (${chunk.map(() => "?").join(", ")})`, chunk);
+      for (const row of rows) stored.set(`${table}\u0000${row.id}`, row);
+    }
+  }
+  return stored;
+}
+
+/** The row as stored and sent: what the write names, over what this layer and the app stamp. */
+function storedWrite(table: SyncedTableName, row: Record<string, unknown>, existing: ExistingRow | null, timestamp: string): Record<string, unknown> {
+  const deletedAt = "deletedAt" in row ? ((row.deletedAt as string | null | undefined) ?? null) : (existing?.deleted_at ?? null);
+  const requestedVersion = Number.isSafeInteger(row.tombstoneVersion) && Number(row.tombstoneVersion) >= 0
+    ? Number(row.tombstoneVersion)
+    : 0;
+  const shaped = shapeWrite(table, { ...row, deletedAt }, existing);
+  return toDbShape(table, {
+    ...shaped,
+    // Stored locally it never changes; this is what the event carries. A write
+    // that names one makes the row afresh on purpose (FAMILY "A row made afresh
+    // over a live one keeps the values its write leaves empty"); one naming none is an edit.
+    createdAt: shaped.createdAt ?? existing?.created_at ?? timestamp,
+    updatedAt: timestamp,
+    deletedAt,
+    tombstoneVersion: resolveTombstoneVersion(
+      existing ? { deletedAt: existing.deleted_at, tombstoneVersion: existing.tombstone_version } : null,
+      deletedAt,
+      requestedVersion,
+    ),
+  });
+}
+
 /**
  * Upsert each row and queue its outbox event, all in one transaction. A write
  * that depends on what is stored passes a function: it reads inside the same
  * transaction, so no other local write can land between its read and the
  * commit, and it refuses by throwing.
  */
-export async function writeRows(writes: readonly RowWrite[] | (() => Promise<readonly RowWrite[]>)): Promise<void> {
+export function writeRows(writes: readonly RowWrite[] | (() => Promise<readonly RowWrite[]>), options: { after?: () => Promise<void> } = {}): Promise<void> {
+  return writeRowBatches((async function* () {
+    yield typeof writes === "function" ? await writes() : writes;
+  })(), options);
+}
+
+/**
+ * `writeRows` over batches taken one at a time, so a restore never holds a
+ * second whole copy of what it writes. `after` checks what was written, inside
+ * the transaction: its throw stores nothing.
+ */
+export async function writeRowBatches(
+  batches: Iterable<readonly RowWrite[]> | AsyncIterable<readonly RowWrite[]>,
+  { after }: { after?: () => Promise<void> } = {},
+): Promise<void> {
   const sqlite = await getSqliteAsync();
   let queued = 0;
   await withTransaction(async () => {
-    for (const { table, row } of typeof writes === "function" ? await writes() : writes) {
-      queued += 1;
-      const id = row.id;
-      if (typeof id !== "string" || id === "") throw new Error(`Write row id is invalid in ${table}`);
-      const existing = await sqlite.getFirstAsync<ExistingRow>(`SELECT * FROM ${table} WHERE id = ?`, [id]);
-      const timestamp = nowIso();
-      const deletedAt = "deletedAt" in row ? ((row.deletedAt as string | null | undefined) ?? null) : (existing?.deleted_at ?? null);
-      const requestedVersion = Number.isSafeInteger(row.tombstoneVersion) && Number(row.tombstoneVersion) >= 0
-        ? Number(row.tombstoneVersion)
-        : 0;
-      const dbRow = toDbShape(table, {
-        ...shapeWrite(table, { ...row, deletedAt }, existing),
-        createdAt: row.createdAt ?? timestamp,
-        updatedAt: timestamp,
-        deletedAt,
-        tombstoneVersion: resolveTombstoneVersion(
-          existing ? { deletedAt: existing.deleted_at, tombstoneVersion: existing.tombstone_version } : null,
-          deletedAt,
-          requestedVersion,
-        ),
-      });
-      const { sql, args } = upsertSql(table, dbRow);
-      await sqlite.runAsync(sql, args);
-      // The same row written twice in one millisecond shares a key; the newer
-      // payload replaces the older, or the stale one would be pushed and echoed
-      // back over the edit. The table is in the key because the index is global.
-      await sqlite.runAsync(
-        `INSERT INTO outbox (table_name, row_id, op, payload, idempotency_key, created_at)
-         VALUES (?, ?, 'upsert', ?, ?, ?)
-         ON CONFLICT(idempotency_key) DO UPDATE SET payload = excluded.payload, created_at = excluded.created_at`,
-        [table, id, JSON.stringify(dbRow), `${table}:${id}:${timestamp}`, timestamp],
-      );
+    for await (const batch of batches) {
+      const stored = await storedRows(sqlite, batch);
+      for (const { table, row } of batch) {
+        queued += 1;
+        const id = row.id as string;
+        const key = `${table}\u0000${id}`;
+        const existing = stored.get(key) ?? null;
+        const timestamp = nowIso();
+        const dbRow = storedWrite(table, row, existing, timestamp);
+        const { sql, args } = upsertSql(table, dbRow);
+        const { changes } = await sqlite.runAsync(sql, args);
+        if (OWNER_COLUMN && changes !== 1) throw new Error(`Write ownership conflict in ${table}`);
+        // The same row written twice in one millisecond shares a key; the newer
+        // payload replaces the older, or the stale one would be pushed and echoed
+        // back over the edit. The table is in the key because the index is global.
+        await sqlite.runAsync(
+          `INSERT INTO outbox (table_name, row_id, op, payload, idempotency_key, created_at)
+           VALUES (?, ?, 'upsert', ?, ?, ?)
+           ON CONFLICT(idempotency_key) DO UPDATE SET payload = excluded.payload, created_at = excluded.created_at`,
+          [table, id, JSON.stringify(dbRow), `${table}:${id}:${timestamp}`, timestamp],
+        );
+        // A later write of the same row in this batch lands on this one. Its
+        // `created_at` is what was sent, not what SQLite kept, so a later event
+        // still carries a row made afresh as fresh.
+        stored.set(key, dbRow as ExistingRow);
+      }
     }
+    await after?.();
   });
   if (queued > 0) localWriteListener?.();
 }

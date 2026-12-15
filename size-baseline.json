@@ -1,8 +1,8 @@
 {
-  "src": 995860,
-  "srcLines": 24905,
-  "tests": 596485,
-  "testsLines": 12731,
+  "src": 998224,
+  "srcLines": 24958,
+  "tests": 599604,
+  "testsLines": 12782,
   "raised": [
     {
       "on": "2026-11-30",
@@ -305,6 +305,14 @@
       "tests": 596485,
       "testsLines": 12731,
       "reason": "Helix stage 2, step 16: the database client asks src/parts/db-parts.ts how a corrupt copy is replaced (Helix sets it aside); two kit test cases that Helix's suite held"
+    },
+    {
+      "on": "2026-12-15",
+      "src": 998224,
+      "srcLines": 24958,
+      "tests": 599604,
+      "testsLines": 12782,
+      "reason": "Helix stage 2, step 14: the write layer reads stored rows a chunk at a time, takes batches and a check after them, sends the stored age for an edit that names none, and refuses another owner's row where the app names one (Helix); its test grows to hold each"
     }
   ]
 }

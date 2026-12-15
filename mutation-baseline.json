@@ -211,14 +211,14 @@
       "measuredDate": "2026-10-24"
     },
     "src/kit/db/mutations.ts": {
-      "score": 95.81,
-      "killed": 158,
+      "score": 96.5,
+      "killed": 191,
       "timeout": 2,
       "survived": 7,
       "noCoverage": 0,
-      "cost": 7274,
-      "measuredOn": "d56b352d69aca15592802ae74072b1c237175f2c",
-      "measuredDate": "2026-12-08"
+      "cost": 6130,
+      "measuredOn": "e6bd86fc68165c4e7a28c8c74b23c1a00a01af15",
+      "measuredDate": "2026-12-15"
     },
     "src/kit/domain/dates.ts": {
       "score": 100,

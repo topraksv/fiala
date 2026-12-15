@@ -21,6 +21,9 @@ export function migratedDatabase(): DatabaseSync {
   return db;
 }
 
+/** What a row needs beyond its own columns to be written here: nothing, as no row names its owner. */
+export const OWNER: Record<string, unknown> = {};
+
 type Bind = (string | number | null)[];
 
 /**
