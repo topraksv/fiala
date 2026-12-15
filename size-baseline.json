@@ -1,8 +1,8 @@
 {
   "src": 995537,
   "srcLines": 24901,
-  "tests": 595809,
-  "testsLines": 12717,
+  "tests": 596012,
+  "testsLines": 12723,
   "raised": [
     {
       "on": "2026-11-30",
@@ -289,6 +289,14 @@
       "tests": 595809,
       "testsLines": 12717,
       "reason": "Helix stage 2 step 12b: the sync tests' stand-in server core moves into the kit (tests/sync/cloud-core.ts), one copy for gital, fiala, the kit app and Helix's coming profile"
+    },
+    {
+      "on": "2026-12-15",
+      "src": 995537,
+      "srcLines": 24901,
+      "tests": 596012,
+      "testsLines": 12723,
+      "reason": "Helix stage 2 step 15: the kit's stand-in server answers .in(id), which Helix's generation read uses"
     }
   ]
 }

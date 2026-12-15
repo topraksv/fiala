@@ -14,7 +14,7 @@ export type Row = Record<string, unknown>;
 export type Failure = { message: string; code?: string; status?: number };
 export type Reply = { data: unknown; error: Failure | null };
 type Stored = { owner: string; bytes: Uint8Array; at: number };
-type Filter = { after?: { us: number; id: string }; from?: number; limit: number; eq?: [string, string][] };
+type Filter = { after?: { us: number; id: string }; from?: number; limit: number; eq?: [string, string][]; ids?: string[] };
 
 /**
  * A Storage bucket: the paths it takes, the types it takes, the tables whose
@@ -217,7 +217,8 @@ export class CloudCore {
       .filter(
         (row) =>
           this.visible(table, row, uid) &&
-          (filter.eq ?? []).every(([column, value]) => String(row[column]) === value),
+          (filter.eq ?? []).every(([column, value]) => String(row[column]) === value) &&
+          (filter.ids?.includes(String(row.id)) ?? true),
       )
       .map((row) => ({ row, us: micros(String(row.updated_at)) }))
       .filter(({ row, us }) =>
@@ -306,6 +307,11 @@ export class CloudCore {
           // A row by its key, to learn its generation; or a container's rows, for a member who has just joined.
           if (!cloud.keyColumns(table).includes(column) && column !== "id" && column !== cloud.container) throw new Error(`unexpected filter on ${column}`);
           filter.eq = [...(filter.eq ?? []), [column, String(value)]];
+          return builder;
+        },
+        in(column: string, values: unknown[]) {
+          if (column !== "id") throw new Error(`unexpected filter on ${column}`);
+          filter.ids = values.map(String);
           return builder;
         },
         limit(count: number) {
