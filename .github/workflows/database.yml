@@ -24,7 +24,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: database-${{ github.ref }}
+  # By event too: a schema push must not cancel the weekly image-drift run.
+  group: database-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 # From npm, not `supabase/setup-cli`: this repository allows GitHub-owned
@@ -41,9 +42,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Off: the dashboard, logs, image and edge runtimes, the pooler and the
-      # metadata API, none of which the suite reaches.
-      - run: $SUPABASE start -x studio,logflare,vector,imgproxy,edge-runtime,supavisor,postgres-meta
+      # Off: the dashboard, logs, image and edge runtimes, the pooler, the
+      # metadata API and the mail catcher, none of which the suite reaches (the
+      # mail port, taken on a runner, once failed the start).
+      - run: $SUPABASE start -x studio,logflare,vector,imgproxy,edge-runtime,supavisor,postgres-meta,mailpit
       # Before the assertions, so a schema fault reads as one rather than as a
       # page of failed tests. The `extensions` schema holds pgTAP's internals,
       # which the linter cannot resolve; `public` is what this repository owns.

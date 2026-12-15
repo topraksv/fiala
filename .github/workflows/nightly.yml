@@ -57,15 +57,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The script runs only under `import.meta.main`, which the runner's own Node may lack: then it prints nothing.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
       - name: Compare main with the newest green push run
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           head=$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)
-          answer=$(node scripts/check-published.mjs green --head "$head")
+          answer=$(node scripts/check-published.mjs green --head "$head") || { echo "$answer"; exit 1; }
           green=$(sed -n 's/^sha=//p' <<<"$answer")
           open=$(sed -n 's/^open=//p' <<<"$answer")
+          # No count is no answer: an empty one must not read as "nothing running".
+          [ -n "$open" ] || { echo "::error::check-published gave no open count: $answer"; exit 1; }
           if [ "$green" != "$head" ] && [ "$open" = "0" ]; then
             echo "::error::main is at $head and the newest green push run is at ${green:-nothing}; what changed since is on no surface"
             exit 1
