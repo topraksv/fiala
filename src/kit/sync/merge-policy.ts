@@ -1,7 +1,7 @@
 /**
  * Sync's selection rules, kept apart from I/O so every conflict edge is a unit
- * test. An outbox event carries no `user_id` to check: the device holds one
- * account's workspace and a list row is not scoped by a person.
+ * test. An app whose rows carry `user_id` passes the owner, and a row of anyone
+ * else's is refused; one whose rows are scoped by a list or a cabinet does not.
  */
 
 export interface OutboxEvent {
@@ -15,11 +15,11 @@ export interface ParsedOutboxEvent extends OutboxEvent {
 }
 
 export interface RejectedOutboxEvent extends OutboxEvent {
-  reason: "malformed_payload" | "invalid_row" | "refused";
+  reason: "malformed_payload" | "wrong_user" | "invalid_row" | "refused";
 }
 
 /** The newest event per row, and what could not be read at all. */
-export function classifyOutboxBatch(events: readonly OutboxEvent[]): {
+export function classifyOutboxBatch(events: readonly OutboxEvent[], owner?: string): {
   latestByRow: Map<string, ParsedOutboxEvent>;
   rejected: RejectedOutboxEvent[];
 } {
@@ -38,6 +38,10 @@ export function classifyOutboxBatch(events: readonly OutboxEvent[]): {
     }
     if (!row || typeof row !== "object" || Array.isArray(row) || (row as { id?: unknown }).id !== event.row_id) {
       rejected.push({ ...event, reason: "malformed_payload" });
+      continue;
+    }
+    if (owner !== undefined && (row as { user_id?: unknown }).user_id !== owner) {
+      rejected.push({ ...event, reason: "wrong_user" });
       continue;
     }
     latestByRow.set(event.row_id, { ...event, row: row as Record<string, unknown> });
@@ -76,6 +80,23 @@ const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
  */
 export function isUuidShaped(id: unknown): id is string {
   return typeof id === "string" && UUID_SHAPE.test(id);
+}
+
+/**
+ * Whether a pulled row replaced one the person could already see, to say so once. Stricter than
+ * `remoteWinsLww`: an equal `updated_at` is this device's own push coming back.
+ */
+export function remoteSupersededLocal(
+  localUpdatedAt: string | null,
+  remoteUpdatedAt: string,
+  localTombstoneVersion = 0,
+  remoteTombstoneVersion = 0,
+): boolean {
+  if (localUpdatedAt == null) return false;
+  if (remoteTombstoneVersion !== localTombstoneVersion) return remoteTombstoneVersion > localTombstoneVersion;
+  const remote = Date.parse(remoteUpdatedAt);
+  const local = Date.parse(localUpdatedAt);
+  return Number.isFinite(remote) && Number.isFinite(local) && remote > local;
 }
 
 /**

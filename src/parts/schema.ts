@@ -379,3 +379,6 @@ export const SERVER_KEYS: Record<SyncedTableName, readonly string[]> = {
   dose_plans: ["cabinet_id", "id"],
   dose_logs: ["cabinet_id", "id"],
 };
+
+/** The server's tables for the Supabase client's types; untyped here, as the app reads its rows through its own codecs. */
+export type Database = any;

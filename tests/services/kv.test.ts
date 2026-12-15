@@ -105,10 +105,13 @@ describe("on a phone", () => {
     expect(backing.size).toBe(0);
   });
 
-  it("lets a refused keychain write fail the caller", async () => {
+  it("lets a refused keychain read or write fail the caller", async () => {
     const { kv } = await load("ios");
     secure.setItemAsync.mockRejectedValueOnce(new Error("refused"));
     await expect(kv.set("app.theme", "dark")).rejects.toThrow("refused");
+    // A read turned into null would read as "no previous owner" and hand one account's rows to the next.
+    secure.getItemAsync.mockRejectedValueOnce(new Error("locked"));
+    await expect(kv.get("app.theme")).rejects.toThrow("locked");
   });
 });
 

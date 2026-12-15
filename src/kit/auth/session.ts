@@ -33,7 +33,7 @@ import { IDLE_BRAKE, isVerificationBlocked, recordVerificationFailure, recordVer
 /** The local copy emptied, and with it what was pulled into it: "nothing here" waits for the next pull (`pulledOnce`). */
 async function wipeWorkspace(): Promise<void> {
   await resetLocalWorkspace();
-  useSyncStatus.getState().set({ state: "idle", error: null, lastSyncAt: null });
+  useSyncStatus.getState().set({ state: "idle", error: null, lastSyncAt: null, remoteChangeAt: null });
 }
 
 /** The one account of a build with no Supabase, which runs on the device alone. */

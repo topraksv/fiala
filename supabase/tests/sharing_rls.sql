@@ -6,7 +6,7 @@ begin;
 set local role postgres;
 set local search_path = extensions, public, pg_catalog;
 
-select extensions.plan(64);
+select extensions.plan(67);
 
 -- SQLSTATE, not message text, under whichever role is active.
 create function pg_temp.exec_sqlstate(command text)
@@ -76,16 +76,37 @@ insert into storage.objects (bucket_id, name, owner_id) values
 select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000002', true);
 set local role authenticated;
 update public.products set deleted_at = now() where id = 'a2000000-0000-7000-8000-00000000000a';
+select is(
+  (select count(*) from storage.objects where name = 'e1000000-0000-7000-8000-00000000000e/full.jpg'),
+  0::bigint,
+  'a photo named only by a tombstone is read by nobody but its uploader (migration 28)'
+);
 update public.products set deleted_at = null, name = 'Majezik', photo_id = 'e1000000-0000-7000-8000-00000000000e', tombstone_version = 1
   where id = 'a2000000-0000-7000-8000-00000000000a';
+select is(
+  (select count(*) from storage.objects where name = 'e1000000-0000-7000-8000-00000000000e/full.jpg'),
+  1::bigint,
+  'and the undo shows it again'
+);
 set local role postgres;
 select is(
   (select name || ' ' || photo_id from public.products where id = 'a2000000-0000-7000-8000-00000000000a'),
   'Majezik e1000000-0000-7000-8000-00000000000e',
   'an editor''s undo of a deletion keeps the photo the owner sent'
 );
+set local role authenticated;
+-- A move writes the tombstone before the row naming the photo again.
+update public.products set deleted_at = now() where id = 'a2000000-0000-7000-8000-00000000000a';
+insert into public.products (cabinet_id, id, name, photo_id) values
+  ('c0000000-0000-7000-8000-00000000000c', 'a8000000-0000-7000-8000-00000000000a', 'Majezik', 'e1000000-0000-7000-8000-00000000000e');
+select is(
+  (select photo_id from public.products where id = 'a8000000-0000-7000-8000-00000000000a'),
+  'e1000000-0000-7000-8000-00000000000e'::uuid,
+  'and a member''s move keeps the photo, though only a tombstone names it'
+);
+set local role postgres;
 -- Gone again, so the counts below are the household's own.
-delete from public.products where id = 'a2000000-0000-7000-8000-00000000000a';
+delete from public.products where id in ('a2000000-0000-7000-8000-00000000000a', 'a8000000-0000-7000-8000-00000000000a');
 select set_config('storage.allow_delete_query', 'true', true);
 delete from storage.objects where name = 'e1000000-0000-7000-8000-00000000000e/full.jpg';
 select set_config('storage.allow_delete_query', 'false', true);

@@ -10,6 +10,7 @@ import { Platform } from "react-native";
 import * as SecureStore from "expo-secure-store";
 
 import { APP } from "../../parts/identity";
+import type { Database } from "../../parts/schema";
 import { createSecureChunkedStorage } from "./secure-chunked-storage";
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
@@ -18,13 +19,13 @@ const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
 /** False in a build without `.env`, which then runs on the device alone (`src/kit/auth/session.ts`). */
 export const isSupabaseConfigured = Boolean(url && anonKey);
 
-let client: SupabaseClient | null = null;
+let client: SupabaseClient<Database> | null = null;
 const listeners = new Set<(event: AuthChangeEvent, session: Session | null) => void>();
 
-export function getSupabase(): SupabaseClient | null {
+export function getSupabase(): SupabaseClient<Database> | null {
   if (!isSupabaseConfigured) return null;
   if (!client) {
-    client = createClient(url!, anonKey!, {
+    client = createClient<Database>(url!, anonKey!, {
       auth: {
         storage: Platform.OS === "web" ? undefined : createSecureChunkedStorage(SecureStore),
         autoRefreshToken: true,
@@ -65,9 +66,9 @@ export function subscribeSupabaseAuthEvents(listener: (event: AuthChangeEvent, s
  * session to every tab, so a reset beside a signed-in tab would hand that tab another account.
  * Implicit, so it needs no PKCE verifier; a reset code is redeemed here with `verifyOtp`.
  */
-export function createRecoveryClient(): SupabaseClient | null {
+export function createRecoveryClient(): SupabaseClient<Database> | null {
   if (!isSupabaseConfigured) return null;
-  return createClient(url!, anonKey!, {
+  return createClient<Database>(url!, anonKey!, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, flowType: "implicit", storageKey: `${APP}-password-recovery` },
   });
 }

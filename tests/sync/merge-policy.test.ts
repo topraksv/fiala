@@ -13,10 +13,11 @@ import {
   isUuidShaped,
   parsePullCursor,
   PULL_EPOCH,
+  remoteSupersededLocal,
   remoteWinsLww,
   shouldApplyServerAck,
 } from "../../src/kit/sync/merge-policy";
-import { classifyRefreshFailure, completedSyncState } from "../../src/kit/sync/status";
+import { classifyRefreshFailure, completedSyncState, pulledOnce } from "../../src/kit/sync/status";
 import { deterministicId } from "../../src/kit/db/ids";
 
 vi.mock("expo-crypto", async () => (await import("../helpers")).expoCryptoMock);
@@ -41,10 +42,27 @@ describe("the outbox batch", () => {
     ]);
   });
 
+  it("refuses another account's row when the app's rows carry an owner", () => {
+    const events = [
+      { id: 1, row_id: "a", payload: JSON.stringify({ id: "a", user_id: "u1" }) },
+      { id: 2, row_id: "b", payload: JSON.stringify({ id: "b", user_id: "u2" }) },
+    ];
+    const result = classifyOutboxBatch(events, "u1");
+    expect([...result.latestByRow.keys()]).toEqual(["a"]);
+    expect(result.rejected.map((event) => [event.id, event.reason])).toEqual([[2, "wrong_user"]]);
+  });
+
   it("does not apply an acknowledgement over a local edit queued meanwhile", () => {
     expect(shouldApplyServerAck(8, 9)).toBe(false);
     expect(shouldApplyServerAck(8, 8)).toBe(true);
     expect(shouldApplyServerAck(8, null)).toBe(true);
+  });
+
+  it("lets an empty screen say \"nothing here\" only once a pull has answered or failed", () => {
+    expect(pulledOnce({ state: "syncing", lastSyncAt: null })).toBe(false);
+    expect(pulledOnce({ state: "idle", lastSyncAt: "2026-07-01T10:00:00.000Z" })).toBe(true);
+    expect(pulledOnce({ state: "error", lastSyncAt: null })).toBe(true);
+    expect(pulledOnce({ state: "attention", lastSyncAt: null })).toBe(true);
   });
 
   it("reports a finished sync with refused records as needing attention", () => {
@@ -63,6 +81,16 @@ describe("last writer wins", () => {
     expect(remoteWinsLww("2099-01-01T00:00:00.000Z", stamp)).toBe(false);
     expect(remoteWinsLww(stamp, "not-a-date")).toBe(false);
     expect(remoteWinsLww(null, "not a date")).toBe(false);
+  });
+
+  it("tells a row another device replaced from this device's own push coming back", () => {
+    const at = "2026-07-01T10:00:00.000Z";
+    expect(remoteSupersededLocal(null, at)).toBe(false);
+    expect(remoteSupersededLocal(at, at)).toBe(false);
+    expect(remoteSupersededLocal(at, "2026-07-01T10:00:01.000Z")).toBe(true);
+    expect(remoteSupersededLocal(at, "not a time")).toBe(false);
+    expect(remoteSupersededLocal("2026-07-02T00:00:00.000Z", at, 0, 1)).toBe(true);
+    expect(remoteSupersededLocal(at, "2026-07-02T00:00:00.000Z", 1, 0)).toBe(false);
   });
 
   it("lets a delete generation outrank any clock", () => {

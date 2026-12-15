@@ -2,7 +2,8 @@
 
 import { create } from "zustand";
 
-type SyncState = "idle" | "syncing" | "attention" | "error";
+/** `unconfigured`: a build with no Supabase project, which syncs nothing and is not failing. */
+type SyncState = "idle" | "syncing" | "attention" | "error" | "unconfigured";
 
 /** A sync that finished with records the server would not take is not a healthy one. */
 export function completedSyncState(deadLetterCount: number): SyncState {
@@ -29,6 +30,8 @@ interface SyncStatusStore {
   state: SyncState;
   lastSyncAt: string | null;
   error: string | null;
+  /** When a pull last replaced rows this device already had, so the screen can say so once; reset with the account. */
+  remoteChangeAt: string | null;
   set: (patch: Partial<Omit<SyncStatusStore, "set">>) => void;
 }
 
@@ -36,6 +39,7 @@ export const useSyncStatus = create<SyncStatusStore>((set) => ({
   state: "idle",
   lastSyncAt: null,
   error: null,
+  remoteChangeAt: null,
   set: (patch) => set(patch),
 }));
 

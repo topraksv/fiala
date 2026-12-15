@@ -29,7 +29,11 @@ export class SessionEpoch {
     return this.userId;
   }
 
+  /** The same account again keeps its epoch: a token refresh must not cancel the run in flight. */
   start(userId: string): SessionEpochToken {
+    if (this.userId === userId && this.controller && !this.controller.signal.aborted) {
+      return { userId, epoch: this.epoch, signal: this.controller.signal };
+    }
     this.controller?.abort();
     this.epoch += 1;
     this.userId = userId;
@@ -55,10 +59,30 @@ export class SessionEpoch {
     if (!this.isCurrent(token)) throw new SessionEpochCancelledError();
   }
 
-  stop(): void {
+  /** With an account, stops only that account's session: a late sign-out of A must not end B's. */
+  stop(userId?: string): void {
+    if (userId && this.userId !== userId) return;
     this.controller?.abort();
     this.controller = null;
     this.userId = null;
     this.epoch += 1;
+  }
+}
+
+/** Runs a task under the account's current epoch; a task the epoch outlived answers undefined, not its result. */
+export async function runSessionEpochTask<T>(
+  epoch: SessionEpoch,
+  userId: string,
+  task: (signal: AbortSignal) => Promise<T>,
+): Promise<T | undefined> {
+  const token = epoch.capture(userId);
+  if (!token) return undefined;
+  try {
+    const result = await task(token.signal);
+    epoch.assertCurrent(token);
+    return result;
+  } catch (error) {
+    if (error instanceof SessionEpochCancelledError || token.signal.aborted || !epoch.isCurrent(token)) return undefined;
+    throw error;
   }
 }

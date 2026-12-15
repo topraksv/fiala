@@ -253,6 +253,7 @@ export const shared = {
     syncing: "Eşitleniyor…",
     attention: "Bazı kayıtlar bekliyor",
     error: "Eşitleme bekliyor",
+    unconfigured: "Yalnız bu cihaz",
     lastSync: (iso: string) => `Son eşitleme: ${dateTimeLabel(iso)}`,
     errGeneric: "Şu an eşitlenemedi; birazdan kendiliğinden yeniden denenecek.",
     errQuarantined: "Bazı kayıtları sunucu kabul etmedi; yalnızca bu cihazda duruyorlar, hiçbiri silinmedi.",

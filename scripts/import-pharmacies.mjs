@@ -12,11 +12,20 @@
  * source, and the table is the derived database that licence describes.
  * Rows a newer load no longer carries are dropped after the new ones land,
  * and a load far smaller than the last stops before anything is dropped.
+ * Public Overpass servers fail for days at a time (12.12.2026: every known one
+ * answered 504 or had lost its database), so the job runs daily, loads when the
+ * list is a week old, and fails only when it is two: a stale list is the alarm,
+ * a busy server is not.
  *
  *   SUPABASE_URL=… SUPABASE_SERVICE_ROLE_KEY=… node scripts/import-pharmacies.mjs
  */
 
-const ENDPOINTS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"];
+const ENDPOINTS = [
+  "https://overpass-api.de/api/interpreter",
+  "https://overpass.private.coffee/api/interpreter",
+  "https://overpass.kumi.systems/api/interpreter",
+];
+const DAY = 864e5;
 const AGENT = "fiala-pharmacies (+https://github.com/topraksv/fiala)";
 const BATCH = 1000;
 /** 25,365 on 24.10.2026: fewer than this is a failed answer, not a week's change. */
@@ -113,11 +122,20 @@ async function main() {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!base || !key) throw new Error("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required");
   const seenOn = new Date().toISOString().slice(0, 10);
-  const rows = pharmacyRows(await overpass(PROVINCES), await overpass(DISTRICTS), seenOn);
-  if (rows.length < MIN_ROWS) throw new Error(`OpenStreetMap gave ${rows.length} pharmacies; nothing was changed`);
-
   const table = `${base}/rest/v1/pharmacies`;
   const headers = { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
+  const [last] = await (await fetchOk(`${table}?select=seen_on&order=seen_on.desc&limit=1`, { headers })).json();
+  const age = last ? (Date.parse(seenOn) - Date.parse(last.seen_on)) / DAY : Infinity;
+  if (age < 6) return console.log(`pharmacies: loaded on ${last.seen_on}, nothing to do`);
+  let rows;
+  try {
+    rows = pharmacyRows(await overpass(PROVINCES), await overpass(DISTRICTS), seenOn);
+  } catch (error) {
+    if (age >= 14) throw error;
+    return console.log(`::warning::Overpass unavailable (${reason(error)}); the list of ${last.seen_on} stays`);
+  }
+  if (rows.length < MIN_ROWS) throw new Error(`OpenStreetMap gave ${rows.length} pharmacies; nothing was changed`);
+
   for (let at = 0; at < rows.length; at += BATCH) {
     await fetchOk(`${table}?on_conflict=id`, {
       method: "POST",
