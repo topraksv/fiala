@@ -1,20 +1,27 @@
 /**
  * The engine's shared core over a stand-in PostgREST: a batch is taken whole,
  * or sent row by row once refused, and an answer that does not match what was
- * sent stops the push; what waited aside is sent once per version.
+ * sent stops the push; what waited aside is sent once per version; a local
+ * write starts a sync while a session is open.
  */
 
 import type { DatabaseSync } from "node:sqlite";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const harness = vi.hoisted(() => ({ db: null as DatabaseSync | null, version: undefined as string | undefined }));
+const harness = vi.hoisted(() => ({ db: null as DatabaseSync | null, version: undefined as string | undefined, client: null as unknown, wrote: () => {} }));
 
 vi.mock("../../src/kit/db/client", async () => {
   const { sqliteClientMock } = await import("../helpers");
   return sqliteClientMock(() => harness.db!);
 });
-vi.mock("../../src/kit/sync/supabase", () => ({ getSupabase: () => null }));
+vi.mock("../../src/kit/sync/supabase", () => ({ getSupabase: () => harness.client }));
+vi.mock("../../src/kit/db/mutations", async (original) => ({
+  ...(await original<typeof import("../../src/kit/db/mutations")>()),
+  onLocalWrite: (listener: () => void) => {
+    harness.wrote = listener;
+  },
+}));
 vi.mock("../../src/kit/services/kv", () => ({ kv: { get: async () => null, set: async () => {}, remove: async () => {} } }));
 vi.mock("expo-constants", () => ({
   default: {
@@ -101,5 +108,32 @@ describe("what waited aside", () => {
     expect(await asideBeforeUpdate(), "a new version looks again").toEqual([]);
     await retryAside([]);
     expect(harness.db!.prepare("SELECT table_name FROM sync_state").all(), "the old mark goes").toEqual([{ table_name: "retried:2.0.0" }]);
+  });
+});
+
+describe("the scheduler", () => {
+  it("syncs 1.5 s after a local write, and only while a session is open", async () => {
+    harness.db = migratedDatabase();
+    sessionEpoch.stop();
+    harness.client = { auth: { getSession: async () => ({ data: { session: { user: { id: "me" } } }, error: null }) } };
+    const { scheduler } = await import("../../src/kit/sync/scheduler");
+    const push = vi.fn(async () => {});
+    const { startSyncSession, stopSyncSession } = scheduler({ push, pull: async () => {}, settle: async () => {} });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      harness.wrote();
+      await vi.advanceTimersByTimeAsync(1500);
+      expect(push, "no session").not.toHaveBeenCalled();
+      startSyncSession("me");
+      harness.wrote();
+      await vi.advanceTimersByTimeAsync(1499);
+      expect(push).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      await vi.waitFor(() => expect(push).toHaveBeenCalledOnce());
+    } finally {
+      await stopSyncSession();
+      vi.useRealTimers();
+      harness.client = null;
+    }
   });
 });

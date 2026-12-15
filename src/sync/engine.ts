@@ -14,56 +14,28 @@
 
 import { type SyncedTableName, UNPULLED } from "../parts/schema";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { SessionEpochCancelledError, type SessionEpochToken } from "../kit/sync/session-epoch";
+import type { SessionEpochToken } from "../kit/sync/session-epoch";
 import { getSqliteAsync, withTransaction } from "../kit/db/client";
 import { cursorIsAtServerHead, isUuidShaped, parsePullCursor, type PullCursor } from "../kit/sync/merge-policy";
-import { fetchMissingPhotos, rememberRefused, sendPendingPhotos, sweepUnnamedPhotos } from "../kit/sync/photos";
-import { nowIso, onLocalWrite } from "../kit/db/mutations";
+import { fetchMissingPhotos, rememberRefused, sweepUnnamedPhotos } from "../kit/sync/photos";
+import { nowIso } from "../kit/db/mutations";
 import { forgetOffers, listOffers, useOffers } from "./sharing";
 import { retryDeadLetter } from "../kit/sync/dead-letters";
 import { readHouseholds, writes } from "../data/cabinet";
 import { settleDoseMoves } from "../data/doses";
 import { ASKS_THE_PERSON } from "../parts/write-parts";
-import { classifyRefreshFailure, completedSyncState, useSyncStatus } from "../kit/sync/status";
-import { getSupabase } from "../kit/sync/supabase";
 import { sendPendingDocuments, sweepUnnamedDocuments } from "./documents";
-import { tr } from "../i18n/tr";
-import { prefetch, pullTable, pushTable, FROM_START, type LocalDatabase, PURGE_AFTER_MS, SWEEP_LIMIT, type ServerHead, SessionMismatchError, TABLES, asideBeforeUpdate, assertActive, assertSessionIs, friendlySyncError, isAuthError, retryAside, sessionEpoch, tryRefreshSession } from "../kit/sync/engine";
+import { prefetch, pullTable, pushTable, FROM_START, type LocalDatabase, PURGE_AFTER_MS, SWEEP_LIMIT, type ServerHead, TABLES, assertActive } from "../kit/sync/engine";
+import { scheduler } from "../kit/sync/scheduler";
 import { SETTLE } from "../parts/sync-parts";
 
 export * from "../kit/sync/engine";
 
-let rerunRequestedFor: string | null = null;
-let debounceTimer: ReturnType<typeof setTimeout> | undefined;
-let retryTimer: ReturnType<typeof setTimeout> | undefined;
-let retryAttempt = 0;
-/** The run under way; runs never overlap. */
-let inFlight: Promise<boolean> | null = null;
 /** Set when the server has no `sync_cursors()`, until the session ends. */
 let changeProbeUnavailable = false;
 
-function clearScheduledSync(): void {
-  clearTimeout(debounceTimer);
-  clearTimeout(retryTimer);
-  retryAttempt = 0;
-  rerunRequestedFor = null;
-}
-
-async function pushOutbox(supabase: SupabaseClient, userId: string, token: SessionEpochToken): Promise<void> {
-  // A write committed after a parent table was passed would reach the server
-  // before its parent and be refused for it, so the push takes only what was
-  // queued when it began.
-  const ceiling = (await (await getSqliteAsync()).getFirstAsync<{ id: number | null }>("SELECT MAX(id) AS id FROM outbox"))?.id ?? 0;
+async function pushOutbox(supabase: SupabaseClient, userId: string, token: SessionEpochToken, ceiling: number): Promise<void> {
   for (const table of TABLES) await pushTable(supabase, table, userId, ceiling, token);
-  // A photo whose row went up without it — passed over, or retried from
-  // "Bekleyen Kayıtlar" — has no outbox event left to carry it. No row waits
-  // on it here, so Storage being down does not stop the pull; the photo stays
-  // unsent and counted until a later run.
-  try {
-    await sendPendingPhotos(supabase, token.signal);
-  } catch (error) {
-    if (error instanceof SessionEpochCancelledError) throw error;
-  }
 }
 
 /**
@@ -262,29 +234,12 @@ async function settlePulledDoses(userId: string): Promise<void> {
   await sqlite.runAsync("DELETE FROM sync_state WHERE table_name LIKE ?", [`${SETTLE}%`]);
 }
 
-async function deadLetterCount(): Promise<number> {
-  const sqlite = await getSqliteAsync();
-  return (await sqlite.getFirstAsync<{ n: number }>(`SELECT COUNT(*) AS n FROM sync_dead_letters WHERE ${ASKS_THE_PERSON}`))!.n;
-}
-
-async function runSync(userId: string, token: SessionEpochToken, allowRefresh: boolean): Promise<boolean> {
-  const status = useSyncStatus.getState();
-  const supabase = getSupabase();
-  // Only a signed-in account starts a session, and only a configured build signs in.
-  if (!supabase) return true;
-  status.set({ state: "syncing" });
-  try {
-    // A relaunch empties the marks of refused files; the row's notice (F7.10) rests on them. Before the network, so offline too.
-    await rememberRefused();
-    await assertSessionIs(supabase, userId);
-    const aside = await asideBeforeUpdate();
-    await pushOutbox(supabase, userId, token);
-    await pullAll(supabase, userId, token);
-    if (aside) {
-      await retryAside(aside);
-      // Only what was requeued: a write made during this pass waits for the rerun it asked for.
-      if (aside.length > 0) await pushOutbox(supabase, userId, token);
-    }
+export const { flushOutbox, scheduleSync, startSyncSession, stopSyncSession, syncNow } = scheduler({
+  // A relaunch empties the marks of refused files; the row's notice (F7.10) rests on them.
+  begin: rememberRefused,
+  push: pushOutbox,
+  pull: pullAll,
+  async settle(supabase, userId, token) {
     await followMemberships(supabase, userId, token);
     assertActive(token);
     await settlePulledDoses(userId);
@@ -293,111 +248,13 @@ async function runSync(userId: string, token: SessionEpochToken, allowRefresh: b
     await sweepUnnamedPhotos(supabase, token.signal);
     await sendPendingDocuments(supabase, token.signal);
     await sweepUnnamedDocuments(supabase, token.signal);
-    assertActive(token);
-    const state = completedSyncState(await deadLetterCount());
-    retryAttempt = 0;
-    status.set({ state, lastSyncAt: nowIso(), error: null });
-    return true;
-  } catch (error) {
-    if (error instanceof SessionEpochCancelledError || !sessionEpoch.isCurrent(token)) return false;
-    if (error instanceof SessionMismatchError) {
-      // A retry would meet the same session; a sign-in is what changes it.
-      status.set({ state: "error", error: tr.sync.errReauth });
-      return false;
-    }
-    const raw = String(error);
-    let message = friendlySyncError(raw);
-    if (isAuthError(raw)) {
-      // Once, then a sign-in: a token refused straight after renewing will be refused again.
-      const outcome = allowRefresh ? await tryRefreshSession(supabase).catch(classifyRefreshFailure) : "expired";
-      if (!sessionEpoch.isCurrent(token)) return false;
-      if (outcome === "refreshed") {
-        status.set({ state: "syncing" });
-        clearTimeout(retryTimer);
-        retryTimer = setTimeout(() => void syncNow(userId, false), 0);
-        return false;
-      }
-      if (outcome === "expired") {
-        // Retrying cannot bring back a refresh token that is gone; a sign-in can.
-        status.set({ state: "error", error: tr.sync.errReauth });
-        return false;
-      }
-      message = tr.sync.errNetwork;
-    }
-    status.set({ state: "error", error: message });
-    // 5 s, 10 s, 20 s… at most five minutes.
-    const delay = Math.min(5000 * 2 ** retryAttempt, 300_000);
-    retryAttempt += 1;
-    clearTimeout(retryTimer);
-    retryTimer = setTimeout(() => void syncNow(userId), delay);
-    return false;
-  }
-}
-
-/** Open sync for the signed-in account; only `src/kit/auth/session.ts` calls it. */
-export function startSyncSession(userId: string): void {
-  sessionEpoch.start(userId);
-  changeProbeUnavailable = false;
-  membershipsSweptFor = null;
-  clearScheduledSync();
-}
-
-/** End the session's sync and wait until its run has let go of the database. */
-export async function stopSyncSession(): Promise<void> {
-  sessionEpoch.stop();
-  forgetOffers();
-  clearScheduledSync();
-  await Promise.allSettled([inFlight]);
-}
-
-/**
- * Push the outbox and nothing else, for a sign-out: it decides whether
- * anything would be lost, and a pull would fetch pages into a database about
- * to be emptied. A failure leaves the rows in the outbox, which the caller counts.
- */
-export async function flushOutbox(userId: string): Promise<void> {
-  const token = sessionEpoch.capture(userId);
-  const supabase = getSupabase();
-  if (!token || !supabase) return;
-  try {
-    await assertSessionIs(supabase, userId);
-    await pushOutbox(supabase, userId, token);
-    // A file is sent after the push, never inside it.
-    await sendPendingDocuments(supabase, token.signal);
-  } catch {
-    // Counted by the caller.
-  }
-}
-
-export async function syncNow(userId: string, allowRefresh = true): Promise<boolean> {
-  const token = sessionEpoch.capture(userId);
-  // A late timer from an account that has signed out must do nothing.
-  if (!token) return false;
-  if (inFlight) {
-    // A write landed while a run was in flight: one more pass after it.
-    rerunRequestedFor = userId;
-    return inFlight;
-  }
-  inFlight = runSync(userId, token, allowRefresh);
-  try {
-    return await inFlight;
-  } finally {
-    // Released whatever happened: a run left holding it would stop sync for good.
-    inFlight = null;
-    const requested = rerunRequestedFor;
-    rerunRequestedFor = null;
-    if (requested) scheduleSync(requested, 250);
-  }
-}
-
-/** A sync soon after a write; the screen never waits on it. */
-export function scheduleSync(userId: string, delayMs = 1500): void {
-  if (!sessionEpoch.capture(userId)) return;
-  clearTimeout(debounceTimer);
-  debounceTimer = setTimeout(() => void syncNow(userId), delayMs);
-}
-
-onLocalWrite(() => {
-  const userId = sessionEpoch.activeUserId;
-  if (userId) scheduleSync(userId);
+  },
+  // A file is sent after the push, never inside it.
+  flushed: (supabase, _userId, token) => sendPendingDocuments(supabase, token.signal),
+  started() {
+    changeProbeUnavailable = false;
+    membershipsSweptFor = null;
+  },
+  stopped: forgetOffers,
+  asks: ASKS_THE_PERSON,
 });

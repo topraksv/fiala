@@ -1,8 +1,8 @@
 {
-  "src": 993788,
-  "srcLines": 24853,
-  "tests": 591005,
-  "testsLines": 12587,
+  "src": 995537,
+  "srcLines": 24901,
+  "tests": 592148,
+  "testsLines": 12620,
   "raised": [
     {
       "on": "2026-11-30",
@@ -273,6 +273,14 @@
       "tests": 591005,
       "testsLines": 12587,
       "reason": "Helix takes the kit's login-history test in place of its own copy (stage 1 convergence; it kills login-history's surviving mutants)"
+    },
+    {
+      "on": "2026-12-15",
+      "src": 995537,
+      "srcLines": 24901,
+      "tests": 592148,
+      "testsLines": 12620,
+      "reason": "Helix stage 2 step 12: the sync scheduler moves into the kit (one copy for gital, fiala and the kit app)"
     }
   ]
 }
