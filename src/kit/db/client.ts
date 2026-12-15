@@ -7,6 +7,7 @@
 import { deleteDatabaseAsync, openDatabaseAsync, type SQLiteBindParams, type SQLiteDatabase } from "expo-sqlite";
 import { drizzle } from "drizzle-orm/sqlite-proxy";
 import { Platform } from "react-native";
+import { setAsideCorrupt } from "../../parts/db-parts";
 import { APP } from "../../parts/identity";
 import { kv } from "../services/kv";
 
@@ -43,7 +44,8 @@ function isCorrupt(error: unknown): boolean {
  * A corrupt copy is deleted and opened afresh, and the next pull brings the
  * account's rows back. It is not kept aside: every row but the unsent ones is
  * in the account, and nobody would recover a file from the sandbox by hand.
- * What may be lost is said once (`takeDatabaseRebuilt`).
+ * What may be lost is said once (`takeDatabaseRebuilt`). A member whose rows
+ * may live on the device alone sets the copy aside instead (`setAsideCorrupt`).
  */
 async function rebuild(): Promise<void> {
   await deleteDatabaseAsync(DB_NAME);
@@ -66,7 +68,7 @@ async function openWithRetry(): Promise<SQLiteDatabase> {
       lastError = error;
       if (isCorrupt(error) && !rebuilt) {
         rebuilt = true;
-        await rebuild();
+        await (setAsideCorrupt ?? rebuild)();
         continue;
       }
       if (attempt < attempts - 1) await delay(150 * (attempt + 1));

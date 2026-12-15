@@ -181,14 +181,14 @@
       "measuredDate": "2026-12-08"
     },
     "src/kit/db/client.ts": {
-      "score": 92.79,
-      "killed": 103,
+      "score": 98.21,
+      "killed": 110,
       "timeout": 0,
-      "survived": 8,
+      "survived": 2,
       "noCoverage": 0,
-      "cost": 895,
-      "measuredOn": "99d349482eb6a8f7ddc7dab87f14ed40f599eb03",
-      "measuredDate": "2026-10-22"
+      "cost": 847,
+      "measuredOn": "1faf4758f6923418a26f0a8b1746f5bff34c062f",
+      "measuredDate": "2026-12-15"
     },
     "src/kit/db/ids.ts": {
       "score": 100,

@@ -16,10 +16,13 @@ const harness = vi.hoisted(() => ({
   stored: new Map<string, string>(),
   kvFails: false,
   removeFails: false,
+  removed: [] as string[],
 }));
 
 vi.mock("react-native", () => ({ Platform: harness.platform }));
 vi.mock("expo-sqlite", () => ({ openDatabaseAsync: harness.open, deleteDatabaseAsync: harness.deleteDatabase }));
+// The kit's own way with a corrupt copy; a member that sets it aside tests that in its own suite.
+vi.mock("../../src/parts/db-parts", () => ({ setAsideCorrupt: null }));
 vi.mock("../../src/kit/services/kv", () => ({
   kv: {
     get: async (key: string) => {
@@ -32,6 +35,7 @@ vi.mock("../../src/kit/services/kv", () => ({
     },
     remove: async (key: string) => {
       if (harness.kvFails || harness.removeFails) throw new Error("keychain locked");
+      harness.removed.push(key);
       harness.stored.delete(key);
     },
   },
@@ -69,6 +73,7 @@ beforeEach(() => {
   harness.stored.clear();
   harness.kvFails = false;
   harness.removeFails = false;
+  harness.removed.length = 0;
 });
 
 afterEach(() => {
@@ -122,7 +127,8 @@ describe("opening", () => {
 
   it("backs off longer each time and gives up after six tries with the last error", async () => {
     vi.useFakeTimers();
-    harness.open.mockRejectedValue(locked());
+    // A rejection that carries nothing is no corruption either.
+    harness.open.mockRejectedValueOnce(null).mockRejectedValue(locked());
     const { getSqliteAsync } = await load();
 
     const opening = getSqliteAsync();
@@ -165,6 +171,7 @@ describe("a corrupt copy", () => {
     await expect(takeDatabaseRebuilt()).resolves.toBe(true);
     expect(harness.stored.has(REBUILT_KEY)).toBe(false);
     await expect(takeDatabaseRebuilt()).resolves.toBe(false);
+    expect(harness.removed, "nothing to clear the second time").toEqual([REBUILT_KEY]);
   });
 
   it("is known by any of SQLite's three ways of saying it", async () => {
@@ -247,7 +254,7 @@ describe("the Drizzle driver", () => {
     const { getDb } = await load();
     const { sql } = await import("drizzle-orm");
 
-    await getDb().run(sql`DELETE FROM items WHERE id = ${"a"}`);
+    await expect(getDb().run(sql`DELETE FROM items WHERE id = ${"a"}`)).resolves.toEqual({ rows: [] });
     expect(db.runAsync).toHaveBeenCalledWith("DELETE FROM items WHERE id = ?", ["a"]);
     expect(db.prepareAsync).not.toHaveBeenCalled();
   });
@@ -293,6 +300,7 @@ describe("leaving the page", () => {
     const { getSqliteAsync } = await load();
 
     expect([...listeners.keys()].sort()).toEqual(["beforeunload", "pagehide"]);
+    listeners.get("pagehide")!(); // before anything opened: nothing to close
     await getSqliteAsync();
     listeners.get("pagehide")!();
     await vi.waitFor(() => expect(first.closeAsync).toHaveBeenCalledTimes(1));
