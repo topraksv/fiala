@@ -85,9 +85,9 @@ describe("last writer wins", () => {
 
   it("tells a row another device replaced from this device's own push coming back", () => {
     const at = "2026-07-01T10:00:00.000Z";
-    expect(remoteSupersededLocal(null, at)).toBe(false);
+    expect(remoteSupersededLocal(null, at, 0, 1)).toBe(false);
     expect(remoteSupersededLocal(at, at)).toBe(false);
-    expect(remoteSupersededLocal(at, "2026-07-01T10:00:01.000Z")).toBe(true);
+    expect(remoteSupersededLocal(at, "2026-07-01T10:00:01Z")).toBe(true);
     expect(remoteSupersededLocal(at, "not a time")).toBe(false);
     expect(remoteSupersededLocal("2026-07-02T00:00:00.000Z", at, 0, 1)).toBe(true);
     expect(remoteSupersededLocal(at, "2026-07-02T00:00:00.000Z", 1, 0)).toBe(false);

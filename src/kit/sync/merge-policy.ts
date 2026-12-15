@@ -94,9 +94,8 @@ export function remoteSupersededLocal(
 ): boolean {
   if (localUpdatedAt == null) return false;
   if (remoteTombstoneVersion !== localTombstoneVersion) return remoteTombstoneVersion > localTombstoneVersion;
-  const remote = Date.parse(remoteUpdatedAt);
-  const local = Date.parse(localUpdatedAt);
-  return Number.isFinite(remote) && Number.isFinite(local) && remote > local;
+  // An unreadable time parses to NaN, and NaN compares false.
+  return Date.parse(remoteUpdatedAt) > Date.parse(localUpdatedAt);
 }
 
 /**
