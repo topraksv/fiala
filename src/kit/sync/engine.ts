@@ -13,9 +13,10 @@ import { classifyRefreshFailure, isNetworkFailure, type RefreshOutcome } from ".
 import { tr } from "../../i18n/tr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { keyColumns, toLocalRow, toServerRow } from "./rows";
-import { classifyOutboxBatch, cursorInstant, formatPullCursor, isAddedAgain, type OutboxEvent, type ParsedOutboxEvent, parsePullCursor, type PullCursor, type RejectedOutboxEvent, remoteWinsLww, shouldApplyServerAck } from "./merge-policy";
+import { classifyOutboxBatch, cursorInstant, formatPullCursor, isAddedAgain, type OutboxEvent, type ParsedOutboxEvent, parsePullCursor, type PullCursor, type RejectedOutboxEvent, remoteSupersededLocal, remoteWinsLww, shouldApplyServerAck } from "./merge-policy";
 import { PHOTO_TABLES, sendPendingPhotos } from "./photos";
-import { CONTAINER, pulledRows } from "../../parts/sync-parts";
+import { CONTAINER, RULES, pulledRows } from "../../parts/sync-parts";
+import { OWNER_COLUMN } from "../../parts/write-parts";
 import Constants from "expo-constants";
 import { retryDeadLetter } from "./dead-letters";
 import { fromDbShape, nowIso, type RowWrite, writeRows } from "../db/mutations";
@@ -70,19 +71,29 @@ function isRefusal(error: { code?: string; message: string }): boolean {
 async function atServerGeneration(
   supabase: SupabaseClient,
   table: SyncedTableName,
-  row: Record<string, unknown>,
+  rows: readonly Record<string, unknown>[],
   token: SessionEpochToken,
-): Promise<Record<string, unknown> | null> {
-  let query = supabase.from(table).select("tombstone_version, deleted_at");
-  for (const column of keyColumns(table)) query = query.eq(column, String(row[column]));
-  const { data, error } = await query.limit(1).abortSignal(token.signal);
+): Promise<Record<string, unknown>[] | null> {
+  const key = (row: Record<string, unknown>) => keyColumns(table).map((column) => String(row[column])).join("\u0000");
+  // By id, matched by the whole key: a list's copy of an id is another row.
+  const { data, error } = await supabase
+    .from(table)
+    .select([...keyColumns(table), "tombstone_version", "deleted_at"].join(", "))
+    .in("id", rows.map((row) => String(row.id)))
+    .abortSignal(token.signal);
   if (error) throw new Error(`push ${table}: ${error.message}`);
-  const held = (data as { tombstone_version: number; deleted_at: string | null }[] | null)?.[0];
-  if (!held || held.tombstone_version >= Number(row.tombstone_version)) return null;
-  // A delete this device never saw stands: one generation below, the server
-  // answers with what it holds, and the device takes that.
-  const behind = held.deleted_at != null && row.deleted_at == null ? 1 : 0;
-  return { ...row, tombstone_version: held.tombstone_version - behind };
+  const held = new Map(((data ?? []) as unknown as Record<string, unknown>[]).map((row) => [key(row), row]));
+  let ahead = false;
+  const level = rows.map((row) => {
+    const server = held.get(key(row));
+    if (!server || Number(server.tombstone_version) >= Number(row.tombstone_version)) return row;
+    ahead = true;
+    // A delete this device never saw stands: one generation below, the server
+    // answers with what it holds, and the device takes that.
+    const behind = server.deleted_at != null && row.deleted_at == null ? 1 : 0;
+    return { ...row, tombstone_version: Number(server.tombstone_version) - behind };
+  });
+  return ahead ? level : null;
 }
 
 function* chunks<T>(values: readonly T[]): Generator<T[]> {
@@ -137,10 +148,16 @@ function matchAnswers(table: SyncedTableName, events: readonly ParsedOutboxEvent
   });
 }
 
+/** Whether `RULES.behind` keeps a row unsent while `aside` holds others of its kind. */
+const heldBehind = (aside: ReadonlySet<string>, table: SyncedTableName, row: Record<string, unknown>) =>
+  aside.size > 0 && RULES.behind!.holds(table, row) && !aside.has(String(row.id));
+
 /**
  * One statement for the batch, and the server takes it whole or not at all.
  * Refused, it is sent again row by row, so the rows it will take go and only
- * the one it will not waits aside.
+ * the one it will not waits aside. A refusal at a generation is asked of the
+ * server once for the batch, not once per row. `aside` is `RULES.behind`'s:
+ * a refused row of the kind joins it, and holds the batch's later ones.
  */
 export async function sendRows(
   supabase: SupabaseClient,
@@ -148,28 +165,38 @@ export async function sendRows(
   events: ParsedOutboxEvent[],
   rows: Record<string, unknown>[],
   token: SessionEpochToken,
-): Promise<{ acknowledged: Acknowledged[]; refused: RejectedOutboxEvent[] }> {
+  aside = new Set<string>(),
+): Promise<{ acknowledged: Acknowledged[]; refused: RejectedOutboxEvent[]; held: string[] }> {
   const onConflict = keyColumns(table).join(",");
   const send = (batch: Record<string, unknown>[]) =>
     supabase.from(table).upsert(batch, { onConflict }).select("*").abortSignal(token.signal);
+  const levelled = async (batch: Record<string, unknown>[]) => {
+    const answer = await send(batch);
+    if (answer.error?.code !== "23514") return answer;
+    const level = await atServerGeneration(supabase, table, batch, token);
+    return level ? send(level) : answer;
+  };
   const acknowledged: Acknowledged[] = [];
   const refused: RejectedOutboxEvent[] = [];
-  if (rows.length === 0) return { acknowledged, refused };
-  const { data, error } = await send(rows);
-  if (!error) return { acknowledged: matchAnswers(table, events, data), refused };
-  if (!isRefusal(error)) throw new Error(`push ${table}: ${error.message}`);
+  const held: string[] = [];
+  if (rows.length === 0) return { acknowledged, refused, held };
+  const whole = await levelled(rows);
+  if (!whole.error) return { acknowledged: matchAnswers(table, events, whole.data), refused, held };
+  if (!isRefusal(whole.error)) throw new Error(`push ${table}: ${whole.error.message}`);
   for (const [at, row] of rows.entries()) {
     assertActive(token);
-    let one = rows.length === 1 ? { data: null, error } : await send([row]);
-    if (one.error?.code === "23514") {
-      const level = await atServerGeneration(supabase, table, row, token);
-      if (level) one = await send([level]);
+    if (heldBehind(aside, table, row)) {
+      held.push(String(row.id));
+      continue;
     }
+    const one = rows.length === 1 ? whole : await levelled([row]);
     if (!one.error) acknowledged.push(...matchAnswers(table, [events[at]!], one.data));
-    else if (isRefusal(one.error)) refused.push({ ...events[at]!, reason: "refused" });
-    else throw new Error(`push ${table}: ${one.error.message}`);
+    else if (isRefusal(one.error)) {
+      refused.push({ ...events[at]!, reason: "refused" });
+      if (RULES.behind?.holds(table, row)) aside.add(String(row.id));
+    } else throw new Error(`push ${table}: ${one.error.message}`);
   }
-  return { acknowledged, refused };
+  return { acknowledged, refused, held };
 }
 
 export interface ServerHead {
@@ -212,16 +239,19 @@ const RETRIED = "retried:";
  */
 const retriedKey = (): string => RETRIED + (Constants.expoConfig?.version ?? "");
 
-/** What waited aside before this version first pushed, so its own refusals are not sent twice; null once it has had its look. */
-export async function asideBeforeUpdate(): Promise<{ id: number }[] | null> {
+/**
+ * What waited aside before this version first pushed, so its own refusals are not sent twice; null once it has had
+ * its look. `where` narrows it, as SQL, to what the app sends again unasked.
+ */
+export async function asideBeforeUpdate(where = "1"): Promise<{ id: number }[] | null> {
   const sqlite = await getSqliteAsync();
   if (await sqlite.getFirstAsync("SELECT 1 FROM sync_state WHERE table_name = ?", [retriedKey()])) return null;
-  return sqlite.getAllAsync<{ id: number }>("SELECT id FROM sync_dead_letters");
+  return sqlite.getAllAsync<{ id: number }>(`SELECT id FROM sync_dead_letters WHERE ${where}`);
 }
 
-export async function retryAside(aside: { id: number }[]): Promise<void> {
+export async function retryAside(aside: { id: number }[], requeue: (id: number) => Promise<unknown> = retryDeadLetter): Promise<void> {
   const sqlite = await getSqliteAsync();
-  for (const { id } of aside) await retryDeadLetter(id);
+  for (const { id } of aside) await requeue(id);
   await sqlite.runAsync("DELETE FROM sync_state WHERE table_name LIKE ?", [`${RETRIED}%`]);
   await sqlite.runAsync("INSERT INTO sync_state (table_name, last_pulled_at) VALUES (?, ?)", [retriedKey(), nowIso()]);
 }
@@ -232,57 +262,106 @@ export async function retryAside(aside: { id: number }[]): Promise<void> {
  */
 async function upsertLocal(sqlite: LocalDatabase, table: SyncedTableName, row: Record<string, unknown>): Promise<void> {
   const keys = Object.keys(row);
-  const sameKey = keyColumns(table).includes(CONTAINER.column) ? ` WHERE ${table}.${CONTAINER.column} = excluded.${CONTAINER.column}` : "";
-  await sqlite.runAsync(
+  const column = OWNER_COLUMN ?? (keyColumns(table).includes(CONTAINER.column) ? CONTAINER.column : null);
+  const { changes } = await sqlite.runAsync(
     `INSERT INTO ${table} (${keys.join(", ")}) VALUES (${keys.map(() => "?").join(", ")})
-     ON CONFLICT(id) DO UPDATE SET ${keys.filter((key) => key !== "id").map((key) => `${key} = excluded.${key}`).join(", ")}${sameKey}`,
+     ON CONFLICT(id) DO UPDATE SET ${keys.filter((key) => key !== "id").map((key) => `${key} = excluded.${key}`).join(", ")}${column ? ` WHERE ${table}.${column} = excluded.${column}` : ""}`,
     keys.map((key) => row[key] as string | number | null),
   );
+  // An owner's row is never someone else's: one that would land on it stops the page.
+  if (OWNER_COLUMN && changes !== 1) throw new Error(`pull ${table}: local ownership conflict`);
 }
 
-/** `owner` is whose a personal row is: the person, or whoever the app says holds that table's rows. */
-export async function pushTable(supabase: SupabaseClient, table: SyncedTableName, owner: string, ceiling: number, token: SessionEpochToken): Promise<void> {
+type Pair = { event: ParsedOutboxEvent; row: Record<string, unknown> };
+
+/**
+ * Consecutive rows naming the same columns, in order. One statement gives
+ * every row the same columns, and PostgREST would write null into one an
+ * older event lacks.
+ */
+function runsOfOneShape(pairs: readonly Pair[]): Pair[][] {
+  const runs: Pair[][] = [];
+  let last = "";
+  for (const pair of pairs) {
+    const shape = Object.keys(pair.row).sort().join();
+    if (runs.length > 0 && shape === last) runs.at(-1)!.push(pair);
+    else runs.push([pair]);
+    last = shape;
+  }
+  return runs;
+}
+
+/** Each event's row as the server takes it, in the app's order; one it could not take joins `rejected`. */
+function serverRows(table: SyncedTableName, events: Iterable<ParsedOutboxEvent>, owner: string, unpulled: ReadonlySet<string>, rejected: RejectedOutboxEvent[]): Pair[] {
+  const pairs: Pair[] = [];
+  for (const event of events) {
+    const row = toServerRow(table, event.row, owner, unpulled);
+    if (row) pairs.push({ event, row });
+    else rejected.push({ ...event, reason: "invalid_row" });
+  }
+  if (RULES.order) pairs.sort((a, b) => RULES.order!(table, a.row, b.row));
+  return pairs;
+}
+
+/**
+ * Held: a row already held, its newer events with it; one `RULES.behind` keeps back; and one naming a held row,
+ * which the server would refuse for the missing parent.
+ */
+const isHeld = (held: ReadonlySet<string>, aside: ReadonlySet<string>, table: SyncedTableName, row: Record<string, unknown>) =>
+  held.has(String(row.id)) || heldBehind(aside, table, row) || Object.entries(row).some(([column, value]) => column.endsWith("_id") && held.has(value as string));
+
+/**
+ * `owner` is whose a personal row is: the person, or whoever the app says holds that table's rows. A held row's id
+ * joins `held`, which a push passes from table to table, and its events stay queued. Returns why rows were set aside.
+ */
+export async function pushTable(
+  supabase: SupabaseClient,
+  table: SyncedTableName,
+  owner: string,
+  ceiling: number,
+  token: SessionEpochToken,
+  held = new Set<string>(),
+): Promise<Set<RejectedOutboxEvent["reason"]>> {
   const sqlite = await getSqliteAsync();
+  const reasons = new Set<RejectedOutboxEvent["reason"]>();
   // Read with the table's first batch: only a migration writes the mark, and
   // only the pull after this push clears it.
   let unpulledColumns: Set<string> | undefined;
+  // Held rows stay in the outbox, so each read moves on past the last.
+  let after = 0;
   for (;;) {
     assertActive(token);
     const events = await sqlite.getAllAsync<OutboxEvent>(
-      `SELECT id, payload, row_id FROM outbox WHERE table_name = ? AND id <= ? ORDER BY id ASC LIMIT ${PUSH_BATCH}`,
-      [table, ceiling],
+      `SELECT id, payload, row_id FROM outbox WHERE table_name = ? AND id > ? AND id <= ? ORDER BY id ASC LIMIT ${PUSH_BATCH}`,
+      [table, after, ceiling],
     );
-    if (events.length === 0) return;
+    if (events.length === 0) return reasons;
+    after = events.at(-1)!.id;
     // After the batch is read, not once before the push: a row naming a photo
     // must never reach a device before the photo can, and one written while
     // this run was pushing an earlier table would otherwise go up without it.
     if (PHOTO_TABLES.has(table)) await sendPendingPhotos(supabase, token.signal);
-    const { latestByRow, rejected } = classifyOutboxBatch(events);
+    const aside = new Set(RULES.behind ? (await sqlite.getAllAsync<{ row_id: string }>(RULES.behind.sql)).map((letter) => letter.row_id) : []);
+    const { latestByRow, rejected } = classifyOutboxBatch(events, OWNER_COLUMN ? owner : undefined);
     if (!unpulledColumns) {
       const marked = await sqlite.getFirstAsync<{ last_pulled_at: string }>("SELECT last_pulled_at FROM sync_state WHERE table_name = ?", [UNPULLED + table]);
       unpulledColumns = new Set<string>(marked ? JSON.parse(marked.last_pulled_at) : []);
     }
-    // By the columns each row names: one statement gives every row the same
-    // columns, and PostgREST would write null into one an older event lacks.
-    const shapes = new Map<string, { events: ParsedOutboxEvent[]; rows: Record<string, unknown>[] }>();
-    for (const event of latestByRow.values()) {
-      const row = toServerRow(table, event.row, owner, unpulledColumns);
-      if (!row) {
-        rejected.push({ ...event, reason: "invalid_row" });
-        continue;
-      }
-      const shape = Object.keys(row).sort().join();
-      const group = shapes.get(shape) ?? { events: [], rows: [] };
-      group.events.push(event);
-      group.rows.push(row);
-      shapes.set(shape, group);
-    }
+    const pairs = serverRows(table, latestByRow.values(), owner, unpulledColumns, rejected);
     const acknowledged: Acknowledged[] = [];
-    for (const group of shapes.values()) {
-      const sent = await sendRows(supabase, table, group.events, group.rows, token);
+    for (const shaped of runsOfOneShape(pairs)) {
+      // Asked run by run: an earlier run may have refused a row `RULES.behind` names.
+      const run = shaped.filter((pair) => {
+        const kept = isHeld(held, aside, table, pair.row);
+        if (kept) held.add(pair.event.row_id);
+        return !kept;
+      });
+      const sent = await sendRows(supabase, table, run.map(({ event }) => event), run.map(({ row }) => row), token, aside);
       acknowledged.push(...sent.acknowledged);
       rejected.push(...sent.refused);
+      for (const id of sent.held) held.add(id);
     }
+    for (const event of rejected) reasons.add(event.reason);
     // A sign-out or another account may have come while PostgREST was
     // answering: the outbox is never cleared for a session that has ended.
     assertActive(token);
@@ -312,7 +391,8 @@ export async function pushTable(supabase: SupabaseClient, table: SyncedTableName
           [event.id, table, event.row_id, event.payload, event.reason, nowIso()],
         );
       }
-      await sqlite.runAsync(`DELETE FROM outbox WHERE id IN (${events.map(() => "?").join(", ")})`, events.map((event) => event.id));
+      const done = events.filter((event) => !held.has(event.row_id)).map((event) => event.id);
+      await sqlite.runAsync(`DELETE FROM outbox WHERE id IN (${done.map(() => "?").join(", ")})`, done);
     });
     // At the generation the server holds, so the next pass of this loop sends it and it lands.
     if (addedAgain.length > 0) {
@@ -347,15 +427,17 @@ export function prefetch(tables: readonly SyncedTableName[], cursorFor: (table: 
   return new Map(tables.map((table) => [table, fetchPage(supabase, table, cursorFor(table), true, token, container)] as const));
 }
 
-export async function pullTable(supabase: SupabaseClient, table: SyncedTableName, from: PullCursor, owner: string, token: SessionEpochToken, firstPage: Page, container?: string): Promise<void> {
+/** Returns how many taken rows replaced a version the device already showed: its own acknowledged writes are not among them. */
+export async function pullTable(supabase: SupabaseClient, table: SyncedTableName, from: PullCursor, owner: string, token: SessionEpochToken, firstPage: Page, container?: string): Promise<number> {
   const sqlite = await getSqliteAsync();
   let cursor = from;
   let next = firstPage;
+  let replaced = 0;
   for (;;) {
     assertActive(token);
     const { data, error } = await next;
     if (error) throw new Error(`pull ${table}: ${error.message}`);
-    if (!data || data.length === 0) return;
+    if (!data || data.length === 0) return replaced;
     assertActive(token);
     // The whole page is checked before any of it lands or the cursor moves:
     // a bad row retries in place rather than hiding behind a newer cursor.
@@ -372,9 +454,11 @@ export async function pullTable(supabase: SupabaseClient, table: SyncedTableName
         assertActive(token);
         const held = local.get(String(remote.id));
         if (unsent.has(String(remote.id))) continue;
-        if (remoteWinsLww(held?.updated_at ?? null, String(remote.updated_at), held?.tombstone_version ?? 0, Number(remote.tombstone_version))) {
+        const merge = [held?.updated_at ?? null, String(remote.updated_at), held?.tombstone_version ?? 0, Number(remote.tombstone_version)] as const;
+        if (remoteWinsLww(...merge)) {
           await upsertLocal(sqlite, table, remote);
           taken.push(remote);
+          if (remoteSupersededLocal(...merge)) replaced += 1;
         }
       }
       await pulledRows(sqlite, table, taken);
@@ -386,7 +470,7 @@ export async function pullTable(supabase: SupabaseClient, table: SyncedTableName
         [table, formatPullCursor(cursor)],
       );
     });
-    if (data.length < PULL_PAGE) return;
+    if (data.length < PULL_PAGE) return replaced;
     next = fetchPage(supabase, table, cursor, false, token, container);
   }
 }

@@ -424,7 +424,7 @@ describe("what the server will not take", () => {
     await on("A", async () => {
       await put("greeting", "merhaba");
       await put("farewell", "hoşça kal");
-      cloud.failures.push({ message: "refused", code: "23514" }, { message: "Failed to fetch" });
+      cloud.failures.push({ message: "refused", code: "23502" }, { message: "Failed to fetch" });
       expect(await sync()).toBe(false);
       expect(await readDeadLetters()).toEqual([]);
       expect(await pendingOutboxCount()).toBe(2);

@@ -33,6 +33,7 @@ vi.mock("expo-constants", () => ({
 
 const { asideBeforeUpdate, retryAside, sendRows, sessionEpoch } = await import("../../src/kit/sync/engine");
 const { migratedDatabase } = await import("../helpers");
+const { tr } = await import("../../src/i18n/tr");
 
 const ID = "019f6bba-2c65-7ea8-a6c9-96d891155e01";
 const OTHER = "019f6bba-2c65-7ea8-a6c9-96d891155e02";
@@ -64,7 +65,7 @@ describe("sendRows", () => {
 
   it("sends nothing for no rows", async () => {
     const { client, sent } = server();
-    expect(await sendRows(client, "settings", [], [], token())).toEqual({ acknowledged: [], refused: [] });
+    expect(await sendRows(client, "settings", [], [], token())).toEqual({ acknowledged: [], refused: [], held: [] });
     expect(sent).toEqual([]);
   });
 
@@ -134,6 +135,77 @@ describe("the scheduler", () => {
       await stopSyncSession();
       vi.useRealTimers();
       harness.client = null;
+    }
+  });
+
+  it("keeps the same account's pending sync on a second start, and a late sign-out of another account changes nothing", async () => {
+    harness.db = migratedDatabase();
+    harness.client = { auth: { getSession: async () => ({ data: { session: { user: { id: "me" } } }, error: null }) } };
+    const { scheduler } = await import("../../src/kit/sync/scheduler");
+    const push = vi.fn(async () => {});
+    const { startSyncSession, stopSyncSession } = scheduler({ push, pull: async () => {}, settle: async () => {} });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      startSyncSession("me");
+      harness.wrote();
+      startSyncSession("me");
+      await stopSyncSession("them");
+      expect(sessionEpoch.activeUserId).toBe("me");
+      await vi.advanceTimersByTimeAsync(1500);
+      await vi.waitFor(() => expect(push).toHaveBeenCalledOnce());
+      harness.wrote();
+      startSyncSession("you");
+      await vi.advanceTimersByTimeAsync(1500);
+      expect(push, "another account's start drops the pending sync").toHaveBeenCalledOnce();
+    } finally {
+      await stopSyncSession();
+      vi.useRealTimers();
+      harness.client = null;
+    }
+  });
+
+  it("says a build with no project is unconfigured", async () => {
+    const { scheduler } = await import("../../src/kit/sync/scheduler");
+    const { useSyncStatus } = await import("../../src/kit/sync/status");
+    const { startSyncSession, stopSyncSession, syncNow } = scheduler({ push: async () => {}, pull: async () => {}, settle: async () => {} });
+    startSyncSession("me");
+    expect(await syncNow("me")).toBe(true);
+    expect(useSyncStatus.getState().state).toBe("unconfigured");
+    await stopSyncSession();
+  });
+
+  it("sends again what the app's rule picks, its own way, and words the status as the app says", async () => {
+    harness.db = migratedDatabase();
+    harness.version = "9.9.9";
+    harness.client = { auth: { getSession: async () => ({ data: { session: { user: { id: "me" } } }, error: null }) } };
+    const letter = harness.db.prepare("INSERT INTO sync_dead_letters (outbox_id, table_name, row_id, payload, reason, quarantined_at) VALUES (?, ?, ?, '{}', 'refused', 'x')");
+    letter.run(1, "x", ID);
+    letter.run(2, "y", OTHER);
+    const { scheduler } = await import("../../src/kit/sync/scheduler");
+    const { useSyncStatus } = await import("../../src/kit/sync/status");
+    const requeue = vi.fn(async () => {});
+    const failed = vi.fn((raw: string) => (raw.includes("own") ? "in the app's words" : null));
+    let fail: string | null = null;
+    const push = async () => {
+      if (fail) throw new Error(fail);
+    };
+    const { startSyncSession, stopSyncSession, syncNow } = scheduler({ push, pull: async () => {}, settle: async () => {}, retries: "table_name = 'x'", requeue, attention: "look", failed });
+    try {
+      startSyncSession("me");
+      expect(await syncNow("me")).toBe(true);
+      expect(requeue).toHaveBeenCalledExactlyOnceWith(1, "me");
+      expect(useSyncStatus.getState()).toMatchObject({ state: "attention", error: "look" });
+      fail = "own failure";
+      expect(await syncNow("me")).toBe(false);
+      expect(failed).toHaveBeenCalledWith("Error: own failure");
+      expect(useSyncStatus.getState()).toMatchObject({ state: "error", error: "in the app's words" });
+      fail = "boom";
+      await syncNow("me");
+      expect(useSyncStatus.getState().error, "the core's words when the app has none").toBe(tr.sync.errGeneric);
+    } finally {
+      await stopSyncSession();
+      harness.client = null;
+      harness.version = undefined;
     }
   });
 });

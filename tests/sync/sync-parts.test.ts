@@ -2,7 +2,7 @@
 
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("../../src/kit/db/mutations", () => ({ nowIso: () => "2026-12-06T10:00:00.000Z" }));
+vi.useFakeTimers({ now: new Date("2026-12-06T10:00:00.000Z"), toFake: ["Date"] });
 
 const { CONTAINER, pulledRows, SETTLE } = await import("../../src/parts/sync-parts");
 type Sqlite = Parameters<typeof pulledRows>[0];

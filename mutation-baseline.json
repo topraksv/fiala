@@ -391,14 +391,14 @@
       "measuredDate": "2026-10-24"
     },
     "src/kit/sync/engine.ts": {
-      "score": 83.93,
-      "killed": 247,
-      "timeout": 9,
-      "survived": 49,
+      "score": 84.51,
+      "killed": 316,
+      "timeout": 6,
+      "survived": 59,
       "noCoverage": 0,
-      "cost": 8298,
-      "measuredOn": "136ae7b52f8459e199305661cd8da42cb83f1453",
-      "measuredDate": "2026-12-06"
+      "cost": 12230,
+      "measuredOn": "36ae19e23aa32e82d0abb58e9eea87dbef1da5cc",
+      "measuredDate": "2026-12-16"
     },
     "src/kit/sync/live.ts": {
       "score": 93.22,
@@ -431,24 +431,24 @@
       "measuredDate": "2026-12-07"
     },
     "src/kit/sync/rows.ts": {
-      "score": 86,
-      "killed": 86,
+      "score": 95.83,
+      "killed": 184,
       "timeout": 0,
-      "survived": 13,
-      "noCoverage": 1,
-      "cost": 2628,
-      "measuredOn": "99d349482eb6a8f7ddc7dab87f14ed40f599eb03",
-      "measuredDate": "2026-10-22"
+      "survived": 8,
+      "noCoverage": 0,
+      "cost": 3571,
+      "measuredOn": "36ae19e23aa32e82d0abb58e9eea87dbef1da5cc",
+      "measuredDate": "2026-12-16"
     },
     "src/kit/sync/scheduler.ts": {
-      "score": 76.42,
-      "killed": 94,
+      "score": 79.19,
+      "killed": 118,
       "timeout": 0,
-      "survived": 28,
+      "survived": 30,
       "noCoverage": 1,
-      "cost": 5555,
-      "measuredOn": "ab4770b91671c55c2dfc99ad1f2e9f028a49ae19",
-      "measuredDate": "2026-12-15"
+      "cost": 6771,
+      "measuredOn": "36ae19e23aa32e82d0abb58e9eea87dbef1da5cc",
+      "measuredDate": "2026-12-16"
     },
     "src/kit/sync/secure-chunked-storage.ts": {
       "score": 77.27,
@@ -506,9 +506,9 @@
       "timeout": 0,
       "survived": 0,
       "noCoverage": 0,
-      "cost": 826,
-      "measuredOn": "136ae7b52f8459e199305661cd8da42cb83f1453",
-      "measuredDate": "2026-12-06"
+      "cost": 630,
+      "measuredOn": "36ae19e23aa32e82d0abb58e9eea87dbef1da5cc",
+      "measuredDate": "2026-12-16"
     },
     "src/parts/write-parts.ts": {
       "score": 100,

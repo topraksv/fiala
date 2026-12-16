@@ -155,3 +155,22 @@ export function cursorIsAtServerHead(cursor: PullCursor, head: PullCursor | null
   const headTs = Date.parse(head.ts);
   return Number.isFinite(headTs) && headTs === Date.parse(cursor.ts);
 }
+
+/**
+ * What an app adds to the engine's core, as `RULES` in its `src/parts/sync-parts.ts`; an app that gives none
+ * syncs by the schema alone. Declared here, which imports nothing, so a sync-parts never closes a cycle.
+ */
+export interface SyncRules {
+  /** A value check beyond the schema's: false sets a pushed row aside, and keeps a pulled page from landing. */
+  accepts?: (table: string, row: Record<string, unknown>, way: "push" | "pull") => boolean;
+  /** Columns the device stores as text that the server holds as `numeric` or `jsonb`. */
+  codecs?: Readonly<Record<string, Readonly<Record<string, "decimal" | "json">>>>;
+  /** The order a table's rows are sent in, where a server guard reads them in that order. */
+  order?: (table: string, a: Record<string, unknown>, b: Record<string, unknown>) => number;
+  /**
+   * Rows a server guard takes in another shape instead of refusing, sent after a refused one of their kind the
+   * server lacks: `holds` says whether a row is of the kind, `sql` selects the `row_id` of those waiting aside.
+   * While any waits, the others stay in the outbox.
+   */
+  behind?: { readonly sql: string; readonly holds: (table: string, row: Record<string, unknown>) => boolean };
+}

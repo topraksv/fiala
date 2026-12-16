@@ -33,6 +33,14 @@ export interface SyncSteps {
   stopped?: () => void;
   /** The dead letters that ask the person something, as SQL; every one when absent. */
   asks?: string;
+  /** The dead letters a new version sends again unasked, as SQL; every one when absent. */
+  retries?: string;
+  /** How a dead letter is sent again; `retryDeadLetter` when absent. */
+  requeue?: (id: number, userId: string) => Promise<unknown>;
+  /** What the status says while a dead letter asks the person something; nothing when absent. */
+  attention?: string;
+  /** A failed run, for the app's own record and wording; null leaves the wording to the core. */
+  failed?: (raw: string) => string | null;
 }
 
 export function scheduler(steps: SyncSteps) {
@@ -70,17 +78,20 @@ export function scheduler(steps: SyncSteps) {
   async function runSync(userId: string, token: SessionEpochToken, allowRefresh: boolean): Promise<boolean> {
     const status = useSyncStatus.getState();
     const supabase = getSupabase();
-    // Only a signed-in account starts a session, and only a configured build signs in.
-    if (!supabase) return true;
+    // A build with no project syncs nothing: its rows stay on this device.
+    if (!supabase) {
+      status.set({ state: "unconfigured" });
+      return true;
+    }
     status.set({ state: "syncing" });
     try {
       await steps.begin?.();
       await assertSessionIs(supabase, userId);
-      const aside = await asideBeforeUpdate();
+      const aside = await asideBeforeUpdate(steps.retries);
       await push(supabase, userId, token);
       await steps.pull(supabase, userId, token);
       if (aside) {
-        await retryAside(aside);
+        await retryAside(aside, steps.requeue && ((id) => steps.requeue!(id, userId)));
         // Only what was requeued: a write made during this pass waits for the rerun it asked for.
         if (aside.length > 0) await push(supabase, userId, token);
       }
@@ -89,53 +100,63 @@ export function scheduler(steps: SyncSteps) {
       const sqlite = await getSqliteAsync();
       const waiting = (await sqlite.getFirstAsync<{ n: number }>(`SELECT COUNT(*) AS n FROM sync_dead_letters WHERE ${steps.asks ?? "1"}`))!.n;
       retryAttempt = 0;
-      status.set({ state: completedSyncState(waiting), lastSyncAt: nowIso(), error: null });
+      const state = completedSyncState(waiting);
+      status.set({ state, lastSyncAt: nowIso(), error: (state === "attention" && steps.attention) || null });
       return true;
     } catch (error) {
-      if (error instanceof SessionEpochCancelledError || !sessionEpoch.isCurrent(token)) return false;
-      if (error instanceof SessionMismatchError) {
-        // A retry would meet the same session; a sign-in is what changes it.
-        status.set({ state: "error", error: tr.sync.errReauth });
-        return false;
-      }
-      const raw = String(error);
-      let message = friendlySyncError(raw);
-      if (isAuthError(raw)) {
-        // Once, then a sign-in: a token refused straight after renewing will be refused again.
-        const outcome = allowRefresh ? await tryRefreshSession(supabase).catch(classifyRefreshFailure) : "expired";
-        if (!sessionEpoch.isCurrent(token)) return false;
-        if (outcome === "refreshed") {
-          status.set({ state: "syncing" });
-          clearTimeout(retryTimer);
-          retryTimer = setTimeout(() => void syncNow(userId, false), 0);
-          return false;
-        }
-        if (outcome === "expired") {
-          // Retrying cannot bring back a refresh token that is gone; a sign-in can.
-          status.set({ state: "error", error: tr.sync.errReauth });
-          return false;
-        }
-        message = tr.sync.errNetwork;
-      }
-      status.set({ state: "error", error: message });
-      // 5 s, 10 s, 20 s… at most five minutes.
-      const delay = Math.min(5000 * 2 ** retryAttempt, 300_000);
-      retryAttempt += 1;
-      clearTimeout(retryTimer);
-      retryTimer = setTimeout(() => void syncNow(userId), delay);
-      return false;
+      return failed(error, supabase, userId, token, allowRefresh);
     }
   }
 
-  /** Open sync for the signed-in account; only `src/kit/auth/session.ts` calls it. */
-  function startSyncSession(userId: string): void {
-    sessionEpoch.start(userId);
-    steps.started?.(userId);
-    clearScheduledSync();
+  /** What a failed run leaves: a renewal and a pass straight away, a sign-in to ask for, or a retry later. */
+  async function failed(error: unknown, supabase: SupabaseClient, userId: string, token: SessionEpochToken, allowRefresh: boolean): Promise<false> {
+    const status = useSyncStatus.getState();
+    if (error instanceof SessionEpochCancelledError || !sessionEpoch.isCurrent(token)) return false;
+    if (error instanceof SessionMismatchError) {
+      // A retry would meet the same session; a sign-in is what changes it.
+      status.set({ state: "error", error: tr.sync.errReauth });
+      return false;
+    }
+    const raw = String(error);
+    let message = steps.failed?.(raw) ?? friendlySyncError(raw);
+    if (isAuthError(raw)) {
+      // Once, then a sign-in: a token refused straight after renewing will be refused again.
+      const outcome = allowRefresh ? await tryRefreshSession(supabase).catch(classifyRefreshFailure) : "expired";
+      if (!sessionEpoch.isCurrent(token)) return false;
+      if (outcome === "refreshed") {
+        status.set({ state: "syncing" });
+        clearTimeout(retryTimer);
+        retryTimer = setTimeout(() => void syncNow(userId, false), 0);
+        return false;
+      }
+      if (outcome === "expired") {
+        // Retrying cannot bring back a refresh token that is gone; a sign-in can.
+        status.set({ state: "error", error: tr.sync.errReauth });
+        return false;
+      }
+      message = tr.sync.errNetwork;
+    }
+    status.set({ state: "error", error: message });
+    // 5 s, 10 s, 20 s… at most five minutes.
+    const delay = Math.min(5000 * 2 ** retryAttempt, 300_000);
+    retryAttempt += 1;
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(() => void syncNow(userId), delay);
+    return false;
   }
 
-  /** End the session's sync and wait until its run has let go of the database. */
-  async function stopSyncSession(): Promise<void> {
+  /** Open sync for the signed-in account; only `src/kit/auth/session.ts` calls it. The same account's pending sync stays. */
+  function startSyncSession(userId: string): void {
+    const same = sessionEpoch.capture(userId);
+    sessionEpoch.start(userId);
+    steps.started?.(userId);
+    if (!same) clearScheduledSync();
+  }
+
+  /** End the session's sync, or only `userId`'s, and wait until its run has let go of the database. */
+  async function stopSyncSession(userId?: string): Promise<void> {
+    // A late sign-out of another account leaves this one's sync, timers and run alone.
+    if (userId && sessionEpoch.activeUserId !== userId) return;
     sessionEpoch.stop();
     steps.stopped?.();
     clearScheduledSync();
