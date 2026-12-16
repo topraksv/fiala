@@ -10,6 +10,7 @@ bölümü olmayan sürüm yayımlanamaz.
 
 ## Sonraki sürüm
 
+- Oturum başka bir cihazdan kapatıldıktan hemen sonra yeniden giriş yapınca, cihazdaki temizlik artık yeni girişin kayıtlarını silmiyor.
 - Hatırlatmaları kapatınca ya da oturumu kapatınca bildirim alanında duran hatırlatmalar da siliniyor.
 - İnternet yokken şifre doğrulaması artık deneme sayılmıyor; bağlantı gelince doğru şifre beklemeden kabul ediliyor.
 - Başka bir cihazdan oturum kapatıldığında hatırlatma ve rehber tercihlerin artık bu cihazda açılan bir sonraki hesaba geçmiyor.

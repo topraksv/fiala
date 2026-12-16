@@ -3,14 +3,21 @@
  * handles itself: a document's files only this device holds, and which the account keeps in Storage; and the reminder
  * and guide preferences another account must not inherit.
  */
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { SessionParts } from "../kit/auth/session";
+import { recordDeviceLogin, setAccountFrozen } from "../kit/data/settings";
+import { cancelReminders } from "../kit/services/reminders";
 
 import { forgetGuide } from "../services/guide";
 import { forgetReminderPreferences } from "../services/reminder-preferences";
 import { purgeOwnDocuments, unsentDocumentCount } from "../sync/documents";
 
-export const SESSION_PARTS: {
-  unsent: readonly (() => Promise<number>)[];
-  purge: readonly ((supabase: SupabaseClient) => Promise<void>)[];
-  forget: readonly (() => Promise<void>)[];
-} = { unsent: [unsentDocumentCount], purge: [purgeOwnDocuments], forget: [forgetReminderPreferences, forgetGuide] };
+export const SESSION_PARTS: SessionParts = {
+  unsent: [unsentDocumentCount],
+  purge: [purgeOwnDocuments],
+  forget: [forgetReminderPreferences, forgetGuide],
+  close: [cancelReminders],
+  erase: [],
+  flush: [],
+  frozen: setAccountFrozen,
+  deviceLogin: recordDeviceLogin,
+};

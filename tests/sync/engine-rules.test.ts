@@ -9,10 +9,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CloudCore, type Row } from "./cloud-core";
 
-const harness = vi.hoisted(() => ({ db: null as DatabaseSync | null }));
+const harness = vi.hoisted(() => ({ db: null as DatabaseSync | null, client: null as unknown }));
 
 vi.mock("../../src/kit/db/client", async () => (await import("../helpers")).sqliteClientMock(() => harness.db!));
-vi.mock("../../src/kit/sync/supabase", () => ({ getSupabase: () => null }));
+vi.mock("../../src/kit/sync/supabase", () => ({ getSupabase: () => harness.client }));
 vi.mock("../../src/kit/services/kv", () => ({ kv: { get: async () => null, set: async () => {}, remove: async () => {} } }));
 vi.mock("expo-constants", () => ({ default: { expoConfig: null } }));
 vi.mock("../../src/parts/schema", async () => {
@@ -56,7 +56,7 @@ vi.mock("../../src/parts/sync-parts", () => ({
 }));
 
 const { FROM_START, prefetch, pullTable, pushTable, sessionEpoch } = await import("../../src/kit/sync/engine");
-const { sendPendingPhotos } = await import("../../src/kit/sync/photos");
+const { purgeOwnPhotos, sendPendingPhotos, unsentPhotoCount } = await import("../../src/kit/sync/photos");
 const { dismissDeadLetter, retryDeadLetter } = await import("../../src/kit/sync/dead-letters");
 
 /** This file's tables, which no member's `SyncedTableName` names. */
@@ -234,9 +234,13 @@ it("retries a set-aside row for its owner, mended, only where the push would tak
   expect([await dismissDeadLetter(2), await dismissDeadLetter(2)], "a letter forgotten once is gone").toEqual([true, false]);
 });
 
-it("sends no photo, and reads no photos table, where no row names one", async () => {
+it("sends, counts and purges no photo, and reads no photos table, where no row names one", async () => {
   harness.db!.exec("DROP TABLE photos");
+  harness.client = supabase;
   await sendPendingPhotos(supabase, new AbortController().signal);
+  expect(await unsentPhotoCount()).toBe(0);
+  await purgeOwnPhotos();
+  harness.client = null;
   expect(cloud.requests).toEqual([]);
 });
 

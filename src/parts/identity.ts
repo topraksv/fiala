@@ -14,3 +14,6 @@ export const SCAN_CODES = ["datamatrix", "ean13"] as const;
 
 /** A shared link's large card, served from `public/` (Expo renames what it copies from `assets/`): the lockup and `tr.meta.social` on the ground, as Gital's and Helix's are. */
 export const SOCIAL_CARD: string | null = "og-cover.jpg";
+
+/** The one account of a build with no Supabase, which runs on the device alone. */
+export const LOCAL_USER_ID = "local";

@@ -7,10 +7,11 @@
 import { addDatabaseChangeListener } from "expo-sqlite";
 import type { SyncedTableName } from "../../parts/schema";
 
-/** The tables a read may watch: the synced ones, and the photos that reach the device after their rows. */
-type WatchedTable = SyncedTableName | "photos";
+/** The tables a read may watch: the synced ones, the photos that reach the device after their rows, and the letters
+ * sync set aside. */
+type WatchedTable = SyncedTableName | "photos" | "sync_dead_letters";
 
-type LiveQueryStatus = "loading" | "ready" | "stale" | "error";
+export type LiveQueryStatus = "loading" | "ready" | "stale" | "error";
 
 export interface LiveResult<T> {
   data: T[];
@@ -55,6 +56,9 @@ function startRunner<T>(
   // failing each set a retry timer, leaving one that `stop` could not reach.
   let reading = false;
   let changedMeanwhile = false;
+  // A retry is answered even when nothing changed: a screen waiting for "no such row" dates it by a new `updatedAt`.
+  // Only a read that starts after the retry answers it; one already running read the database before.
+  let asked = false;
 
   const schedule = (ms: number): void => {
     if (timer) clearTimeout(timer);
@@ -69,6 +73,8 @@ function startRunner<T>(
     }
     reading = true;
     changedMeanwhile = false;
+    const answering = asked;
+    asked = false;
     // An answered query keeps what it showed until the next answer: no screen
     // reads a re-run, and announcing it redrew every one watching.
     apply((previous) => (previous.updatedAt ? previous : { ...previous, status: "loading", error: null }));
@@ -78,7 +84,7 @@ function startRunner<T>(
         if (stopped) return;
         attempt = 0;
         apply((previous) =>
-          previous.status === "ready" && JSON.stringify(previous.data) === JSON.stringify(data)
+          !answering && previous.status === "ready" && JSON.stringify(previous.data) === JSON.stringify(data)
             ? previous
             : { data, status: "ready", error: null, updatedAt: new Date() });
         if (changedMeanwhile) run();
@@ -104,6 +110,7 @@ function startRunner<T>(
   return {
     retry: () => {
       if (timer) clearTimeout(timer);
+      asked = true;
       run();
     },
     stop: () => {

@@ -14,30 +14,50 @@ import { create } from "zustand";
 import { Platform } from "react-native";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { recordDeviceLogin, setAccountFrozen } from "../data/settings";
 import { pendingOutboxCount, resetLocalWorkspace } from "../db/mutations";
 import { useSyncStatus } from "../sync/status";
 import { tr } from "../../i18n/tr";
-import { APP } from "../../parts/identity";
+import { APP, LOCAL_USER_ID } from "../../parts/identity";
 import { SESSION_PARTS } from "../../parts/session-parts";
 import { kv } from "../services/kv";
-import { cancelReminders } from "../services/reminders";
 import { flushOutbox, startSyncSession, stopSyncSession } from "../../sync/engine";
 import { createRecoveryClient, getSupabase, subscribeSupabaseAuthEvents } from "../sync/supabase";
 import { purgeOwnPhotos, unsentPhotoCount } from "../sync/photos";
 import { friendlyAuthError } from "./auth-errors";
-import { deviceName } from "../domain/logins";
+import { deviceName, type DeviceLogin } from "../domain/logins";
 import { deviceId, loadPreviousLogin, recordSuccessfulLogin, startLoginHistory } from "./login-history";
 import { IDLE_BRAKE, isVerificationBlocked, recordVerificationFailure, recordVerificationSuccess } from "./verification-brake";
+
+/** What the app answers for its session (`src/parts/session-parts.ts`), beside the photos and the outbox handled here. */
+export interface SessionParts {
+  /** What else only this device holds of the owner's. */
+  unsent: readonly ((owner: string) => Promise<number>)[];
+  /** What else of the owner's lives in Storage, removed before the account goes. */
+  purge: readonly ((supabase: SupabaseClient, owner: string) => Promise<void>)[];
+  /** Device-local preferences another account must not inherit. */
+  forget: readonly (() => Promise<void>)[];
+  /** What another account must not be shown once this one closes here: notifications, caches. */
+  close: readonly (() => Promise<void>)[];
+  /** The app's own files a wipe empties beside the database. */
+  erase: readonly (() => Promise<void>)[];
+  /** What a sign-out sends first, beside the outbox. */
+  flush: readonly ((owner: string) => Promise<void>)[];
+  /** The account's frozen flag, written where every device's gate reads it. */
+  frozen: (frozen: boolean) => Promise<void>;
+  /** This device among the account's sign-ins; null where the app keeps no such list. */
+  deviceLogin: ((device: string, login: DeviceLogin) => Promise<void>) | null;
+}
 
 /** The local copy emptied, and with it what was pulled into it: "nothing here" waits for the next pull (`pulledOnce`). */
 async function wipeWorkspace(): Promise<void> {
   await resetLocalWorkspace();
+  // The app's own files go with the rows; one left behind is a wipe that failed.
+  for (const erase of SESSION_PARTS.erase) await erase();
   useSyncStatus.getState().set({ state: "idle", error: null, lastSyncAt: null, remoteChangeAt: null });
 }
 
-/** The one account of a build with no Supabase, which runs on the device alone. */
-export const LOCAL_USER_ID = "local";
+/** The one account of a build with no Supabase, which runs on the device alone: the app's own id (`parts/identity`). */
+export { LOCAL_USER_ID };
 
 /** The server's `minimum_password_length`, checked before asking so the form can say it. */
 const PASSWORD_MIN = 8;
@@ -67,16 +87,26 @@ let listening = false;
  */
 let opening: Promise<void> | null = null;
 
-const signedOut = { userId: null, email: null, previousLoginAt: null } as const;
+const signedOut = { userId: null, email: null, previousLoginAt: null, isOnlineSession: false, isNewSignup: false } as const;
 
 /** Catches for the convenience work `claim` describes. */
 const ignore = () => {};
 const absent = () => null;
-/** What only this device holds: writes the server lacks, and photos and the app's other files Storage lacks. */
-async function unsentCount(): Promise<number> {
+/** What only this device holds for `owner`: writes the server lacks, and photos and the app's other files Storage lacks. */
+async function unsentCount(owner: string): Promise<number> {
   let count = (await pendingOutboxCount()) + (await unsentPhotoCount());
-  for (const unsent of SESSION_PARTS.unsent) count += await unsent();
+  for (const unsent of SESSION_PARTS.unsent) count += await unsent(owner);
   return count;
+}
+
+/** The account whose rows these are: the one open, else the device's mark; a mark that cannot be read throws. */
+async function ownerOf(userId: string | null): Promise<string> {
+  return userId ?? (await kv.get(OWNER_KEY)) ?? "";
+}
+
+/** What another account must not be shown once this one closes here: notifications, caches. Each is a convenience. */
+async function closeAccount(): Promise<void> {
+  for (const close of SESSION_PARTS.close) await close().catch(ignore);
 }
 
 /** Auth could not be reached, which is not the same as Auth saying no. */
@@ -90,10 +120,15 @@ async function recordThisDevice(at: string, previous: string | null): Promise<vo
     model: (Platform.constants as { Model?: string } | undefined)?.Model,
     agent: globalThis.navigator?.userAgent,
   });
+  const record = SESSION_PARTS.deviceLogin;
+  if (!record) return;
   await deviceId(kv)
-    .then((id) => recordDeviceLogin(id, { at, previous, device }))
+    .then((id) => record(id, { at, previous, device }))
     .catch(ignore);
 }
+
+/** The cleanup under way: a second ended-session event joins it rather than running another beside it. */
+let closing: Promise<void> | null = null;
 
 /**
  * Prove the database is `userId`'s before the account opens on it. Read,
@@ -102,6 +137,9 @@ async function recordThisDevice(at: string, previous: string | null): Promise<vo
  * browser refuses, so only reading the marker back proves it landed.
  */
 async function ensureWorkspaceFor(userId: string, takeOver = false): Promise<string | null> {
+  // A sign-in that waited on Auth while an ended session's cleanup ran would otherwise write into a device that
+  // cleanup then empties.
+  await closing;
   let owner: string | null;
   try {
     owner = await kv.get(OWNER_KEY);
@@ -115,8 +153,8 @@ async function ensureWorkspaceFor(userId: string, takeOver = false): Promise<str
       // a deleted account's, since nobody is left to send them to, and a
       // takeover the person holding the device confirmed, told what it costs:
       // an account that cannot come back would hold the device for good.
-      if (!takeOver && owner !== WIPE_PENDING && (await unsentCount()) > 0) return tr.auth.errOtherAccountPending;
-      await cancelReminders().catch(ignore);
+      if (!takeOver && owner !== WIPE_PENDING && (await unsentCount(owner)) > 0) return tr.auth.errOtherAccountPending;
+      await closeAccount();
       for (const forget of SESSION_PARTS.forget) await forget().catch(ignore);
       await wipeWorkspace();
     } catch {
@@ -174,13 +212,31 @@ async function endAuthSession(supabase: SupabaseClient, scope: "local" | "global
  * stays, still owned, and only its account reopens it.
  */
 async function closeEndedSession(): Promise<void> {
+  const userId = useSession.getState().userId;
   useSession.setState(signedOut);
   await stopSyncSession();
+  // An account opened meanwhile owns the device now: nothing past this point is this cleanup's to do to it.
+  const reopened = () => useSession.getState().userId !== null;
+  if (reopened()) return;
   await kv.remove(LAST_USER_KEY).catch(ignore);
-  await cancelReminders().catch(ignore);
+  await closeAccount();
   // A count that fails is not a zero. The owner mark stays: its account keeps the app's preferences, and the
   // next account's switch forgets them (the commonest cause is the person's own sign-out of other devices).
-  if ((await unsentCount().catch(ignore)) === 0) await wipeWorkspace().then(() => kv.remove(LAST_EMAIL_KEY), ignore);
+  if ((await ownerOf(userId).then(unsentCount).catch(ignore)) === 0 && !reopened()) await wipeWorkspace().then(() => kv.remove(LAST_EMAIL_KEY), ignore);
+}
+
+/**
+ * A second event joins the cleanup under way: it is the same ending. A sign-in waits for the cleanup before it
+ * touches the device; a session that ends in the milliseconds between that wait and the sign-in's last step leaves
+ * the account open until sync asks for a sign-in again.
+ */
+function endSession(): Promise<void> {
+  closing ??= closeEndedSession()
+    .catch(ignore)
+    .finally(() => {
+      closing = null;
+    });
+  return closing;
 }
 
 function listenForEndedSessions(): void {
@@ -188,7 +244,9 @@ function listenForEndedSessions(): void {
   listening = true;
   subscribeSupabaseAuthEvents((event) => {
     // Supabase warns against auth work inside its own callback.
-    if (event === "SIGNED_OUT" && !explicitSignOut) queueMicrotask(() => void closeEndedSession());
+    if (event === "SIGNED_OUT" && !explicitSignOut) {
+      queueMicrotask(() => void endSession());
+    }
   });
 }
 
@@ -201,6 +259,10 @@ interface SessionStore {
   ready: boolean;
   /** The sign-in before this session's, for the account screen. */
   previousLoginAt: string | null;
+  /** Opened by Auth on this launch, not reopened offline or run without a server: the first pull is worth waiting for. */
+  isOnlineSession: boolean;
+  /** An account made on this device in this session, whose first run is the app's to introduce. */
+  isNewSignup: boolean;
   /**
    * What this device is doing to the account, drawn over the app while it
    * runs. A freeze signs out as its last step, so it stays "freeze" — which
@@ -274,7 +336,7 @@ async function openNewAccount(supabase: SupabaseClient, user: { id: string; emai
   await startLoginHistory(kv, user.id, at).catch(ignore);
   await recordThisDevice(at, null);
   startSyncSession(user.id);
-  useSession.setState({ userId: user.id, email: user.email ?? email, previousLoginAt: null });
+  useSession.setState({ userId: user.id, email: user.email ?? email, previousLoginAt: null, isOnlineSession: true, isNewSignup: true });
   return null;
 }
 
@@ -283,6 +345,8 @@ export const useSession = create<SessionStore>((set, get) => ({
   email: null,
   ready: false,
   previousLoginAt: null,
+  isOnlineSession: false,
+  isNewSignup: false,
   operation: null,
 
   bootstrap: () =>
@@ -313,7 +377,7 @@ export const useSession = create<SessionStore>((set, get) => ({
             await recordThisDevice(at, previousLoginAt);
           }
           startSyncSession(user.id);
-          set({ userId: user.id, email: user.email ?? null, ready: true, previousLoginAt });
+          set({ userId: user.id, email: user.email ?? null, ready: true, previousLoginAt, isOnlineSession: true });
           return;
         }
         offline = unreachable(error);
@@ -350,10 +414,10 @@ export const useSession = create<SessionStore>((set, get) => ({
       const previousLoginAt = await recordSuccessfulLogin(kv, data.user.id, at).catch(absent);
       // Signing in is the password check, so it reopens a frozen account: a
       // write newer than the freeze, which the gate on every device follows.
-      await setAccountFrozen(false).catch(ignore);
+      await SESSION_PARTS.frozen(false).catch(ignore);
       await recordThisDevice(at, previousLoginAt);
       startSyncSession(data.user.id);
-      set({ userId: data.user.id, email: data.user.email ?? email, previousLoginAt });
+      set({ userId: data.user.id, email: data.user.email ?? email, previousLoginAt, isOnlineSession: true, isNewSignup: false });
       return null;
     }),
 
@@ -432,10 +496,13 @@ export const useSession = create<SessionStore>((set, get) => ({
       if (!supabase) return tr.auth.errNotConfigured;
       const userId = get().userId;
       // Send what is waiting first, so the question is asked only about what truly cannot leave.
-      if (userId) await flushOutbox(userId);
-      if (!options?.force && (await unsentCount()) > 0) return SIGN_OUT_PENDING_CHANGES;
+      if (userId) {
+        await flushOutbox(userId);
+        for (const flush of SESSION_PARTS.flush) await flush(userId).catch(ignore);
+      }
+      if (!options?.force && (await unsentCount(await ownerOf(userId))) > 0) return SIGN_OUT_PENDING_CHANGES;
       await stopSyncSession();
-      const [, wiped] = await Promise.all([cancelReminders().catch(ignore), wipeWorkspace().then(() => true, () => false)]);
+      const [, wiped] = await Promise.all([closeAccount(), wipeWorkspace().then(() => true, () => false)]);
       if (!wiped) {
         if (userId) startSyncSession(userId);
         return tr.auth.errWorkspaceReset;
@@ -453,11 +520,11 @@ export const useSession = create<SessionStore>((set, get) => ({
       if (!getSupabase() || !userId) return tr.auth.errNotConfigured;
       // The sign-out sends everything first and refuses while anything is
       // unsent, so its success is the proof that the freeze reached the server.
-      await setAccountFrozen(true);
+      await SESSION_PARTS.frozen(true);
       const refused = await get().signOut().catch(() => tr.account.freezeSyncFailed);
       if (!refused) return null;
       // A failure after the flag must put it back, or every launch opens on the gate.
-      if (!(await setAccountFrozen(false).then(() => true, () => false))) return tr.account.freezeRollbackFailed;
+      if (!(await SESSION_PARTS.frozen(false).then(() => true, () => false))) return tr.account.freezeRollbackFailed;
       return refused === SIGN_OUT_PENDING_CHANGES ? tr.account.freezeSyncFailed : refused;
     }),
 
@@ -474,7 +541,7 @@ export const useSession = create<SessionStore>((set, get) => ({
       let error: { message: string } | null;
       try {
         await purgeOwnPhotos();
-        for (const purge of SESSION_PARTS.purge) await purge(supabase);
+        for (const purge of SESSION_PARTS.purge) await purge(supabase, userId);
         ({ error } = await supabase.rpc("delete_own_account"));
       } catch (failure) {
         error = { message: String(failure) };
@@ -487,7 +554,7 @@ export const useSession = create<SessionStore>((set, get) => ({
       // The identity is gone, so every device's session goes with it: the one
       // global revoke. A round trip beside a local wipe that does not need it.
       const [, , wiped] = await Promise.all([
-        cancelReminders().catch(ignore),
+        closeAccount(),
         endAuthSession(supabase, "global"),
         wipeWorkspace().then(() => true, () => false),
       ]);
@@ -525,7 +592,7 @@ export const useSession = create<SessionStore>((set, get) => ({
       // The address was another account's, whose session just replaced this
       // one's: end it, and let this account sign in again to its own rows.
       await endAuthSession(supabase, "local");
-      await closeEndedSession();
+      await endSession();
       return tr.auth.errSessionExpired;
     }
     brake = recordVerificationSuccess(brake, owner);

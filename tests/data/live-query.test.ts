@@ -142,14 +142,16 @@ describe("liveStore", () => {
     expect(query).toHaveBeenCalledTimes(2);
   });
 
-  it("re-runs when asked with nothing pending, for a manual refresh", async () => {
+  it("re-runs when asked with nothing pending, for a manual refresh, and answers anew though nothing changed", async () => {
     const query = vi.fn(async () => []);
     const store = liveStore(query, ["settings"]);
     store.subscribe(() => {});
     await flush();
-    store.getSnapshot().retry();
+    const before = store.getSnapshot();
+    before.retry();
     await flush();
     expect(query).toHaveBeenCalledTimes(2);
+    expect(store.getSnapshot().updatedAt, "a screen waiting on 'no such row' dates its answer by this").not.toBe(before.updatedAt);
   });
 
   it("reads once at a time, and once more for a change that arrived meanwhile", async () => {
@@ -166,6 +168,17 @@ describe("liveStore", () => {
     answers[1]!(["Market", "Pazar"]);
     await flush();
     expect(store.getSnapshot()).toMatchObject({ status: "ready", data: ["Market", "Pazar"] });
+
+    change("settings");
+    await vi.advanceTimersByTimeAsync(60);
+    const asked = store.getSnapshot();
+    asked.retry();
+    answers[2]!(["Market", "Pazar"]);
+    await flush();
+    expect(store.getSnapshot(), "the read under way began before the retry, so it does not answer it").toBe(asked);
+    answers[3]!(["Market", "Pazar"]);
+    await flush();
+    expect(store.getSnapshot().updatedAt).not.toBe(asked.updatedAt);
   });
 
   it("leaves no retry running once stopped, however the failures overlapped", async () => {

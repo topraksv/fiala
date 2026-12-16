@@ -44,21 +44,20 @@ vi.mock("expo-constants", () => ({
 
 const { isFrozen, readSettings, setAccountFrozen, writeSetting } = await import("../../src/data/settings");
 const { deleteRows, pendingOutboxCount, undoRows, writeRows } = await import("../../src/kit/db/mutations");
-const { flushOutbox, scheduleSync, startSyncSession, stopSyncSession, syncNow } = await import("../../src/sync/engine");
+const { flushOutbox, startSyncSession, stopSyncSession, syncNow } = await import("../../src/sync/engine");
 const { dismissDeadLetter, readDeadLetters, retryDeadLetter } = await import("../../src/kit/sync/dead-letters");
-const { pulledOnce, useSyncStatus } = await import("../../src/kit/sync/status");
+const { useSyncStatus } = await import("../../src/kit/sync/status");
 const { tr } = await import("../../src/i18n/tr");
 const { migratedDatabase } = await import("../helpers");
 const { migrateDb } = await import("../../src/kit/db/migrate");
 const { settingId } = await import("../../src/kit/data/settings");
 const { addNamed, addPackage, openHousehold, readCabinet, remainingMilli, setPhoto, takeFrom } = await import("../../src/data/cabinet");
-const { readPhoto } = await import("../../src/kit/data/photos");
 const { fetchMissingPhotos, purgeOwnPhotos, refusedFiles, sendPendingPhotos, sweepUnnamedPhotos, unsentPhotoCount } = await import("../../src/kit/sync/photos");
 const { SessionEpochCancelledError } = await import("../../src/kit/sync/session-epoch");
 const { addDocument, moveDocument, readDocuments } = await import("../../src/data/documents");
 const { fetchDocumentFile, sendPendingDocuments, sweepUnnamedDocuments } = await import("../../src/sync/documents");
 const { SESSION_PARTS } = await import("../../src/parts/session-parts");
-const unsentDocumentCount = () => SESSION_PARTS.unsent[0]!();
+const unsentDocumentCount = () => SESSION_PARTS.unsent[0]!("");
 const nowIsoOf = () => new Date().toISOString();
 const { addDosePlan, answerDose, readDoseAnswers, readDosePlans } = await import("../../src/data/doses");
 const { acceptInvite, answerOffer, cancelInvites, createInvite, offerCabinet, peekInvite, useOffers } = await import("../../src/sync/sharing");
@@ -98,8 +97,6 @@ const valueOf = async (key: string) => {
   return found ? (JSON.parse(found.value) as unknown) : undefined;
 };
 const serverRow = (id: string) => cloud.rows("settings").find((row) => row.id === id);
-/** A value the server refuses, whatever the person is: it holds a setting of 10,000 characters at most. */
-const TOO_LONG = "x".repeat(10_001);
 const JPEG = `data:image/jpeg;base64,${Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString("base64")}`;
 /** A box with a photo of it, on the device in hand; its id and the photo's. */
 async function boxWithPhoto(name = "Parol"): Promise<{ box: string; photoId: string }> {
@@ -135,9 +132,6 @@ function endingAfter(call: "download" | "remove", controller: AbortController): 
     },
   } as unknown as SupabaseClient;
 }
-const thumbs = async () => (await readCabinet()).flatMap((product) => product.boxes.map((box) => box.thumb));
-/** Delete a setting, as a feature's delete would, and take it back. */
-const deleteAndRestore = async (id: string) => undoRows((await deleteRows("settings", [id]))!);
 
 beforeEach(() => {
   cloud = new FakeCloud();
@@ -219,48 +213,6 @@ describe("two devices of one person", () => {
     });
   });
 
-  it("settles two edits on the server's clock: the later write wins on both", async () => {
-    await on("A", async () => {
-      await put("greeting", "merhaba");
-      await sync();
-    });
-    await on("B", sync);
-    await on("A", async () => {
-      await put("greeting", "selam");
-      await sync();
-    });
-    await on("B", async () => {
-      await put("greeting", "günaydın");
-      await sync();
-      expect(await valueOf("greeting")).toBe("günaydın");
-    });
-    await on("A", async () => {
-      await sync();
-      expect(await valueOf("greeting")).toBe("günaydın");
-    });
-  });
-
-  it("keeps a delete over an edit from a device that never saw it", async () => {
-    const id = await settingId("greeting");
-    await on("A", async () => {
-      await put("greeting", "merhaba");
-      await sync();
-    });
-    await on("B", sync);
-    await on("A", async () => {
-      await deleteRows("settings", [id]);
-      await sync();
-    });
-    await on("B", async () => {
-      await put("greeting", "selam");
-      await sync();
-      expect(await valueOf("greeting"), "the stale edit did not bring it back").toBeUndefined();
-      expect(await pendingOutboxCount()).toBe(0);
-    });
-    expect(serverRow(id)).toMatchObject({ tombstone_version: 1 });
-    expect(serverRow(id)?.deleted_at).not.toBeNull();
-  });
-
   it("puts a row made afresh, on a device that never saw it deleted, back", async () => {
     const id = await settingId("greeting");
     await on("A", async () => {
@@ -285,24 +237,6 @@ describe("two devices of one person", () => {
     expect(serverRow(id)?.deleted_at).toBeNull();
   });
 
-  it("pulls a row that committed late, at its table's next change", async () => {
-    await on("A", async () => {
-      await put("greeting", "merhaba");
-      await sync();
-    });
-    await on("B", sync);
-    const late = "019f6bba-2c65-7ea8-a6c9-96d891155e99";
-    cloud.insertLate("settings", { user_id: USER, id: late, key: "late", value: '"geç"' }, 400);
-    await on("A", async () => {
-      await put("greeting", "selam");
-      await sync();
-    });
-    await on("B", async () => {
-      await sync();
-      expect(await valueOf("late")).toBe("geç");
-    });
-  });
-
   it("asks only whether anything moved when nothing did", async () => {
     await on("A", async () => {
       await put("greeting", "merhaba");
@@ -315,98 +249,6 @@ describe("two devices of one person", () => {
 });
 
 describe("what the server will not take", () => {
-  it("sets a refused row aside and sends the rest of its batch", async () => {
-    await on("A", async () => {
-      await put("greeting", "merhaba");
-      await put("big", TOO_LONG);
-      expect(await sync()).toBe(true);
-      expect(cloud.rows("settings").map((row) => row.key)).toEqual(["greeting"]);
-      expect(await pendingOutboxCount(), "set aside, it is still nowhere but here").toBe(1);
-      expect(await readDeadLetters(), "named as the person knows it").toMatchObject([{ tableName: "settings", reason: "refused", subject: "big" }]);
-      expect(useSyncStatus.getState()).toMatchObject({ state: "attention", error: null });
-    });
-  });
-
-  it("sends a delete taken back, or made twice, before either reached the server", async () => {
-    await on("A", async () => {
-      await put("undone", 1);
-      await put("twice", 2);
-      const [undone, twice] = [await settingId("undone"), await settingId("twice")];
-      await sync();
-      // Only the newest event of a row is sent, so the server never sees the
-      // generation these moved through.
-      await deleteAndRestore(undone);
-      await deleteAndRestore(twice);
-      await deleteRows("settings", [twice]);
-      expect(await sync()).toBe(true);
-      expect(await readDeadLetters()).toEqual([]);
-      expect(serverRow(undone)).toMatchObject({ deleted_at: null, tombstone_version: 0 });
-      expect(serverRow(twice)).toMatchObject({ tombstone_version: 1 });
-      expect(serverRow(twice)?.deleted_at).not.toBeNull();
-      expect(await valueOf("undone")).toBe(1);
-      expect(await valueOf("twice")).toBeUndefined();
-
-      // The device is back at the server's generation, so its next write is taken at once.
-      const before = cloud.requests.length;
-      await put("undone", 3);
-      await sync();
-      expect(cloud.requests.slice(before).filter((request) => request === "upsert settings"), "no refusal to work around").toHaveLength(1);
-      expect(serverRow(undone)?.value).toBe("3");
-    });
-  });
-
-  it("does not bring back, by stepping down, a row another device deleted", async () => {
-    const id = await settingId("greeting");
-    await on("A", async () => {
-      await put("greeting", "merhaba");
-      await sync();
-    });
-    await on("B", async () => {
-      await sync();
-      await deleteRows("settings", [id]);
-      await sync();
-    });
-    await on("A", async () => {
-      // Offline, A never saw B's delete, and took back its own twice.
-      await deleteAndRestore(id);
-      await deleteAndRestore(id);
-      await sync();
-      expect(serverRow(id)?.deleted_at, "B's delete stands").not.toBeNull();
-      expect(await valueOf("greeting")).toBeUndefined();
-    });
-  });
-
-  it("keeps the row queued when the server cannot be asked which generation it holds", async () => {
-    await on("A", async () => {
-      await put("greeting", "merhaba");
-      const id = await settingId("greeting");
-      await sync();
-      await deleteAndRestore(id);
-      const release = cloud.hold("upsert settings");
-      const running = sync();
-      await vi.waitFor(() => expect(cloud.requests.at(-1)).toBe("upsert settings"));
-      cloud.failures.push({ message: "Failed to fetch" });
-      release();
-      expect(await running, "the network, not a refusal").toBe(false);
-      expect(await readDeadLetters()).toEqual([]);
-      expect(await pendingOutboxCount()).not.toBe(0);
-    });
-  });
-
-  it("sets aside an event it cannot read, and still sends the others", async () => {
-    await on("A", async () => {
-      await put("greeting", "merhaba");
-      dbA(
-        "INSERT INTO outbox (table_name, row_id, op, payload, idempotency_key, created_at) VALUES ('settings', 'x', 'upsert', '{', 'broken', '2026-09-27')",
-      ).run();
-      await sync();
-      expect(cloud.rows("settings")).toHaveLength(1);
-      const letters = await readDeadLetters();
-      expect(letters).toMatchObject([{ rowId: "x", reason: "malformed_payload", subject: null }]);
-      expect(await retryDeadLetter(letters[0]!.id), "no row on the device to send").toBe("missing");
-    });
-  });
-
   it("sets aside a row the schema could not have written", async () => {
     await on("A", async () => {
       await put("greeting", "merhaba");
@@ -451,25 +293,6 @@ describe("what the server will not take", () => {
     });
   });
 
-  it("fails the sync and keeps the outbox when the server fails for another reason", async () => {
-    await on("A", async () => {
-      await put("greeting", "merhaba");
-      cloud.failures.push({ message: "upstream connect error", code: "XX000" });
-      expect(await sync()).toBe(false);
-      expect(useSyncStatus.getState()).toMatchObject({ state: "error", error: tr.sync.errGeneric });
-
-      await put("big", TOO_LONG);
-      const release = cloud.hold("upsert settings");
-      const running = sync();
-      await vi.waitFor(() => expect(cloud.requests).toContain("upsert settings"));
-      cloud.failures.push({ message: "Failed to fetch" });
-      release();
-      expect(await running, "a row sent alone that meets the network, not a refusal").toBe(false);
-      expect(await readDeadLetters()).toEqual([]);
-      expect(await pendingOutboxCount()).toBe(2);
-    });
-  });
-
   it("pulls every table when the server cannot say what moved, and keeps its place when a pull fails", async () => {
     await on("A", async () => {
       await put("greeting", "merhaba");
@@ -503,21 +326,6 @@ describe("what the server will not take", () => {
     });
   });
 
-  it("pulls a table longer than one page", async () => {
-    const rows = Array.from({ length: 1001 }, (_, at) => ({
-      table: "settings" as const,
-      row: { id: `019f6bba-2c65-7ea8-a6c9-${String(at).padStart(12, "0")}`, key: `k${at}`, value: String(at) },
-    }));
-    await on("A", async () => {
-      await writeRows(rows);
-      expect(await sync()).toBe(true);
-    });
-    await on("B", async () => {
-      expect(await sync()).toBe(true);
-      expect(await readSettings()).toHaveLength(1001);
-    });
-  });
-
   it("names a set-aside row by its key, and has nothing to send for a table this build does not know", async () => {
     await on("A", async () => {
       const insert = dbA(
@@ -531,148 +339,9 @@ describe("what the server will not take", () => {
     });
   });
 
-  it("sends a set-aside row again on a retry, forgets it once a newer version lands, and forgets the clue on a dismiss", async () => {
-    await on("A", async () => {
-      const id = await settingId("big");
-      await put("big", TOO_LONG);
-      await sync();
-      const [letter] = await readDeadLetters();
-      expect(await retryDeadLetter(letter!.id)).toBe("requeued");
-      expect(await pendingOutboxCount()).toBe(1);
-      await sync();
-      expect(await readDeadLetters(), "refused again, set aside again").toMatchObject([{ rowId: id, reason: "refused" }]);
-
-      await put("big", "short");
-      await sync();
-      expect(serverRow(id)?.value).toBe('"short"');
-      expect(await readDeadLetters(), "the version it named is history").toEqual([]);
-      expect(useSyncStatus.getState().state).toBe("idle");
-
-      await put("big", TOO_LONG);
-      await sync();
-      const [again] = await readDeadLetters();
-      await dismissDeadLetter(again!.id);
-      expect(await readDeadLetters()).toEqual([]);
-      expect(dbA("SELECT key FROM settings WHERE id = ?").get(id), "the row itself stays").toEqual({ key: "big" });
-      expect(await retryDeadLetter(again!.id)).toBe("missing");
-    });
-  });
-
-  it("sends what an older version set aside once more after an update, and a refusal of its own only once", async () => {
-    await on("A", async () => {
-      await put("greeting", "merhaba");
-      const id = await settingId("greeting");
-      await sync();
-      // A delete taken back, refused for its generation, set aside with nothing
-      // left to send.
-      await deleteAndRestore(id);
-      dbA("DELETE FROM outbox").run();
-      dbA(
-        "INSERT INTO sync_dead_letters (outbox_id, table_name, row_id, payload, reason, quarantined_at) VALUES (1, 'settings', ?, '{}', 'refused', '2026-09-30T14:27:31.000Z')",
-      ).run(id);
-      await sync();
-      expect(await readDeadLetters(), "this version has had its look").toHaveLength(1);
-
-      harness.version = "1.4.2";
-      expect(await sync()).toBe(true);
-      expect(await readDeadLetters()).toEqual([]);
-      expect(serverRow(id)).toMatchObject({ deleted_at: null, tombstone_version: 0 });
-      expect(useSyncStatus.getState().state).toBe("idle");
-
-      await put("big", TOO_LONG);
-      await sync();
-      const before = cloud.requests.length;
-      await sync();
-      expect(cloud.requests.slice(before), "not sent on every sync").not.toContain("upsert settings");
-      expect(await readDeadLetters()).toMatchObject([{ reason: "refused" }]);
-    });
-  });
-
-  it("does not let that retry overwrite what another device wrote since the row was set aside", async () => {
-    const id = await on("A", async () => {
-      await put("greeting", "merhaba");
-      await sync();
-      return settingId("greeting");
-    });
-    await on("B", async () => {
-      await sync();
-      await put("greeting", "selam");
-      await sync();
-    });
-    await on("A", async () => {
-      dbA(
-        "INSERT INTO sync_dead_letters (outbox_id, table_name, row_id, payload, reason, quarantined_at) VALUES (1, 'settings', ?, '{}', 'refused', '2026-09-30T14:27:31.000Z')",
-      ).run(id);
-      harness.version = "1.4.3";
-      await sync();
-      expect(await readDeadLetters()).toEqual([]);
-      expect(await valueOf("greeting"), "pulled before it was requeued").toBe("selam");
-    });
-  });
 });
 
 describe("the session", () => {
-  it("sends nothing under another account's session", async () => {
-    await on("A", async () => {
-      await put("greeting", "merhaba");
-      cloud.user = OTHER;
-      expect(await sync()).toBe(false);
-      cloud.user = null;
-      expect(await sync(), "nor under none").toBe(false);
-      expect(cloud.requests.some((request) => request.startsWith("upsert"))).toBe(false);
-      expect(await pendingOutboxCount()).toBe(1);
-      expect(useSyncStatus.getState()).toMatchObject({ state: "error", error: tr.sync.errReauth });
-    });
-  });
-
-  it("keeps everything and says so when the session cannot be read", async () => {
-    await on("A", async () => {
-      await put("greeting", "merhaba");
-      cloud.sessionFailure = { message: "Failed to fetch" };
-      expect(await sync()).toBe(false);
-      expect(useSyncStatus.getState()).toMatchObject({ state: "error", error: tr.sync.errNetwork });
-      expect(await pendingOutboxCount()).toBe(1);
-    });
-  });
-
-  it("renews an expired token and carries on without asking", async () => {
-    await on("A", async () => {
-      await put("greeting", "merhaba");
-      cloud.failures.push({ message: "JWT expired", code: "PGRST301" });
-      await sync();
-      await vi.waitFor(async () => expect(await pendingOutboxCount()).toBe(0));
-      expect(useSyncStatus.getState().state).toBe("idle");
-    });
-  });
-
-  it("renews once, and asks for a sign-in when the renewed token is refused too", async () => {
-    await on("A", async () => {
-      await put("greeting", "merhaba");
-      cloud.failures.push({ message: "JWT expired", code: "PGRST301" }, { message: "JWT expired", code: "PGRST301" });
-      await sync();
-      await vi.waitFor(() => expect(useSyncStatus.getState()).toMatchObject({ state: "error", error: tr.sync.errReauth }));
-      expect(await pendingOutboxCount()).toBe(1);
-    });
-  });
-
-  it("waits and tries again, asking nothing, when the renewal cannot reach Auth", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    try {
-      await on("A", async () => {
-        await put("greeting", "merhaba");
-        cloud.failures.push({ message: "JWT expired", code: "PGRST301" });
-        cloud.refreshFailures.push({ message: "Failed to fetch", code: "AuthRetryableFetchError" });
-        expect(await sync()).toBe(false);
-        expect(useSyncStatus.getState()).toMatchObject({ state: "error", error: tr.sync.errNetwork });
-        await vi.advanceTimersByTimeAsync(5000);
-        await vi.waitFor(() => expect(useSyncStatus.getState().state).toBe("idle"));
-        expect(await pendingOutboxCount()).toBe(0);
-      });
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
   it("tries again after 5 s, then after 10 s, while the server cannot be reached", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     // vi.waitFor moves fake clocks on its own; this lets a run finish with the clock held.
@@ -707,32 +376,6 @@ describe("the session", () => {
     }
   });
 
-  it("asks for a sign-in once the session cannot be renewed, and keeps what is unsent", async () => {
-    await on("A", async () => {
-      await put("greeting", "merhaba");
-      cloud.failures.push({ message: "JWT expired", code: "PGRST301" });
-      cloud.refreshFailures.push({ message: "Invalid Refresh Token: Already Used" });
-      await sync();
-      expect(useSyncStatus.getState()).toMatchObject({ state: "error", error: tr.sync.errReauth });
-      expect(await pendingOutboxCount()).toBe(1);
-    });
-  });
-
-  it("keeps the outbox when the session ends while the server is answering", async () => {
-    harness.db = devices.A;
-    startSyncSession(USER);
-    await put("greeting", "merhaba");
-    const release = cloud.hold("upsert settings");
-    const running = sync();
-    await vi.waitFor(() => expect(cloud.requests).toContain("upsert settings"));
-    const stopping = stopSyncSession();
-    release();
-    await stopping;
-    expect(await running).toBe(false);
-    expect(cloud.rows("settings"), "the server took it").toHaveLength(1);
-    expect(await pendingOutboxCount(), "but this session never heard so").toBe(1);
-  });
-
   it("says nothing of a failure that reaches a session which has ended", async () => {
     harness.db = devices.A;
     startSyncSession(USER);
@@ -754,68 +397,6 @@ describe("the session", () => {
     await on("A", async () => {
       await put("greeting", "merhaba");
       expect(await sync()).toBe(true);
-    });
-  });
-
-  it("keeps an edit made while its row's push was in flight, even when sending it fails", async () => {
-    await on("A", async () => {
-      await put("greeting", "merhaba");
-      const release = cloud.hold("upsert settings");
-      const running = sync();
-      await vi.waitFor(() => expect(cloud.requests).toContain("upsert settings"));
-      await put("greeting", "selam");
-      cloud.failures.push({ message: "Failed to fetch" });
-      release();
-      expect(await running).toBe(false);
-      expect(await valueOf("greeting"), "the answer for the older value did not put it back").toBe("selam");
-      expect(await pendingOutboxCount()).toBe(1);
-    });
-  });
-
-  it("does not let a pull put back a row whose newer edit is still to be sent", async () => {
-    await on("A", async () => {
-      await put("greeting", "merhaba");
-      const release = cloud.hold("upsert settings");
-      const running = sync();
-      await vi.waitFor(() => expect(cloud.requests).toContain("upsert settings"));
-      await put("greeting", "selam");
-      release();
-      await running;
-      expect(await valueOf("greeting")).toBe("selam");
-      await sync();
-      expect(serverRow(await settingId("greeting"))?.value).toBe('"selam"');
-    });
-  });
-
-  it("does nothing for an account whose session is not open, nor on a build with no server", async () => {
-    harness.db = devices.A;
-    await put("greeting", "merhaba");
-    expect(await sync()).toBe(false);
-    scheduleSync(USER);
-    await flushOutbox(USER);
-    expect(cloud.requests).toEqual([]);
-
-    harness.cloud = { client: () => null };
-    await on("A", async () => {
-      expect(await sync()).toBe(true);
-      await flushOutbox(USER);
-    });
-    expect(await pendingOutboxCount()).toBe(1);
-  });
-
-  it("runs one more pass for a write made while a sync was running", async () => {
-    await on("A", async () => {
-      await put("greeting", "merhaba");
-      // Held while pulling, so its push has already emptied the outbox.
-      const release = cloud.hold("select settings");
-      const running = sync();
-      await vi.waitFor(() => expect(cloud.requests).toContain("select settings"));
-      await put("farewell", "hoşça kal");
-      const joined = sync();
-      release();
-      expect(await joined, "the second call waits on the run under way").toBe(await running);
-      expect(cloud.rows("settings")).toHaveLength(1);
-      await vi.waitFor(() => expect(cloud.rows("settings"), "sooner than the write's own 1.5 s").toHaveLength(2), { timeout: 1000 });
     });
   });
 
@@ -851,22 +432,6 @@ async function downgradeWithoutDeletedAt() {
 }
 
 describe("photos", () => {
-  it("sends a photo before the row naming it, and the other device fetches it", async () => {
-    const { photoId } = await on("A", async () => {
-      const made = await boxWithPhoto();
-      await sync();
-      return made;
-    });
-    expect(cloud.requests.indexOf(`upload ${photoId}/full.jpg`)).toBeLessThan(cloud.requests.indexOf("upsert packages"));
-    expect([...cloud.objects.keys()].sort()).toEqual([`${photoId}/full.jpg`, `${photoId}/thumb.jpg`]);
-
-    await on("B", async () => {
-      await sync();
-      expect(await thumbs()).toEqual([JPEG]);
-      expect(await readPhoto(photoId)).toBe(JPEG);
-    });
-  });
-
   it("sends a product's, a person's and a household's photo before their rows", async () => {
     const ids = await on("A", async () => {
       await addPackage(USER, { name: "Parol" }, { unit: "tablet" }, 1000);
@@ -898,91 +463,6 @@ describe("photos", () => {
     });
   });
 
-  it("removes, a month on, the photos no row names any more, from Storage and from the device", async () => {
-    const { box, photoId } = await on("A", async () => {
-      const made = await boxWithPhoto();
-      await sync();
-      return made;
-    });
-    const kept = await on("A", async () => {
-      await deleteRows("packages", [box]);
-      const { photoId: other } = await boxWithPhoto("Arveles");
-      await sync();
-      return other;
-    });
-    expect(dbA("SELECT id FROM photos WHERE id = ?").all(photoId), "within the month, the device keeps it").toHaveLength(1);
-    for (const object of cloud.objects.values()) object.at -= 31 * 86_400_000;
-    dbA("UPDATE photos SET created_at = ?").run(new Date(Date.now() - 31 * 86_400_000).toISOString());
-    await on("A", () => sync());
-    expect([...cloud.objects.keys()].sort(), "an object its row named a month ago goes; a named one stays").toEqual([`${kept}/full.jpg`, `${kept}/thumb.jpg`]);
-    expect(dbA("SELECT id FROM photos").all(), "and the device's copy").toEqual([{ id: kept }]);
-  });
-
-  it("asks again for a photo that the network, not Storage, kept from arriving", async () => {
-    await on("A", async () => {
-      await boxWithPhoto();
-      await sync();
-    });
-    await on("B", async () => {
-      cloud.downloadFailure = { message: "Failed to fetch" };
-      expect(await sync(), "an unreachable Storage fails the sync").toBe(false);
-      cloud.downloadFailure = null;
-      expect(await sync()).toBe(true);
-      expect(await thumbs()).toEqual([JPEG]);
-    });
-  });
-
-  it("tells a photo Storage does not have from a Storage that did not answer", async () => {
-    await on("A", async () => {
-      await boxWithPhoto();
-      await sync();
-    });
-    await on("B", async () => {
-      cloud.downloadFailure = { message: "Internal error", status: 503 };
-      expect(await sync(), "a server error is not an answer").toBe(false);
-      cloud.downloadFailure = { message: "Object not found", status: 404 };
-      expect(await sync(), "not there is an answer: the rows sync without it").toBe(true);
-      cloud.downloadFailure = null;
-      const before = cloud.requests.length;
-      await sync();
-      expect(asked(before, "download"), "not asked again this session").toEqual([]);
-      expect(await thumbs()).toEqual([null]);
-    });
-  });
-
-  it("passes over a photo Storage refuses for good, and sends again one it only failed", async () => {
-    await on("A", async () => {
-      const { photoId } = await boxWithPhoto();
-      const uploaded = () => dbA("SELECT uploaded_at FROM photos WHERE id = ?").get(photoId) as { uploaded_at: string | null };
-
-      cloud.failOn.set("upload", { message: "Internal error", status: 503 });
-      expect(await sync(), "a failed send fails the sync").toBe(false);
-      expect(uploaded().uploaded_at).toBeNull();
-      expect(cloud.rows("packages"), "and holds back the row naming it").toEqual([]);
-
-      cloud.failOn.set("upload", { message: "new row violates row-level security policy", status: 403 });
-      expect(await sync(), "a refusal for good does not hold the rest").toBe(true);
-      expect(uploaded().uploaded_at, "still unsent").toBeNull();
-      expect(cloud.rows("packages")).toHaveLength(1);
-
-      const before = cloud.requests.length;
-      await sync();
-      expect(asked(before, "upload"), "not offered again").toEqual([]);
-      const [letter] = await readDeadLetters();
-      expect(letter, "waits under Bekleyen Kayıtlar").toMatchObject({ tableName: "photos", rowId: photoId, reason: "refused" });
-      expect(await unsentPhotoCount(), "counted once, as the clue").toBe(0);
-
-      expect(await retryDeadLetter(letter!.id)).toBe("requeued");
-      cloud.failOn.set("upload", { message: "Internal error", status: 503 });
-      expect(await sync(), "no row waits on a retried photo, so Storage being down does not stop the sync").toBe(true);
-      expect(uploaded().uploaded_at).toBeNull();
-      cloud.failOn.delete("upload");
-      await sync();
-      expect(uploaded().uploaded_at, "sent once retried").not.toBeNull();
-      expect(await readDeadLetters()).toEqual([]);
-    });
-  });
-
   it("marks a refused file's row again after a relaunch, from its clue", async () => {
     const id = "0190d000-0000-7000-8000-0000000000aa";
     dbA(
@@ -995,142 +475,6 @@ describe("photos", () => {
     });
   });
 
-  it("finishes a photo whose send was cut short between its two sizes", async () => {
-    await on("A", async () => {
-      const { photoId } = await boxWithPhoto();
-      cloud.objects.set(`${photoId}/full.jpg`, { owner: USER, bytes: new Uint8Array([0xff, 0xd8, 0xff]), at: Date.now() });
-      expect(await sync()).toBe(true);
-      expect([...cloud.objects.keys()].sort()).toEqual([`${photoId}/full.jpg`, `${photoId}/thumb.jpg`]);
-      expect(dbA("SELECT uploaded_at FROM photos WHERE id = ?").get(photoId)).not.toMatchObject({ uploaded_at: null });
-    });
-  });
-
-  it("removes photos from Storage a hundred at a time", async () => {
-    const old = Date.now() - 31 * 86_400_000;
-    for (let at = 0; at < 100; at++) {
-      const id = `019f6bba-2c65-7ea8-a6c9-${String(at).padStart(12, "0")}`;
-      for (const size of ["full", "thumb"]) cloud.objects.set(`${id}/${size}.jpg`, { owner: USER, bytes: new Uint8Array([0xff]), at: old });
-    }
-    await on("A", async () => {
-      const before = cloud.requests.length;
-      cloud.failOn.set("rpc unnamed_photos", { message: "boom", code: "XX000" });
-      expect(await sync(), "a sweep that cannot ask waits for the next session").toBe(true);
-      expect(cloud.objects.size).toBe(200);
-      expect(asked(before, "remove")).toEqual([]);
-    });
-    await on("A", async () => {
-      const before = cloud.requests.length;
-      await sync();
-      expect(cloud.objects.size).toBe(0);
-      expect(asked(before, "remove")).toEqual(["remove 100", "remove 100"]);
-    });
-    for (let at = 0; at < 100; at++) {
-      const id = `019f6bba-2c65-7ea8-a6c9-${String(at).padStart(12, "0")}`;
-      for (const size of ["full", "thumb"]) cloud.objects.set(`${id}/${size}.jpg`, { owner: USER, bytes: new Uint8Array([0xff]), at: Date.now() });
-    }
-    await on("A", async () => {
-      const before = cloud.requests.length;
-      await purgeOwnPhotos();
-      expect(cloud.objects.size).toBe(0);
-      expect(asked(before, "remove")).toEqual(["remove 100", "remove 100"]);
-    });
-  });
-
-  it("keeps the row naming a photo back while the photo cannot be sent", async () => {
-    await on("A", async () => {
-      await boxWithPhoto();
-      cloud.failures.push({ message: "Failed to fetch" });
-      expect(await sync()).toBe(false);
-      expect(cloud.rows("packages")).toEqual([]);
-      expect(await sync()).toBe(true);
-      expect(cloud.rows("packages")).toHaveLength(1);
-    });
-  });
-
-  it("reads a fetched photo through FileReader where the Blob cannot give its bytes, as on a phone", async () => {
-    await on("A", async () => {
-      await boxWithPhoto();
-      await sync();
-    });
-    const bytes = Blob.prototype.arrayBuffer;
-    const failing = new Set(["first"]);
-    vi.stubGlobal(
-      "FileReader",
-      class {
-        result: string | null = null;
-        error: Error | null = null;
-        onloadend: () => void = () => {};
-        readAsDataURL(blob: Blob) {
-          void bytes.call(blob).then((buffer) => {
-            if (failing.delete("first")) this.error = new Error("read failed");
-            else this.result = `data:application/octet-stream;base64,${Buffer.from(buffer).toString("base64")}`;
-            this.onloadend();
-          });
-        }
-      },
-    );
-    Object.defineProperty(Blob.prototype, "arrayBuffer", { value: undefined, configurable: true });
-    try {
-      await on("B", async () => {
-        expect(await sync(), "a read that fails fails the sync").toBe(false);
-        expect(await sync()).toBe(true);
-        expect(await thumbs()).toEqual([JPEG]);
-      });
-    } finally {
-      Object.defineProperty(Blob.prototype, "arrayBuffer", { value: bytes, configurable: true });
-      vi.unstubAllGlobals();
-    }
-  });
-
-  it("asks Storage once a launch for a photo it does not have, and never for a path a row made up", async () => {
-    await on("A", async () => {
-      await boxWithPhoto();
-      const other = await addPackage(USER, { name: "Arveles" }, { unit: "tablet" }, 1000);
-      // What another build could send: the server takes any uuid here, and the device any text.
-      const { fromDbShape } = await import("../../src/kit/db/mutations");
-      await writeRows([{ table: "packages", row: { ...fromDbShape("packages", dbA("SELECT * FROM packages WHERE id = ?").get(other) as Record<string, unknown>), photoId: "../../avatars/someone" } }]);
-      await sync();
-    });
-    cloud.objects.clear();
-    await on("B", async () => {
-      expect(await sync()).toBe(true);
-      expect(await sync()).toBe(true);
-      expect(cloud.requests.filter((request) => request.startsWith("download")), "one ask per size, and only for a photo's own path").toHaveLength(2);
-      expect(await thumbs()).toEqual([null, null]);
-    });
-  });
-
-  it("takes a file that is not a JPEG for no photo at all", async () => {
-    await on("A", async () => {
-      await boxWithPhoto();
-      await sync();
-    });
-    for (const object of cloud.objects.values()) object.bytes = new TextEncoder().encode("<script>");
-    await on("B", async () => {
-      expect(await sync()).toBe(true);
-      expect(await thumbs()).toEqual([null]);
-    });
-  });
-
-  it("removes every photo the account sent, and marks them to send again", async () => {
-    await on("A", async () => {
-      await boxWithPhoto();
-      await sync();
-      cloud.failures.push({ message: "Failed to fetch" });
-      await expect(purgeOwnPhotos(), "a list it could not get").rejects.toThrow("photo purge");
-      const release = cloud.hold("rpc own_photo_objects");
-      const purging = purgeOwnPhotos();
-      await vi.waitFor(() => expect(cloud.requests.at(-1)).toBe("rpc own_photo_objects"));
-      cloud.failures.push({ message: "Failed to fetch" });
-      release();
-      await expect(purging, "a removal that failed").rejects.toThrow("photo purge");
-      expect(dbA("SELECT uploaded_at FROM photos").all(), "still marked sent").not.toEqual([{ uploaded_at: null }]);
-
-      await purgeOwnPhotos();
-      expect(cloud.objects.size).toBe(0);
-      expect(dbA("SELECT uploaded_at FROM photos").all()).toEqual([{ uploaded_at: null }]);
-    });
-  });
 });
 
 describe("what one copy must not do to another's", () => {
@@ -1145,48 +489,6 @@ describe("what one copy must not do to another's", () => {
     });
     return id;
   }
-
-  it("says a device signed in again has nothing only once its first pull has answered", async () => {
-    await on("A", async () => {
-      await put("greeting", "merhaba");
-      await sync();
-    });
-    useSyncStatus.getState().set({ state: "idle", error: null, lastSyncAt: null });
-    await on("B", async () => {
-      expect(await readSettings()).toEqual([]);
-      expect(pulledOnce(useSyncStatus.getState()), "an empty copy before the pull is not an empty account").toBe(false);
-      await sync();
-      expect(pulledOnce(useSyncStatus.getState())).toBe(true);
-      expect(await valueOf("greeting")).toBe("merhaba");
-    });
-    useSyncStatus.getState().set({ state: "error", error: "offline", lastSyncAt: null });
-    expect(pulledOnce(useSyncStatus.getState()), "a pull that failed says what the device holds").toBe(true);
-  });
-
-  it("keeps a column a device pulled before its build knew it", async () => {
-    const id = await deletedSetting();
-    await on("B", async () => {
-      await sync();
-      await downgradeWithoutDeletedAt();
-      await sync();
-      await writeRows([{ table: "settings", row: { id, key: "greeting", value: '"selam"' } }]);
-      await sync();
-    });
-    expect(serverRow(id)?.deleted_at, "the edit did not send the migration's empty column over the delete").not.toBeNull();
-  });
-
-  it("keeps that column when the edit comes before the re-pull, as on an offline launch", async () => {
-    const id = await deletedSetting();
-    await on("B", async () => {
-      await sync();
-      await downgradeWithoutDeletedAt();
-      await writeRows([{ table: "settings", row: { id, key: "greeting", value: '"selam"' } }]);
-      await sync();
-      expect(devices.B.prepare("SELECT table_name FROM sync_state WHERE table_name LIKE 'unpulled:%'").all(), "the pull after it finished").toEqual([]);
-      expect(devices.B.prepare("SELECT deleted_at FROM settings").get(), "the server's answer, taken").toMatchObject({ deleted_at: expect.any(String) });
-    });
-    expect(serverRow(id)?.deleted_at).not.toBeNull();
-  });
 
   it("keeps that column unpulled while a refused edit of it waits to be retried", async () => {
     const id = await deletedSetting();
@@ -1203,31 +505,6 @@ describe("what one copy must not do to another's", () => {
     });
   });
 
-  it("keeps a column an event queued before the update does not carry", async () => {
-    const id = await deletedSetting();
-    await on("B", async () => {
-      await sync();
-      await writeRows([{ table: "settings", row: { id, key: "greeting", value: '"selam"' } }]);
-      // What a build before the column queued: the same edit without it.
-      devices.B.prepare("UPDATE outbox SET payload = json_remove(payload, '$.deleted_at') WHERE table_name = 'settings'").run();
-      expect(await sync()).toBe(true);
-    });
-    expect(serverRow(id)).toMatchObject({ deleted_at: expect.any(String), value: '"selam"' });
-  });
-
-  // One statement stamps every row it writes with one now(); a cursor cut to
-  // the millisecond matched them all again.
-  it("pulls past a full page of rows one statement stamped", async () => {
-    const at = "2030-01-01T00:00:00.123456+00:00";
-    for (let n = 0; n < 1001; n++) {
-      const id = `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-      cloud.tables.get("settings")!.set(`${USER}|${id}`, { user_id: USER, id, key: `k${n}`, value: "1", created_at: at, updated_at: at, deleted_at: null, tombstone_version: 0 });
-    }
-    const outcome = await on("A", () => Promise.race([sync(), new Promise((resolve) => setTimeout(() => resolve("still pulling"), 3000))]));
-    expect(outcome).toBe(true);
-    expect(cloud.requests.filter((request) => request === "select settings")).toHaveLength(2);
-    expect(dbA("SELECT count(*) AS n FROM settings").get()).toEqual({ n: 1001 });
-  });
 });
 
 describe("a shared cabinet", () => {
@@ -1731,7 +1008,7 @@ describe("documents", () => {
     const { fileId } = await shared();
     const sent = cloud.documentObjects.get(`${fileId}/file.pdf`)!;
     for (let at = 1; at < 200; at += 1) cloud.documentObjects.set(`0190d000-0000-7000-8000-${String(at).padStart(12, "0")}/file.pdf`, { ...sent });
-    const purge = () => SESSION_PARTS.purge[0]!(cloud.client() as unknown as Parameters<(typeof SESSION_PARTS.purge)[number]>[0]);
+    const purge = () => SESSION_PARTS.purge[0]!(cloud.client() as unknown as Parameters<(typeof SESSION_PARTS.purge)[number]>[0], "");
     for (const failing of ["rpc own_document_objects", "remove "]) {
       cloud.failOn.set(failing, { message: "Failed to fetch" });
       await expect(on("C", purge), failing).rejects.toThrow("document purge");

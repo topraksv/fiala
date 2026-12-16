@@ -17,6 +17,7 @@ vi.mock("../../src/data/cabinet", () => ({
 // Only the reminders' part of session-parts runs here.
 vi.mock("../../src/sync/documents", () => ({ purgeOwnDocuments: async () => {}, unsentDocumentCount: async () => 0 }));
 vi.mock("../../src/services/guide", () => ({ forgetGuide: async () => {} }));
+vi.mock("../../src/kit/data/settings", () => ({ recordDeviceLogin: async () => {}, setAccountFrozen: async () => {} }));
 
 vi.mock("../../src/data/doses", () => ({
   readDosePlans: async () => phone.plans,

@@ -206,6 +206,8 @@ const SUBJECT = SUBJECT_TABLES.map((table) => `SELECT name FROM ${table} WHERE p
 
 /** Photos a live row names that Storage does not have, and none waits aside: this device holds the only copy. */
 export async function unsentPhotoCount(): Promise<number> {
+  // An app with no photo table has no photos table to count in either.
+  if (PHOTO_TABLES.size === 0) return 0;
   const sqlite = await getSqliteAsync();
   return (await sqlite.getFirstAsync<{ n: number }>(
     `SELECT COUNT(*) AS n FROM photos WHERE uploaded_at IS NULL AND id IN (${NAMED}) AND id NOT IN (${aside("photos")})`,
@@ -284,8 +286,9 @@ export async function sweepUnnamedPhotos(supabase: SupabaseClient, signal: Abort
  */
 export async function purgeOwnPhotos(): Promise<void> {
   const supabase = getSupabase();
-  if (!supabase) return;
-  // Untyped: a member that keeps no photos (Helix) has no such function in its generated types, and never calls this.
+  // A member that keeps no photos (Helix) has no such function on its server, and every delete would fail on it.
+  if (!supabase || PHOTO_TABLES.size === 0) return;
+  // Untyped: such a member has no such function in its generated types either.
   const { data, error } = await (supabase as SupabaseClient).rpc("own_photo_objects");
   if (error) throw new Error(`photo purge: ${error.message}`);
   const paths = data as string[];

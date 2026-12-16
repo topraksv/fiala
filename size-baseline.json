@@ -1,8 +1,8 @@
 {
-  "src": 1007235,
-  "srcLines": 25142,
-  "tests": 616521,
-  "testsLines": 13119,
+  "src": 1010691,
+  "srcLines": 25223,
+  "tests": 628371,
+  "testsLines": 13380,
   "raised": [
     {
       "on": "2026-11-30",
@@ -353,6 +353,14 @@
       "tests": 616521,
       "testsLines": 13119,
       "reason": "Helix stage 2 step 19: the kit's dead-letter retry takes an owner and a repair, so Helix retries through it (owner decision 11)"
+    },
+    {
+      "on": "2026-12-16",
+      "src": 1010691,
+      "srcLines": 25223,
+      "tests": 628371,
+      "testsLines": 13380,
+      "reason": "Helix stage 2 steps 20b-1 and 21 (session seams, ended-session cleanup a sign-in waits for, a retry answered) and C3 (engine flow tests in the kit); owner decision 11"
     }
   ]
 }

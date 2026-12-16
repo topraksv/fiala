@@ -18,6 +18,7 @@ vi.mock("../../src/kit/services/kv", async () => {
 
 // Only the guide's part of session-parts runs here.
 vi.mock("../../src/sync/documents", () => ({ purgeOwnDocuments: async () => {}, unsentDocumentCount: async () => 0 }));
+vi.mock("../../src/kit/data/settings", () => ({ recordDeviceLogin: async () => {}, setAccountFrozen: async () => {} }));
 vi.mock("../../src/kit/sync/supabase", () => ({
   getSupabase: () =>
     cloud.configured

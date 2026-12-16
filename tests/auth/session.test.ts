@@ -81,16 +81,26 @@ vi.mock("../../src/kit/services/kv", () => {
     },
   };
 });
-vi.mock("../../src/kit/services/reminders", () => ({ cancelReminders: async () => void device.cancelled++ }));
 // Stand-ins for the member's own parts; each member tests its real ones beside this.
-const parts = vi.hoisted(() => ({ unsent: 0, calls: [] as string[] }));
-vi.mock("../../src/parts/session-parts", () => ({
-  SESSION_PARTS: {
-    unsent: [async () => parts.unsent],
-    purge: [async () => void cloud.calls.push("parts:purge")],
-    forget: [async () => void parts.calls.push("forget")],
-  },
-}));
+const parts = vi.hoisted(() => ({ unsent: 0, calls: [] as string[], owners: [] as string[], signingIn: null as Promise<void> | null }));
+vi.mock("../../src/parts/session-parts", async () => {
+  const settings = await import("../../src/kit/data/settings");
+  return {
+    SESSION_PARTS: {
+      unsent: [async (owner: string) => (parts.owners.push(owner), parts.unsent)],
+      purge: [async (_supabase: unknown, owner: string) => void cloud.calls.push(`parts:purge:${owner}`)],
+      forget: [async () => void parts.calls.push("forget")],
+      close: [async () => void device.cancelled++],
+      erase: [async () => void parts.calls.push("erase")],
+      flush: [async (owner: string) => void sync.calls.push(`parts:flush:${owner}`)],
+      frozen: settings.setAccountFrozen,
+      deviceLogin: async (...login: Parameters<typeof settings.recordDeviceLogin>) => {
+        await parts.signingIn;
+        return settings.recordDeviceLogin(...login);
+      },
+    },
+  };
+});
 const sync = vi.hoisted(() => ({
   calls: [] as string[],
   flushSends: false,
@@ -273,15 +283,16 @@ beforeEach(() => {
   device.cancelled = 0;
   Object.assign(cloud, { configured: true, users: [A, B], session: null, sessionError: null, rpcError: null, updateError: null, signUpError: null, resetError: null, verifyError: null, signUpSession: true, bare: false, offline: false, savedPassword: null, emailChange: null, throws: false, calls: [] });
   Object.assign(sync, { calls: [], flushSends: false, purgeFails: false, sent: [], onFlush: null });
-  useSession.setState({ userId: null, email: null, ready: false, previousLoginAt: null });
-  Object.assign(parts, { unsent: 0, calls: [] });
+  useSession.setState({ userId: null, email: null, ready: false, previousLoginAt: null, isOnlineSession: false, isNewSignup: false });
+  Object.assign(parts, { unsent: 0, calls: [], owners: [], signingIn: null });
 });
 
 describe("whose rows the device holds", () => {
   it("gives the rows made before accounts to the first account that signs in", async () => {
     await keep("Market");
+    useSession.setState({ isNewSignup: true });
     expect(await session().signIn(A.email, A.password)).toBeNull();
-    expect(session()).toMatchObject({ userId: A.id, email: A.email });
+    expect(session()).toMatchObject({ userId: A.id, email: A.email, isOnlineSession: true, isNewSignup: false });
     expect(await readNotes()).toEqual(["Market"]);
     expect(device.stored.get(OWNER)).toBe(A.id);
     expect(device.stored.get(LAST_USER)).toBe(A.id);
@@ -369,7 +380,7 @@ describe("opening the app", () => {
     device.stored.set(`${LOGIN}.current.${A.id}`, "2026-09-25T08:00:00.000Z");
     device.stored.set(`${LOGIN}.previous.${A.id}`, "2026-09-24T08:00:00.000Z");
     await session().bootstrap();
-    expect(session()).toMatchObject({ ready: true, userId: A.id, email: A.email, previousLoginAt: "2026-09-25T08:00:00.000Z" });
+    expect(session()).toMatchObject({ ready: true, userId: A.id, email: A.email, previousLoginAt: "2026-09-25T08:00:00.000Z", isOnlineSession: true });
     expect(sync.calls).toEqual([`start:${A.id}`]);
     expect(device.stored.get(`${LOGIN}.previous.${A.id}`)).toBe("2026-09-25T08:00:00.000Z");
     expect(device.stored.get(`${LOGIN}.current.${A.id}`)).not.toBe("2026-09-25T08:00:00.000Z");
@@ -404,13 +415,26 @@ describe("opening the app", () => {
     device.stored.set(LAST_EMAIL, A.email);
     cloud.sessionError = UNREACHED;
     await session().bootstrap();
-    expect(session()).toMatchObject({ ready: true, userId: A.id, email: A.email });
+    expect(session()).toMatchObject({ ready: true, userId: A.id, email: A.email, isOnlineSession: false });
     expect(sync.calls, "offline too: it syncs once the network is back").toEqual([`start:${A.id}`]);
 
     useSession.setState({ userId: null, ready: false });
     cloud.sessionError = null;
     await session().bootstrap();
     expect(session()).toMatchObject({ ready: true, userId: null });
+
+    // An ending with nobody signed in counts the rows of the account the device holds.
+    for (const listener of cloud.listeners) listener("SIGNED_OUT");
+    await settle();
+    expect(parts.owners).toEqual([A.id]);
+    expect(await session().signOut()).toBeNull();
+    expect(sync.calls, "nobody is signed in, so nothing is sent").not.toContain("flush");
+  });
+
+  it("starts signed out and not ready, opened by nothing yet", async () => {
+    vi.resetModules();
+    const { useSession: fresh } = await import("../../src/kit/auth/session");
+    expect(fresh.getState()).toMatchObject({ ready: false, userId: null, isOnlineSession: false, isNewSignup: false });
   });
 
   it("takes a client that throws for one that cannot reach Auth", async () => {
@@ -486,10 +510,35 @@ describe("opening the app", () => {
     expect(session().userId).toBeNull();
     await vi.waitFor(() => expect(device.stored.has(LAST_EMAIL)).toBe(false));
     expect([device.stored.has(LAST_USER), device.stored.get(OWNER)]).toEqual([false, A.id]);
-    expect(parts.calls, "its account keeps its preferences").toEqual([]);
+    expect(parts.calls, "its files go with its rows, and it keeps its preferences").toEqual(["erase"]);
     expect(await session().signIn(B.email, B.password)).toBeNull();
-    expect(parts.calls, "the next account's switch forgets them").toEqual(["forget"]);
+    expect(parts.calls, "the next account's switch forgets them").toEqual(["erase", "forget", "erase"]);
   });
+
+  it("runs one cleanup for events that come together, and opens a sign-in made meanwhile only after it", async () => {
+    await session().bootstrap();
+    await session().signIn(A.email, A.password);
+    await keep("Market");
+    sent();
+    let recorded!: () => void;
+    parts.signingIn = new Promise((done) => (recorded = done));
+    for (const listener of cloud.listeners) listener("SIGNED_OUT");
+    for (const listener of cloud.listeners) listener("SIGNED_OUT");
+    await Promise.resolve();
+    expect(session().userId).toBeNull();
+    const signingIn = session().signIn(A.email, A.password);
+    await settle();
+    recorded();
+    expect(await signingIn).toBeNull();
+    await settle();
+    expect(session().userId).toBe(A.id);
+    expect(notes(), "the cleanup emptied what the server holds").toBe(0);
+    const unfrozen = harness.db!.prepare("SELECT count(*) AS n FROM outbox WHERE table_name = 'settings' AND payload LIKE '%account_frozen%'").get();
+    expect(unfrozen, "the sign-in's own writes outlive the cleanup").toEqual({ n: 1 });
+    expect([device.stored.get(OWNER), device.stored.get(LAST_USER)]).toEqual([A.id, A.id]);
+    expect(device.cancelled, "one cleanup, not two").toBe(1);
+  });
+
 });
 
 describe("the app's own parts", () => {
@@ -502,14 +551,15 @@ describe("the app's own parts", () => {
     expect(parts.calls).toEqual([]);
     parts.unsent = 0;
     expect(await session().signIn(B.email, B.password)).toBeNull();
-    expect(parts.calls).toEqual(["forget"]);
+    expect(parts.calls).toEqual(["forget", "erase"]);
+    expect(parts.owners, "each count is of the account whose rows they are").toEqual([A.id, A.id]);
   });
 
   it("forgets the preferences at sign-out too", async () => {
     await session().signIn(A.email, A.password);
     sent();
     expect(await session().signOut()).toBeNull();
-    expect(parts.calls).toEqual(["forget"]);
+    expect(parts.calls).toEqual(["erase", "forget"]);
   });
 });
 
@@ -532,7 +582,8 @@ describe("creating an account", () => {
   it("opens a new account at once when Auth gives it a session, with no sign-in before", async () => {
     cloud.bare = true;
     expect(await session().signUp("c@ev.com", "yeni-parola1")).toEqual({ status: "signed-in" });
-    expect(session()).toMatchObject({ userId: "u-c@ev.com", email: "c@ev.com", previousLoginAt: null });
+    expect(session()).toMatchObject({ userId: "u-c@ev.com", email: "c@ev.com", previousLoginAt: null, isOnlineSession: true, isNewSignup: true });
+
     expect(device.stored.get(OWNER)).toBe("u-c@ev.com");
   });
 
@@ -579,7 +630,7 @@ describe("signing out", () => {
     sync.flushSends = true;
     useSyncStatus.getState().set({ state: "idle", error: null, lastSyncAt: "2026-10-04T10:00:00.000Z" });
     expect(await session().signOut()).toBeNull();
-    expect(sync.calls, "sync stops before the device is emptied under it").toEqual([`start:${A.id}`, "flush", "stop"]);
+    expect(sync.calls, "sync stops before the device is emptied under it").toEqual([`start:${A.id}`, "flush", `parts:flush:${A.id}`, "stop"]);
     expect([notes(), session().userId]).toEqual([0, null]);
     expect(pulledOnce(useSyncStatus.getState()), "the emptied copy has pulled nothing yet").toBe(false);
   });
@@ -760,7 +811,7 @@ describe("deleting the account", () => {
     await keep("Market");
     expect(await session().deleteAccount()).toBeNull();
     expect(sync.calls).toEqual([`start:${A.id}`, "stop"]);
-    expect(cloud.calls, "the app's own files with the photos, before the account").toEqual(["photos:purge", "parts:purge", "rpc:delete_own_account", "signOut:global", "signOut:local"]);
+    expect(cloud.calls, "the app's own files with the photos, before the account").toEqual(["photos:purge", `parts:purge:${A.id}`, "rpc:delete_own_account", "signOut:global", "signOut:local"]);
     expect(session().userId).toBeNull();
     expect(notes()).toBe(0);
     for (const key of [OWNER, LAST_USER, LAST_EMAIL]) expect(device.stored.has(key)).toBe(false);
