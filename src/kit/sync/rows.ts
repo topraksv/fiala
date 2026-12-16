@@ -92,13 +92,20 @@ export function toServerRow(
   return byRules(table, payload, out);
 }
 
+/** A number the server takes; anything else throws, as `JSON.parse` does, since JSON would send NaN as null and "" as 0. */
+function decimal(value: unknown): number {
+  const number = Number(value);
+  if (String(value).trim() === "" || !Number.isFinite(number)) throw new Error("not a number");
+  return number;
+}
+
 /** `RULES` on a row on its way out: null for one the app refuses, or a document that will not parse. */
 function byRules(table: SyncedTableName, payload: Record<string, unknown>, out: Record<string, unknown>): Record<string, unknown> | null {
   if (RULES.accepts?.(table, payload, "push") === false) return null;
   for (const [name, codec] of Object.entries(codecsOf(table))) {
     if (out[name] == null) continue;
     try {
-      out[name] = codec === "decimal" ? Number(out[name]) : JSON.parse(String(out[name]));
+      out[name] = codec === "decimal" ? decimal(out[name]) : JSON.parse(String(out[name]));
     } catch {
       return null;
     }

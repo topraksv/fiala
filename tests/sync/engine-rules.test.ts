@@ -76,6 +76,9 @@ class Cloud extends CloudCore {
   protected override refused(table: string, row: Row, next: Row, old: Row | undefined, uid: string): boolean {
     return this.refuse.has(String(next.id)) || super.refused(table, row, next, old, uid);
   }
+  protected override violates(_table: string, next: Row): boolean {
+    return next.kind === "bad-check";
+  }
   protected override visible(table: string, row: Row, uid: string): boolean {
     return this.seesAll || super.visible(table, row, uid);
   }
@@ -116,6 +119,8 @@ describe("the push under an app's rules", () => {
       row(3, { kind: "bad-push" }),
       row(4, { kind: "c", doc: "{" }),
       row(5, { kind: "d", user_id: "them" }),
+      row(6, { kind: "e", rate: "abc" }),
+      row(7, { kind: "f", rate: " " }),
     );
     const reasons = await pushTable(supabase, PARENTS, "me", ceiling, sessionEpoch.start("me"));
     expect([...reasons].sort()).toEqual(["invalid_row", "wrong_user"]);
@@ -127,6 +132,8 @@ describe("the push under an app's rules", () => {
       { row_id: id(3), reason: "invalid_row" },
       { row_id: id(4), reason: "invalid_row" },
       { row_id: id(5), reason: "wrong_user" },
+      { row_id: id(6), reason: "invalid_row" },
+      { row_id: id(7), reason: "invalid_row" },
     ]);
     expect(all("SELECT id, rate, doc FROM parents ORDER BY id"), "the answer stored as text").toEqual([
       { id: id(1), rate: "1.5", doc: '{"a":1}' },
@@ -159,16 +166,30 @@ describe("the push under an app's rules", () => {
     expect(all("SELECT row_id FROM outbox")).toEqual([{ row_id: id(2) }]);
   });
 
-  it("asks the server once for a batch generations ahead, and sends it again at the server's", async () => {
-    cloud.put("parents", { id: id(1), kind: "a" });
+  it("asks the server once for a batch generations ahead, and sends each row again at its own generation", async () => {
+    cloud.put("parents", { id: id(1), kind: "a", tombstone_version: 1 });
     cloud.put("parents", { id: id(2), kind: "b" });
-    const ceiling = queue("parents", row(1, { kind: "a", tombstone_version: 2 }), row(2, { kind: "b", tombstone_version: 3 }));
+    cloud.put("parents", { id: id(3), kind: "c", tombstone_version: 1, deleted_at: "2030-01-01T00:00:00.000000+00:00" });
+    const ceiling = queue(
+      "parents",
+      row(1, { kind: "a", tombstone_version: 3 }),
+      row(2, { kind: "b", tombstone_version: 2 }),
+      row(3, { kind: "c", tombstone_version: 1 }),
+    );
     await pushTable(supabase, PARENTS, "me", ceiling, sessionEpoch.start("me"));
     expect(cloud.requests).toEqual(["upsert parents", "select parents", "upsert parents"]);
-    expect(all("SELECT id, tombstone_version FROM parents ORDER BY id")).toEqual([
-      { id: id(1), tombstone_version: 0 },
-      { id: id(2), tombstone_version: 0 },
+    expect(all("SELECT id, tombstone_version, deleted_at FROM parents ORDER BY id"), "a restore at the server's generation lands").toEqual([
+      { id: id(1), tombstone_version: 1, deleted_at: null },
+      { id: id(2), tombstone_version: 0, deleted_at: null },
+      { id: id(3), tombstone_version: 1, deleted_at: null },
     ]);
+  });
+
+  it("sends a batch refused for a check row by row, asking its generation only where the server refuses that way", async () => {
+    const ceiling = queue("parents", row(1, { kind: "a" }), row(2, { kind: "bad-check" }));
+    await pushTable(supabase, PARENTS, "me", ceiling, sessionEpoch.start("me"));
+    expect(cloud.requests).toEqual(["upsert parents", "select parents", "upsert parents", "upsert parents", "select parents"]);
+    expect(all("SELECT row_id, reason FROM sync_dead_letters")).toEqual([{ row_id: id(2), reason: "refused" }]);
   });
 });
 

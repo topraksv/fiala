@@ -155,11 +155,12 @@ export function scheduler(steps: SyncSteps) {
 
   /** End the session's sync, or only `userId`'s, and wait until its run has let go of the database. */
   async function stopSyncSession(userId?: string): Promise<void> {
-    // A late sign-out of another account leaves this one's sync, timers and run alone.
-    if (userId && sessionEpoch.activeUserId !== userId) return;
-    sessionEpoch.stop();
-    steps.stopped?.();
-    clearScheduledSync();
+    // A late sign-out of another account leaves this one's sync and timers alone, but still waits for the run.
+    if (!userId || sessionEpoch.activeUserId === userId) {
+      sessionEpoch.stop();
+      steps.stopped?.();
+      clearScheduledSync();
+    }
     await Promise.allSettled([inFlight]);
   }
 

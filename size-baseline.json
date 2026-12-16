@@ -1,8 +1,8 @@
 {
-  "src": 1005313,
-  "srcLines": 25106,
-  "tests": 611913,
-  "testsLines": 13032,
+  "src": 1005591,
+  "srcLines": 25113,
+  "tests": 613453,
+  "testsLines": 13066,
   "raised": [
     {
       "on": "2026-11-30",
@@ -321,6 +321,14 @@
       "tests": 611913,
       "testsLines": 13032,
       "reason": "Helix stage 2 step 18: the kit sync core takes an app's own rules (RULES, OWNER_COLUMN), held rows and the scheduler steps Helix needs, with the tests that pin them in every member"
+    },
+    {
+      "on": "2026-12-16",
+      "src": 1005591,
+      "srcLines": 25113,
+      "tests": 613453,
+      "testsLines": 13066,
+      "reason": "Helix stage 2 step 18: the review's fixes to the kit sync core (stop waits for the run, decimal check) and their tests"
     }
   ]
 }

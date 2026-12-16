@@ -140,10 +140,10 @@ describe("the scheduler", () => {
 
   it("keeps the same account's pending sync on a second start, and a late sign-out of another account changes nothing", async () => {
     harness.db = migratedDatabase();
-    harness.client = { auth: { getSession: async () => ({ data: { session: { user: { id: "me" } } }, error: null }) } };
+    harness.client = { auth: { getSession: async () => ({ data: { session: { user: { id: sessionEpoch.activeUserId } } }, error: null }) } };
     const { scheduler } = await import("../../src/kit/sync/scheduler");
     const push = vi.fn(async () => {});
-    const { startSyncSession, stopSyncSession } = scheduler({ push, pull: async () => {}, settle: async () => {} });
+    const { startSyncSession, stopSyncSession, syncNow } = scheduler({ push, pull: async () => {}, settle: async () => {} });
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
       startSyncSession("me");
@@ -157,6 +157,17 @@ describe("the scheduler", () => {
       startSyncSession("you");
       await vi.advanceTimersByTimeAsync(1500);
       expect(push, "another account's start drops the pending sync").toHaveBeenCalledOnce();
+      let release!: () => void;
+      push.mockImplementationOnce(() => new Promise<void>((resolve) => (release = resolve)));
+      const run = syncNow("you");
+      await vi.waitFor(() => expect(push).toHaveBeenCalledTimes(2));
+      let stopped = false;
+      const stop = stopSyncSession("them").then(() => (stopped = true));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(stopped, "waits for the run, whoever signs out").toBe(false);
+      release();
+      await stop;
+      await run;
     } finally {
       await stopSyncSession();
       vi.useRealTimers();
@@ -195,6 +206,9 @@ describe("the scheduler", () => {
       expect(await syncNow("me")).toBe(true);
       expect(requeue).toHaveBeenCalledExactlyOnceWith(1, "me");
       expect(useSyncStatus.getState()).toMatchObject({ state: "attention", error: "look" });
+      harness.db.exec("DELETE FROM sync_dead_letters");
+      await syncNow("me");
+      expect(useSyncStatus.getState()).toMatchObject({ state: "idle", error: null });
       fail = "own failure";
       expect(await syncNow("me")).toBe(false);
       expect(failed).toHaveBeenCalledWith("Error: own failure");
