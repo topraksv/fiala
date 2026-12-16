@@ -57,6 +57,7 @@ vi.mock("../../src/parts/sync-parts", () => ({
 
 const { FROM_START, prefetch, pullTable, pushTable, sessionEpoch } = await import("../../src/kit/sync/engine");
 const { sendPendingPhotos } = await import("../../src/kit/sync/photos");
+const { dismissDeadLetter, retryDeadLetter } = await import("../../src/kit/sync/dead-letters");
 
 /** This file's tables, which no member's `SyncedTableName` names. */
 const PARENTS = "parents" as never;
@@ -213,6 +214,24 @@ describe("the push under an app's rules", () => {
     expect(cloud.requests).toEqual(["upsert parents", "select parents", "upsert parents", "upsert parents", "select parents"]);
     expect(all("SELECT row_id, reason FROM sync_dead_letters")).toEqual([{ row_id: id(2), reason: "refused" }]);
   });
+});
+
+it("retries a set-aside row for its owner, mended, only where the push would take it", async () => {
+  const kinds: [number, string, string][] = [[1, "a", "me"], [2, "a", "them"], [3, "bad-push", "me"], [4, "mend", "me"], [5, "bad-push", "them"]];
+  for (const [n, kind, owner] of kinds) {
+    harness.db!.prepare("INSERT INTO parents (id, created_at, updated_at, user_id, kind) VALUES (?, ?, ?, ?, ?)").run(id(n), AT, AT, owner, kind);
+    harness.db!.prepare("INSERT INTO sync_dead_letters (outbox_id, table_name, row_id, payload, reason, quarantined_at) VALUES (?, 'parents', ?, '{}', 'refused', ?)").run(n, id(n), AT);
+  }
+  const repair = async (_table: string, found: Record<string, unknown>) => (found.kind === "mend" ? { ...found, kind: "mended" } : found);
+  const outcomes = [];
+  for (const [n] of kinds.slice(0, 4)) outcomes.push(await retryDeadLetter(n, { owner: "me", repair }));
+  // Named by no owner, a retry checks neither whose the row is nor what the push would take.
+  outcomes.push(await retryDeadLetter(5));
+  expect(outcomes).toEqual(["requeued", "missing", "unrepairable", "requeued", "requeued"]);
+  expect(all("SELECT row_id FROM outbox ORDER BY id")).toEqual([{ row_id: id(1) }, { row_id: id(4) }, { row_id: id(5) }]);
+  expect(all("SELECT kind FROM parents WHERE id = '" + id(4) + "'")).toEqual([{ kind: "mended" }]);
+  expect(all("SELECT row_id FROM sync_dead_letters ORDER BY id")).toEqual([{ row_id: id(2) }, { row_id: id(3) }]);
+  expect([await dismissDeadLetter(2), await dismissDeadLetter(2)], "a letter forgotten once is gone").toEqual([true, false]);
 });
 
 it("sends no photo, and reads no photos table, where no row names one", async () => {

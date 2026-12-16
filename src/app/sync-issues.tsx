@@ -44,7 +44,8 @@ export default function SyncIssuesScreen() {
   const retryAll = act(async () => {
     const gone = new Set<number>();
     for (const letter of letters ?? []) {
-      if ((await retryDeadLetter(letter.id)) === "missing") gone.add(letter.id);
+      // A table this version does not sync is as gone as a row the device lost.
+      if (["missing", "unsupported"].includes(await retryDeadLetter(letter.id))) gone.add(letter.id);
     }
     setMissing(gone);
     const sent = (letters?.length ?? 0) - gone.size;

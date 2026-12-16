@@ -527,7 +527,7 @@ describe("what the server will not take", () => {
       insert.run(2, "baskets", "019f6bba-2c65-7ea8-a6c9-96d891155e05", '{"name":5}', "invalid_row");
       const letters = await readDeadLetters();
       expect(letters.map((letter) => letter.subject)).toEqual(["greeting", null]);
-      expect(await retryDeadLetter(letters[1]!.id)).toBe("missing");
+      expect(await retryDeadLetter(letters[1]!.id)).toBe("unsupported");
     });
   });
 

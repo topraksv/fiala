@@ -1,8 +1,8 @@
 {
-  "src": 1006200,
-  "srcLines": 25123,
-  "tests": 615079,
-  "testsLines": 13101,
+  "src": 1007235,
+  "srcLines": 25142,
+  "tests": 616521,
+  "testsLines": 13119,
   "raised": [
     {
       "on": "2026-11-30",
@@ -337,6 +337,22 @@
       "tests": 615079,
       "testsLines": 13101,
       "reason": "Helix stage 2 step 18 P5: Helix on the kit's sync core; madeAfresh opt-out, settle guarded by the session (convergence, owner decision 11)"
+    },
+    {
+      "on": "2026-12-16",
+      "src": 1007235,
+      "srcLines": 25142,
+      "tests": 616219,
+      "testsLines": 13116,
+      "reason": "Helix stage 2 step 19: the kit's dead-letter retry takes an owner and a repair, so Helix retries through it (owner decision 11)"
+    },
+    {
+      "on": "2026-12-16",
+      "src": 1007235,
+      "srcLines": 25142,
+      "tests": 616521,
+      "testsLines": 13119,
+      "reason": "Helix stage 2 step 19: the kit's dead-letter retry takes an owner and a repair, so Helix retries through it (owner decision 11)"
     }
   ]
 }
