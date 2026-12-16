@@ -67,7 +67,7 @@ vi.mock("../../src/parts/write-parts", () => ({
 vi.mock("../../src/parts/sync-parts", () => ({ CONTAINER: { table: "parents", column: "parent_id" }, pulledRows: async () => {}, RULES: {} }));
 
 const { dismissDeadLetter, readDeadLetters, retryDeadLetter } = await import("../../src/kit/sync/dead-letters");
-const { FROM_START, prefetch, pullTable, pushTable } = await import("../../src/kit/sync/engine");
+const { FROM_START, prefetch, pullTable, pushTable, releaseUnpulled } = await import("../../src/kit/sync/engine");
 const { fetchMissingPhotos, purgeOwnPhotos, sweepUnnamedPhotos, unsentPhotoCount } = await import("../../src/kit/sync/photos");
 const { scheduler } = await import("../../src/kit/sync/scheduler");
 const { pulledOnce, useSyncStatus } = await import("../../src/kit/sync/status");
@@ -98,6 +98,10 @@ class Cloud extends CloudCore {
   constructor() {
     super({ tables: ["parents", "children"], container: "parent_id", buckets: { photos: { ...PHOTOS, tables: ["parents", "children"] } } });
     this.user = ME;
+  }
+  /** Moves the server's clock past a pull's overlap, so only a cursor moved back reads what came before. */
+  later(ms: number): void {
+    this.clock += ms * 1000;
   }
   // A parent is its person's; a child is whoever reaches its parent's.
   protected override keyColumns(table: string): string[] {
@@ -130,6 +134,7 @@ const flow = scheduler({
     const cursorFor = (table: string) => cursors.get(table) ?? FROM_START;
     const pages = prefetch(TABLES, cursorFor, supabase, token);
     for (const table of TABLES) await pullTable(supabase, table, cursorFor(table), userId, token, pages.get(table)!);
+    await releaseUnpulled();
   },
   settle: async (supabase, _userId, token) => {
     await fetchMissingPhotos(supabase, token.signal);
@@ -900,10 +905,16 @@ describe("what one copy must not do to another's", () => {
 
   it("keeps a column a device pulled before its build knew it", async () => {
     const photo = await withPhoto();
+    cloud.later(10_000);
+    await on("A", async () => {
+      await put(2);
+      await sync();
+    });
     await on("B", async () => {
       await sync();
       await downgrade();
       await sync();
+      expect(all("SELECT photo_id FROM parents WHERE id = ?", id(1)), "pulled again from the start").toEqual([{ photo_id: photo }]);
       await edit(1, { name: "Pazar" });
       await sync();
     });
@@ -917,9 +928,25 @@ describe("what one copy must not do to another's", () => {
       await downgrade();
       await edit(1, { name: "Pazar" });
       await sync();
+      expect(all("SELECT table_name FROM sync_state WHERE table_name LIKE 'unpulled:%'"), "the pull after it finished").toEqual([]);
       expect(all("SELECT name, photo_id FROM parents"), "the server's answer, taken").toEqual([{ name: "Pazar", photo_id: photo }]);
     });
     expect(serverRow(1)).toMatchObject({ name: "Pazar", photo_id: photo });
+  });
+
+  it("keeps that column unpulled while a refused edit of it waits to be retried", async () => {
+    await withPhoto();
+    await on("B", async () => {
+      await sync();
+      await downgrade();
+      letter(1, "parents", id(1));
+      await sync();
+      const marks = () => all("SELECT table_name FROM sync_state WHERE table_name LIKE 'unpulled:%'");
+      expect(marks(), "a retry would send the empty column").toEqual([{ table_name: "unpulled:parents" }]);
+      await dismissDeadLetter((await readDeadLetters())[0]!.id);
+      await sync();
+      expect(marks()).toEqual([]);
+    });
   });
 
   it("keeps a column an event queued before the update does not carry", async () => {

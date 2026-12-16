@@ -15,15 +15,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeCloud } from "./fake-cloud";
 
-const harness = vi.hoisted(() => ({ db: null as DatabaseSync | null, cloud: null as unknown as { client(): unknown }, version: "1.4.1", kv: new Map<string, string>(), update: "SELECT 1" }));
+const harness = vi.hoisted(() => ({ db: null as DatabaseSync | null, cloud: null as unknown as { client(): unknown }, version: "1.4.1", kv: new Map<string, string>() }));
 
 vi.mock("../../src/kit/db/client", async () => {
   const { sqliteClientMock } = await import("../helpers");
   return sqliteClientMock(() => harness.db!);
 });
 vi.mock("expo-crypto", async () => (await import("../helpers")).expoCryptoMock);
-// The update's own migration is the test's; what `migrateDb` does after any is the code's.
-vi.mock("../../src/db/migrations/migrations", () => ({ default: { journal: { entries: [{ idx: 0, when: 1, tag: "update" }] }, migrations: { get m0000() { return harness.update; } } } }));
 vi.mock("../../src/kit/sync/supabase", () => ({ getSupabase: () => harness.cloud.client() }));
 vi.mock("../../src/kit/services/kv", () => ({
   kv: {
@@ -49,7 +47,6 @@ const { dismissDeadLetter, readDeadLetters, retryDeadLetter } = await import("..
 const { useSyncStatus } = await import("../../src/kit/sync/status");
 const { tr } = await import("../../src/i18n/tr");
 const { migratedDatabase } = await import("../helpers");
-const { migrateDb } = await import("../../src/kit/db/migrate");
 const { settingId } = await import("../../src/kit/data/settings");
 const { addNamed, addPackage, openHousehold, readCabinet, remainingMilli, setPhoto, takeFrom } = await import("../../src/data/cabinet");
 const { fetchMissingPhotos, purgeOwnPhotos, refusedFiles, sendPendingPhotos, sweepUnnamedPhotos, unsentPhotoCount } = await import("../../src/kit/sync/photos");
@@ -138,7 +135,6 @@ beforeEach(() => {
   cloud.user = USER;
   harness.cloud = cloud;
   harness.version = "1.4.1";
-  harness.update = "SELECT 1";
   devices = { A: migratedDatabase(), B: migratedDatabase(), C: migratedDatabase() };
   useSyncStatus.getState().set({ state: "idle", error: null, lastSyncAt: null });
 });
@@ -424,13 +420,6 @@ describe("the session", () => {
   });
 });
 
-/** A build before a column existed: it pulled the row without it, and the update adds it empty. */
-async function downgradeWithoutDeletedAt() {
-  devices.B.exec("ALTER TABLE settings DROP COLUMN deleted_at");
-  harness.update = "ALTER TABLE settings ADD deleted_at text";
-  await migrateDb();
-}
-
 describe("photos", () => {
   it("sends a product's, a person's and a household's photo before their rows", async () => {
     const ids = await on("A", async () => {
@@ -472,36 +461,6 @@ describe("photos", () => {
     await on("A", async () => {
       await sync();
       expect(refusedFiles.has(id), "the row says it is on this device alone").toBe(true);
-    });
-  });
-
-});
-
-describe("what one copy must not do to another's", () => {
-  /** A setting A deleted, which B then pulls: the server holds a column B's build is about to lose. */
-  async function deletedSetting() {
-    const id = await settingId("greeting");
-    await on("A", async () => {
-      await put("greeting", "merhaba");
-      await sync();
-      await deleteRows("settings", [id]);
-      await sync();
-    });
-    return id;
-  }
-
-  it("keeps that column unpulled while a refused edit of it waits to be retried", async () => {
-    const id = await deletedSetting();
-    await on("B", async () => {
-      await sync();
-      await downgradeWithoutDeletedAt();
-      devices.B.prepare("INSERT INTO sync_dead_letters (outbox_id, table_name, row_id, payload, reason, quarantined_at) VALUES (1, 'settings', ?, '{}', 'refused', ?)").run(id, new Date().toISOString());
-      await sync();
-      const marks = () => devices.B.prepare("SELECT table_name FROM sync_state WHERE table_name LIKE 'unpulled:%'").all();
-      expect(marks(), "a retry would send the empty column").toEqual([{ table_name: "unpulled:settings" }]);
-      await dismissDeadLetter((await readDeadLetters())[0]!.id);
-      await sync();
-      expect(marks()).toEqual([]);
     });
   });
 

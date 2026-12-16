@@ -15,6 +15,8 @@ bölümü olmayan sürüm yayımlanamaz.
 - İnternet yokken şifre doğrulaması artık deneme sayılmıyor; bağlantı gelince doğru şifre beklemeden kabul ediliyor.
 - Başka bir cihazdan oturum kapatıldığında hatırlatma ve rehber tercihlerin artık bu cihazda açılan bir sonraki hesaba geçmiyor.
 - Silinen ya da kişisel dolaba taşınan bir kutunun fotoğrafını ev halkı artık göremiyor.
+- Hesabını sildikten sonra bu cihazda açılan bir sonraki hesap artık senin hatırlatma ve rehber tercihlerini devralmıyor.
+- Oturum kapatılırken cihaz temizlenemezse hatırlatmalar artık silinmiyor ve eşitleme kaldığı yerden sürüyor.
 
 ## 0.3.2
 

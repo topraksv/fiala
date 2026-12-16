@@ -427,6 +427,18 @@ export function prefetch(tables: readonly SyncedTableName[], cursorFor: (table: 
   return new Map(tables.map((table) => [table, fetchPage(supabase, table, cursorFor(table), true, token, container)] as const));
 }
 
+/**
+ * After every table's pull: each row is now the server's, except one with an edit still to send, which the pull
+ * skipped, or refused and held to retry; its table stays unpulled until that edit is sent or let go.
+ */
+export async function releaseUnpulled(): Promise<void> {
+  const sqlite = await getSqliteAsync();
+  await sqlite.runAsync(
+    "DELETE FROM sync_state WHERE table_name LIKE ? AND substr(table_name, ?) NOT IN (SELECT table_name FROM outbox UNION SELECT table_name FROM sync_dead_letters)",
+    [`${UNPULLED}%`, UNPULLED.length + 1],
+  );
+}
+
 /** Returns how many taken rows replaced a version the device already showed: its own acknowledged writes are not among them. */
 export async function pullTable(supabase: SupabaseClient, table: SyncedTableName, from: PullCursor, owner: string, token: SessionEpochToken, firstPage: Page, container?: string): Promise<number> {
   const sqlite = await getSqliteAsync();

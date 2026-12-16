@@ -82,22 +82,28 @@ vi.mock("../../src/kit/services/kv", () => {
   };
 });
 // Stand-ins for the member's own parts; each member tests its real ones beside this.
-const parts = vi.hoisted(() => ({ unsent: 0, calls: [] as string[], owners: [] as string[], signingIn: null as Promise<void> | null }));
+const parts = vi.hoisted(() => ({ unsent: 0, calls: [] as string[], owners: [] as string[], frozen: [] as string[], rowsAtErase: [] as number[], signingIn: null as Promise<void> | null, onClose: null as (() => void) | null }));
 vi.mock("../../src/parts/session-parts", async () => {
-  const settings = await import("../../src/kit/data/settings");
+  const fixture = await import("./session-fixture");
   return {
     SESSION_PARTS: {
       unsent: [async (owner: string) => (parts.owners.push(owner), parts.unsent)],
       purge: [async (_supabase: unknown, owner: string) => void cloud.calls.push(`parts:purge:${owner}`)],
       forget: [async () => void parts.calls.push("forget")],
-      close: [async () => void device.cancelled++],
-      erase: [async () => void parts.calls.push("erase")],
+      close: [
+        async () => {
+          device.cancelled++;
+          parts.onClose?.();
+        },
+      ],
+      erase: [async () => void (parts.calls.push("erase"), parts.rowsAtErase.push(notes()))],
       flush: [async (owner: string) => void sync.calls.push(`parts:flush:${owner}`)],
-      frozen: settings.setAccountFrozen,
-      deviceLogin: async (...login: Parameters<typeof settings.recordDeviceLogin>) => {
+      frozen: async (owner: string, frozen: boolean) => {
+        parts.frozen.push(owner);
+        await fixture.frozen(owner, frozen);
         await parts.signingIn;
-        return settings.recordDeviceLogin(...login);
       },
+      deviceLogin: fixture.logins?.record ?? null,
     },
   };
 });
@@ -232,8 +238,6 @@ vi.mock("../../src/kit/sync/supabase", () => {
 const { isValidNewPassword, LOCAL_USER_ID, SIGN_OUT_PENDING_CHANGES, useSession } = await import("../../src/kit/auth/session");
 const { VERIFY_COOLDOWN_MS, VERIFY_MAX_FAILURES } = await import("../../src/kit/auth/verification-brake");
 const { writeRows } = await import("../../src/kit/db/mutations");
-const { photoColumn } = await import("../../src/kit/data/photos");
-const { frozenFrom, isFrozen, readSettings, setAccountFrozen } = await import("../../src/kit/data/settings");
 const { deviceId } = await import("../../src/kit/auth/login-history");
 const { lastLogin } = await import("../../src/kit/domain/logins");
 const { kv: harnessKv } = await import("../../src/kit/services/kv");
@@ -241,7 +245,7 @@ const { tr } = await import("../../src/i18n/tr");
 const { pulledOnce, useSyncStatus } = await import("../../src/kit/sync/status");
 const { migratedDatabase } = await import("../helpers");
 const { APP } = await import("../../src/parts/identity");
-const { namePhoto } = await import("./session-fixture");
+const { frozen: setFrozen, keepPhoto, logins, namePhoto, note } = await import("./session-fixture");
 
 const OWNER = `${APP}.auth.owner`;
 const LAST_USER = `${APP}.auth.last_user`;
@@ -255,12 +259,15 @@ const session = () => useSession.getState();
  * The person's own data: a note kept as a setting stands in for any member's rows, as the wipe is the same.
  */
 let made = 0;
-async function keep(note: string): Promise<string> {
+async function keep(text: string): Promise<string> {
   const id = `00000000-0000-7000-8000-${String(++made).padStart(12, "0")}`;
-  await writeRows([{ table: "settings", row: { id, key: `note.${id}`, value: JSON.stringify(note), deletedAt: null } }]);
+  await writeRows([note(id, JSON.stringify(text))]);
   return id;
 }
-const readNotes = async () => (await readSettings()).filter(({ key }) => key.startsWith("note.")).map(({ value }) => JSON.parse(value) as string);
+const readNotes = () =>
+  (harness.db!.prepare("SELECT value FROM settings WHERE key LIKE 'note.%' AND deleted_at IS NULL").all() as { value: string }[]).map(({ value }) => JSON.parse(value) as string);
+/** The account's frozen flag as the device holds it. */
+const isFrozen = () => harness.db!.prepare("SELECT 1 FROM settings WHERE key = 'account_frozen' AND value = 'true' AND deleted_at IS NULL").get() !== undefined;
 const notes = () => Number((harness.db!.prepare("SELECT COUNT(*) AS n FROM settings WHERE key LIKE 'note.%'").get() as { n: number }).n);
 /** The device cannot be emptied: every delete of the person's rows fails as a full disk's would. */
 const stick = () => harness.db!.exec("CREATE TRIGGER stuck BEFORE DELETE ON settings BEGIN SELECT RAISE(ABORT, 'disk I/O error'); END");
@@ -284,7 +291,7 @@ beforeEach(() => {
   Object.assign(cloud, { configured: true, users: [A, B], session: null, sessionError: null, rpcError: null, updateError: null, signUpError: null, resetError: null, verifyError: null, signUpSession: true, bare: false, offline: false, savedPassword: null, emailChange: null, throws: false, calls: [] });
   Object.assign(sync, { calls: [], flushSends: false, purgeFails: false, sent: [], onFlush: null });
   useSession.setState({ userId: null, email: null, ready: false, previousLoginAt: null, isOnlineSession: false, isNewSignup: false });
-  Object.assign(parts, { unsent: 0, calls: [], owners: [], signingIn: null });
+  Object.assign(parts, { unsent: 0, calls: [], owners: [], frozen: [], rowsAtErase: [], signingIn: null, onClose: null });
 });
 
 describe("whose rows the device holds", () => {
@@ -293,7 +300,8 @@ describe("whose rows the device holds", () => {
     useSession.setState({ isNewSignup: true });
     expect(await session().signIn(A.email, A.password)).toBeNull();
     expect(session()).toMatchObject({ userId: A.id, email: A.email, isOnlineSession: true, isNewSignup: false });
-    expect(await readNotes()).toEqual(["Market"]);
+    expect(parts.frozen, "the sign-in opens the frozen flag of the account signing in").toEqual([A.id]);
+    expect(readNotes()).toEqual(["Market"]);
     expect(device.stored.get(OWNER)).toBe(A.id);
     expect(device.stored.get(LAST_USER)).toBe(A.id);
     expect(sync.calls, "and syncs them under it").toEqual([`start:${A.id}`]);
@@ -302,7 +310,7 @@ describe("whose rows the device holds", () => {
   it("will not let another account sign in over rows never sent, and empties the device once they were", async () => {
     await session().signIn(A.email, A.password);
     await keep("Market");
-    await photoColumn({ data: "data:image/jpeg;base64,AA", thumb: "data:image/jpeg;base64,AA" });
+    await keepPhoto?.();
     useSession.setState({ userId: null });
 
     expect(await session().signIn(B.email, B.password)).toBe(tr.auth.errOtherAccountPending);
@@ -313,8 +321,9 @@ describe("whose rows the device holds", () => {
 
     sent();
     expect(await session().signIn(B.email, B.password)).toBeNull();
-    expect([notes(), count("photos")]).toEqual([0, 0]);
-    expect(count("outbox"), "B's own sign-in, its flag and its device, and nothing of A's").toBe(2);
+    expect(notes()).toBe(0);
+    if (keepPhoto) expect(count("photos")).toBe(0);
+    expect(count("outbox"), "B's own sign-in, its flag and its device, and nothing of A's").toBe(logins ? 2 : 1);
     expect(device.stored.get(OWNER)).toBe(B.id);
     expect(device.cancelled).toBe(1);
   });
@@ -352,7 +361,7 @@ describe("whose rows the device holds", () => {
     expect(session()).toMatchObject({ ready: true, userId: null });
   });
 
-  it("writes this device's sign-in to the account, with the one before it", async () => {
+  it.skipIf(!logins)("writes this device's sign-in to the account, with the one before it", async () => {
     await session().signIn(A.email, A.password);
     const first = session().previousLoginAt;
     useSession.setState({ userId: null });
@@ -360,9 +369,9 @@ describe("whose rows the device holds", () => {
     await session().signIn(A.email.toUpperCase(), A.password);
     expect(session().email).toBe(A.email.toUpperCase());
     const device = await deviceId(harnessKv);
-    const [row] = (await readSettings()).filter(({ key }) => key === `login.${device}`);
+    const [row] = (await logins!.read()).filter(({ key }) => key === `login.${device}`);
     expect(JSON.parse(row!.value)).toMatchObject({ previous: expect.any(String), device: "iPhone" });
-    expect(lastLogin(await readSettings(), device)).toMatchObject({ here: true, at: JSON.parse(row!.value).previous });
+    expect(lastLogin(await logins!.read(), device)).toMatchObject({ here: true, at: JSON.parse(row!.value).previous });
     expect(first).toBeNull();
     await session().bootstrap();
     expect(session().email, "a session reopened has none to type").toBeNull();
@@ -471,7 +480,7 @@ describe("opening the app", () => {
       session().confirmSignUp(A.email, "123456"),
       session().resendSignUpCode(A.email),
       session().resetPassword(A.email, "123456", "yeni-parola1"),
-      session().signOut({ force: true }),
+      session().signOut(),
       session().deleteAccount(),
       session().verifyPassword(A.password),
       session().changeEmail(A.email),
@@ -480,6 +489,10 @@ describe("opening the app", () => {
     ]) {
       expect(await refused).toBe(tr.auth.errNotConfigured);
     }
+    // Its data has no other copy: it goes only for a person told so, and with no Auth to end.
+    await keep("Market");
+    expect(await session().signOut({ force: true })).toBeNull();
+    expect([notes(), session().userId, cloud.calls]).toEqual([0, null, []]);
   });
 
   it("keeps what was never sent behind sign-in when Supabase ends the session by itself", async () => {
@@ -497,7 +510,7 @@ describe("opening the app", () => {
 
     for (const listener of cloud.listeners) listener("TOKEN_REFRESHED");
     await session().signIn(A.email, A.password);
-    expect(await readNotes()).toEqual(["Market"]);
+    expect(readNotes()).toEqual(["Market"]);
   });
 
   it("empties the device when Supabase ends a session whose rows the server already holds", async () => {
@@ -511,6 +524,7 @@ describe("opening the app", () => {
     await vi.waitFor(() => expect(device.stored.has(LAST_EMAIL)).toBe(false));
     expect([device.stored.has(LAST_USER), device.stored.get(OWNER)]).toEqual([false, A.id]);
     expect(parts.calls, "its files go with its rows, and it keeps its preferences").toEqual(["erase"]);
+    expect(parts.rowsAtErase, "before them: nothing is awaited between emptied tables and the sign-out").toEqual([1]);
     expect(await session().signIn(B.email, B.password)).toBeNull();
     expect(parts.calls, "the next account's switch forgets them").toEqual(["erase", "forget", "erase"]);
   });
@@ -606,6 +620,8 @@ describe("creating an account", () => {
     expect(await session().confirmSignUp("c@ev.com", "123456")).toBe(tr.auth.errNetwork);
     cloud.verifyError = { name: "AuthApiError", message: "Too many requests" };
     expect(await session().confirmSignUp("c@ev.com", "123456")).toBe(tr.auth.errRateLimit);
+    cloud.verifyError = { name: "AuthApiError", message: "For security purposes, you can only request this after 30 seconds." };
+    expect(await session().confirmSignUp("c@ev.com", "123456"), "a code asked for too soon is no wrong code").toBe(tr.auth.errRateLimit);
     expect(session().userId).toBeNull();
     cloud.verifyError = null;
     expect(await session().confirmSignUp(" c@ev.com ", "123456")).toBeNull();
@@ -642,7 +658,10 @@ describe("signing out", () => {
     expect(session().userId).toBe(A.id);
     expect(notes()).toBe(1);
 
+    let openWhileClosing: string | null | undefined;
+    parts.onClose = () => (openWhileClosing = session().userId);
     expect(await session().signOut({ force: true })).toBeNull();
+    expect(openWhileClosing, "signed out in the turn the wipe ends, not after what follows it").toBeNull();
     expect(session().userId).toBeNull();
     expect([notes(), count("outbox")]).toEqual([0, 0]);
     // Only this device: the phone stays signed in when the web signs out.
@@ -681,6 +700,7 @@ describe("signing out", () => {
     expect([notes(), count("outbox")]).toEqual([1, waiting]);
     expect(cloud.calls).toEqual([]);
     expect(sync.calls.at(-1), "still signed in, so still syncing").toBe(`start:${A.id}`);
+    expect(device.cancelled, "and still shown what the account shows").toBe(0);
 
     // Nor does another account's sign-in go ahead over rows it could not clear.
     useSession.setState({ userId: null });
@@ -692,14 +712,6 @@ describe("signing out", () => {
 
 describe("freezing the account", () => {
   const frozenSent = () => sync.sent.filter((payload) => payload.key === "account_frozen").map((payload) => payload.value);
-
-  it("locks nothing until the device knows, and opens the app on a read that failed", () => {
-    const frozen = [{ key: "account_frozen", value: "true" }];
-    expect(frozenFrom({ data: [], status: "loading", updatedAt: undefined })).toBeNull();
-    expect(frozenFrom({ data: frozen, status: "ready", updatedAt: new Date() })).toBe(true);
-    expect(frozenFrom({ data: [{ key: "account_frozen", value: "false" }], status: "stale", updatedAt: new Date() })).toBe(false);
-    expect(frozenFrom({ data: [], status: "error", updatedAt: undefined })).toBe(false);
-  });
 
   it("sends the freeze with everything else, then signs out", async () => {
     await session().signIn(A.email, A.password);
@@ -716,7 +728,7 @@ describe("freezing the account", () => {
     await keep("Market");
     expect(await session().freezeAccount()).toBe(tr.account.freezeSyncFailed);
     expect(session()).toMatchObject({ userId: A.id, operation: null });
-    expect(isFrozen(await readSettings())).toBe(false);
+    expect(isFrozen()).toBe(false);
     expect(notes()).toBe(1);
   });
 
@@ -727,7 +739,7 @@ describe("freezing the account", () => {
     await keep("Market");
     sent();
     expect(await session().freezeAccount()).toBe(tr.auth.errWorkspaceReset);
-    expect(isFrozen(await readSettings())).toBe(false);
+    expect(isFrozen()).toBe(false);
   });
 
   it("puts the flag back when the sign-out fails outright", async () => {
@@ -737,7 +749,7 @@ describe("freezing the account", () => {
     };
     expect(await session().freezeAccount()).toBe(tr.account.freezeSyncFailed);
     expect(session()).toMatchObject({ userId: A.id, operation: null });
-    expect(isFrozen(await readSettings())).toBe(false);
+    expect(isFrozen()).toBe(false);
   });
 
   it("says so when the flag cannot be put back, since every launch here opens on the lock", async () => {
@@ -745,7 +757,7 @@ describe("freezing the account", () => {
     await keep("Market");
     sync.onFlush = () => harness.db!.exec("CREATE TRIGGER stuck BEFORE UPDATE ON settings BEGIN SELECT RAISE(ABORT, 'disk I/O error'); END");
     expect(await session().freezeAccount()).toBe(tr.account.freezeRollbackFailed);
-    expect(isFrozen(await readSettings())).toBe(true);
+    expect(isFrozen()).toBe(true);
   });
 
   it("has nothing to freeze while signed out", async () => {
@@ -776,10 +788,10 @@ describe("freezing the account", () => {
 
   it("is reopened by signing in, which is the password check", async () => {
     await session().signIn(A.email, A.password);
-    await setAccountFrozen(true);
+    await setFrozen(A.id, true);
     useSession.setState({ userId: null });
     await session().signIn(A.email, A.password);
-    expect(isFrozen(await readSettings())).toBe(false);
+    expect(isFrozen()).toBe(false);
   });
 });
 
@@ -816,6 +828,7 @@ describe("deleting the account", () => {
     expect(notes()).toBe(0);
     for (const key of [OWNER, LAST_USER, LAST_EMAIL]) expect(device.stored.has(key)).toBe(false);
     expect(device.cancelled).toBe(1);
+    expect(parts.calls, "no later account inherits its preferences").toEqual(["erase", "forget"]);
   });
 
   it("leaves a device it could not empty to be emptied by whoever signs in next", async () => {

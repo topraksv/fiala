@@ -1,8 +1,8 @@
 {
-  "src": 1010691,
-  "srcLines": 25223,
-  "tests": 628371,
-  "testsLines": 13380,
+  "src": 1011474,
+  "srcLines": 25236,
+  "tests": 629959,
+  "testsLines": 13407,
   "raised": [
     {
       "on": "2026-11-30",
@@ -361,6 +361,22 @@
       "tests": 628371,
       "testsLines": 13380,
       "reason": "Helix stage 2 steps 20b-1 and 21 (session seams, ended-session cleanup a sign-in waits for, a retry answered) and C3 (engine flow tests in the kit); owner decision 11"
+    },
+    {
+      "on": "2026-12-16",
+      "src": 1011382,
+      "srcLines": 25232,
+      "tests": 629782,
+      "testsLines": 13406,
+      "reason": "Helix stage 2 step 20b-2: Helix takes the kit's session (freeze flag by owner, local sign-out seam, cleanup order, one unpulled release); the kit's session test runs over each member's fixture"
+    },
+    {
+      "on": "2026-12-16",
+      "src": 1011483,
+      "srcLines": 25233,
+      "tests": 629959,
+      "testsLines": 13407,
+      "reason": "Helix stage 2 step 20b-2: Helix takes the kit's session (freeze flag by owner, local sign-out seam, cleanup order, one unpulled release); the kit's session test runs over each member's fixture"
     }
   ]
 }

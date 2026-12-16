@@ -121,13 +121,13 @@
       "measuredDate": "2026-10-24"
     },
     "src/kit/auth/session.ts": {
-      "score": 90.73,
-      "killed": 460,
+      "score": 90.89,
+      "killed": 459,
       "timeout": 0,
-      "survived": 44,
+      "survived": 43,
       "noCoverage": 3,
-      "cost": 14422,
-      "measuredOn": "e403361f8d279b70a9860f3fa4f70308d60dac67",
+      "cost": 13487,
+      "measuredOn": "9442e9e1d18822d0a496c577df1d6891ed94b274",
       "measuredDate": "2026-12-16"
     },
     "src/kit/auth/verification-brake.ts": {
@@ -391,13 +391,13 @@
       "measuredDate": "2026-12-16"
     },
     "src/kit/sync/engine.ts": {
-      "score": 85.79,
-      "killed": 325,
+      "score": 85.97,
+      "killed": 330,
       "timeout": 7,
       "survived": 54,
       "noCoverage": 1,
-      "cost": 12706,
-      "measuredOn": "e403361f8d279b70a9860f3fa4f70308d60dac67",
+      "cost": 12954,
+      "measuredOn": "9442e9e1d18822d0a496c577df1d6891ed94b274",
       "measuredDate": "2026-12-16"
     },
     "src/kit/sync/live.ts": {
@@ -571,14 +571,14 @@
       "measuredDate": "2026-12-07"
     },
     "src/sync/engine.ts": {
-      "score": 87.37,
-      "killed": 166,
+      "score": 87.1,
+      "killed": 162,
       "timeout": 0,
       "survived": 23,
       "noCoverage": 1,
-      "cost": 10502,
-      "measuredOn": "ab4770b91671c55c2dfc99ad1f2e9f028a49ae19",
-      "measuredDate": "2026-12-15"
+      "cost": 4881,
+      "measuredOn": "9442e9e1d18822d0a496c577df1d6891ed94b274",
+      "measuredDate": "2026-12-16"
     },
     "src/sync/sharing.ts": {
       "score": 100,

@@ -42,17 +42,18 @@ export interface SessionParts {
   erase: readonly (() => Promise<void>)[];
   /** What a sign-out sends first, beside the outbox. */
   flush: readonly ((owner: string) => Promise<void>)[];
-  /** The account's frozen flag, written where every device's gate reads it. */
-  frozen: (frozen: boolean) => Promise<void>;
+  /** `owner`'s frozen flag, written where every device's gate reads it; a sign-in writes it before the store names the account. */
+  frozen: (owner: string, frozen: boolean) => Promise<void>;
   /** This device among the account's sign-ins; null where the app keeps no such list. */
   deviceLogin: ((device: string, login: DeviceLogin) => Promise<void>) | null;
 }
 
 /** The local copy emptied, and with it what was pulled into it: "nothing here" waits for the next pull (`pulledOnce`). */
 async function wipeWorkspace(): Promise<void> {
-  await resetLocalWorkspace();
-  // The app's own files go with the rows; one left behind is a wipe that failed.
+  // The app's own files go with the rows; one left behind is a wipe that failed. They go first, so nothing is awaited
+  // between the emptied tables and the sign-out, which an app would read as a first run.
   for (const erase of SESSION_PARTS.erase) await erase();
+  await resetLocalWorkspace();
   useSyncStatus.getState().set({ state: "idle", error: null, lastSyncAt: null, remoteChangeAt: null });
 }
 
@@ -122,9 +123,11 @@ async function recordThisDevice(at: string, previous: string | null): Promise<vo
   });
   const record = SESSION_PARTS.deviceLogin;
   if (!record) return;
-  await deviceId(kv)
-    .then((id) => record(id, { at, previous, device }))
-    .catch(ignore);
+  try {
+    await record(await deviceId(kv), { at, previous, device });
+  } catch {
+    // The line is lost; the session goes on.
+  }
 }
 
 /** The cleanup under way: a second ended-session event joins it rather than running another beside it. */
@@ -319,7 +322,7 @@ async function running<T>(operation: AccountOperation, work: () => Promise<T>): 
 
 /** A refused code: spent, mistyped or expired read alike, since Auth does not say which. Unreached is not refused. */
 function codeRefusal(error: { name?: string; message: string } | null): string {
-  return error && !unreachable(error) && !/rate limit|too many/i.test(error.message) ? tr.auth.errCode : friendlyAuthError(error?.message ?? "");
+  return error && !unreachable(error) && !/rate limit|too many|only request this after/i.test(error.message) ? tr.auth.errCode : friendlyAuthError(error?.message ?? "");
 }
 
 /** A reset code already checked, kept until its password is saved or another code is asked for. */
@@ -414,7 +417,7 @@ export const useSession = create<SessionStore>((set, get) => ({
       const previousLoginAt = await recordSuccessfulLogin(kv, data.user.id, at).catch(absent);
       // Signing in is the password check, so it reopens a frozen account: a
       // write newer than the freeze, which the gate on every device follows.
-      await SESSION_PARTS.frozen(false).catch(ignore);
+      await SESSION_PARTS.frozen(data.user.id, false).catch(ignore);
       await recordThisDevice(at, previousLoginAt);
       startSyncSession(data.user.id);
       set({ userId: data.user.id, email: data.user.email ?? email, previousLoginAt, isOnlineSession: true, isNewSignup: false });
@@ -491,26 +494,29 @@ export const useSession = create<SessionStore>((set, get) => ({
 
   signOut: (options) =>
     running("sign-out", async () => {
-      // A build with no accounts has nothing to sign out of, and its data no other copy.
+      // A build with no accounts holds the only copy of its data: it empties only for a person told so (`force`).
       const supabase = getSupabase();
-      if (!supabase) return tr.auth.errNotConfigured;
+      if (!supabase && !options?.force) return tr.auth.errNotConfigured;
       const userId = get().userId;
       // Send what is waiting first, so the question is asked only about what truly cannot leave.
-      if (userId) {
+      if (userId && supabase) {
         await flushOutbox(userId);
         for (const flush of SESSION_PARTS.flush) await flush(userId).catch(ignore);
       }
       if (!options?.force && (await unsentCount(await ownerOf(userId))) > 0) return SIGN_OUT_PENDING_CHANGES;
       await stopSyncSession();
-      const [, wiped] = await Promise.all([closeAccount(), wipeWorkspace().then(() => true, () => false)]);
-      if (!wiped) {
+      // A wipe that fails keeps the account open here, and with it what `close` would have taken.
+      if (!(await wipeWorkspace().then(() => true, ignore))) {
         if (userId) startSyncSession(userId);
         return tr.auth.errWorkspaceReset;
       }
+      // Signed out in the turn the wipe ends: an emptied workspace under an open account reads as a setup never
+      // finished, and the app would route to its first run instead of the sign-in.
+      set(signedOut);
+      await closeAccount();
       // The owner mark goes below, so the next account to sign in meets no switch to forget these at.
       await Promise.all(SESSION_PARTS.forget.map((forget) => forget().catch(ignore)));
-      set(signedOut);
-      await Promise.all([endAuthSession(supabase, "local"), forgetAccount()]);
+      await Promise.all([supabase ? endAuthSession(supabase, "local") : null, forgetAccount()]);
       return null;
     }),
 
@@ -520,11 +526,11 @@ export const useSession = create<SessionStore>((set, get) => ({
       if (!getSupabase() || !userId) return tr.auth.errNotConfigured;
       // The sign-out sends everything first and refuses while anything is
       // unsent, so its success is the proof that the freeze reached the server.
-      await SESSION_PARTS.frozen(true);
+      await SESSION_PARTS.frozen(userId, true);
       const refused = await get().signOut().catch(() => tr.account.freezeSyncFailed);
       if (!refused) return null;
       // A failure after the flag must put it back, or every launch opens on the gate.
-      if (!(await SESSION_PARTS.frozen(false).then(() => true, () => false))) return tr.account.freezeRollbackFailed;
+      if (!(await SESSION_PARTS.frozen(userId, false).then(() => true, ignore))) return tr.account.freezeRollbackFailed;
       return refused === SIGN_OUT_PENDING_CHANGES ? tr.account.freezeSyncFailed : refused;
     }),
 
@@ -556,7 +562,7 @@ export const useSession = create<SessionStore>((set, get) => ({
       const [, , wiped] = await Promise.all([
         closeAccount(),
         endAuthSession(supabase, "global"),
-        wipeWorkspace().then(() => true, () => false),
+        wipeWorkspace().then(() => true, ignore),
       ]);
       if (!wiped) {
         set(signedOut);
@@ -567,6 +573,8 @@ export const useSession = create<SessionStore>((set, get) => ({
         return tr.account.deleteWipeFailed;
       }
       set(signedOut);
+      // The owner mark goes below, so no later account meets a switch to forget these at.
+      await Promise.all(SESSION_PARTS.forget.map((forget) => forget().catch(ignore)));
       await forgetAccount();
       return null;
     }),

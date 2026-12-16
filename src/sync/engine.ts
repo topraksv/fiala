@@ -12,7 +12,7 @@
  * cursor; and photos travel beside the rows, before the row naming one.
  */
 
-import { type SyncedTableName, UNPULLED } from "../parts/schema";
+import type { SyncedTableName } from "../parts/schema";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { SessionEpochToken } from "../kit/sync/session-epoch";
 import { getSqliteAsync, withTransaction } from "../kit/db/client";
@@ -25,7 +25,7 @@ import { readHouseholds, writes } from "../data/cabinet";
 import { settleDoseMoves } from "../data/doses";
 import { ASKS_THE_PERSON } from "../parts/write-parts";
 import { sendPendingDocuments, sweepUnnamedDocuments } from "./documents";
-import { prefetch, pullTable, pushTable, FROM_START, type LocalDatabase, PURGE_AFTER_MS, SWEEP_LIMIT, type ServerHead, TABLES, assertActive } from "../kit/sync/engine";
+import { prefetch, pullTable, pushTable, releaseUnpulled, FROM_START, type LocalDatabase, PURGE_AFTER_MS, SWEEP_LIMIT, type ServerHead, TABLES, assertActive } from "../kit/sync/engine";
 import { scheduler } from "../kit/sync/scheduler";
 import { SETTLE } from "../parts/sync-parts";
 
@@ -94,13 +94,7 @@ async function pullAll(supabase: SupabaseClient, userId: string, token: SessionE
   for (const table of pending) {
     await pullTable(supabase, table, cursorFor(table), userId, token, pages.get(table)!);
   }
-  // Every row is now the server's, except one with an edit still to send,
-  // which the pull skipped, or refused and held to retry: its table stays
-  // unpulled until that edit is sent or let go.
-  await sqlite.runAsync(
-    "DELETE FROM sync_state WHERE table_name LIKE ? AND substr(table_name, ?) NOT IN (SELECT table_name FROM outbox UNION SELECT table_name FROM sync_dead_letters)",
-    [`${UNPULLED}%`, UNPULLED.length + 1],
-  );
+  await releaseUnpulled();
 }
 
 /** The tables a cabinet's membership opens, parents first, with the column that names the cabinet. */
