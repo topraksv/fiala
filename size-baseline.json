@@ -1,8 +1,8 @@
 {
-  "src": 1005591,
-  "srcLines": 25113,
-  "tests": 613453,
-  "testsLines": 13066,
+  "src": 1006200,
+  "srcLines": 25123,
+  "tests": 615079,
+  "testsLines": 13101,
   "raised": [
     {
       "on": "2026-11-30",
@@ -329,6 +329,14 @@
       "tests": 613453,
       "testsLines": 13066,
       "reason": "Helix stage 2 step 18: the review's fixes to the kit sync core (stop waits for the run, decimal check) and their tests"
+    },
+    {
+      "on": "2026-12-16",
+      "src": 1006200,
+      "srcLines": 25123,
+      "tests": 615079,
+      "testsLines": 13101,
+      "reason": "Helix stage 2 step 18 P5: Helix on the kit's sync core; madeAfresh opt-out, settle guarded by the session (convergence, owner decision 11)"
     }
   ]
 }

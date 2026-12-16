@@ -16,11 +16,20 @@ vi.mock("../../src/kit/sync/supabase", () => ({ getSupabase: () => null }));
 vi.mock("../../src/kit/services/kv", () => ({ kv: { get: async () => null, set: async () => {}, remove: async () => {} } }));
 vi.mock("expo-constants", () => ({ default: { expoConfig: null } }));
 vi.mock("../../src/parts/schema", async () => {
-  const { sqliteTable, text } = await import("drizzle-orm/sqlite-core");
-  const kit = await import("../../src/kit/db/sync-tables");
-  const parents = sqliteTable("parents", { ...kit.syncColumns, userId: text("user_id").notNull(), kind: text("kind").notNull(), rate: text("rate"), doc: text("doc") });
-  const children = sqliteTable("children", { ...kit.syncColumns, userId: text("user_id").notNull(), parentId: text("parent_id").notNull() });
-  return { ...kit, SYNCED_TABLES: { parents, children }, SERVER_KEYS: { parents: ["id"], children: ["id"] }, UNPULLED: "unpulled:", FILE_TABLES: ["photos"] };
+  const { integer, sqliteTable, text } = await import("drizzle-orm/sqlite-core");
+  // The member's own schema for the kit's tables (outbox, dead letters), but tables of the test's own to sync.
+  const actual = await vi.importActual<object>("../../src/parts/schema");
+  const synced = () => ({
+    id: text("id").primaryKey(),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+    deletedAt: text("deleted_at"),
+    tombstoneVersion: integer("tombstone_version").notNull().default(0),
+    userId: text("user_id").notNull(),
+  });
+  const parents = sqliteTable("parents", { ...synced(), kind: text("kind").notNull(), rate: text("rate"), doc: text("doc") });
+  const children = sqliteTable("children", { ...synced(), parentId: text("parent_id").notNull() });
+  return { ...actual, SYNCED_TABLES: { parents, children }, SERVER_KEYS: { parents: ["id"], children: ["id"] }, UNPULLED: "unpulled:", FILE_TABLES: ["photos"] };
 });
 vi.mock("../../src/parts/write-parts", () => ({
   shapeWrite: (_table: string, row: Record<string, unknown>) => row,
@@ -42,10 +51,12 @@ vi.mock("../../src/parts/sync-parts", () => ({
       sql: "SELECT row_id FROM sync_dead_letters WHERE reason = 'refused' AND table_name = 'parents'",
       holds: (table: string, row: Record<string, unknown>) => table === "parents" && row.kind === "cash",
     },
+    madeAfresh: false,
   },
 }));
 
 const { FROM_START, prefetch, pullTable, pushTable, sessionEpoch } = await import("../../src/kit/sync/engine");
+const { sendPendingPhotos } = await import("../../src/kit/sync/photos");
 
 /** This file's tables, which no member's `SyncedTableName` names. */
 const PARENTS = "parents" as never;
@@ -111,6 +122,17 @@ beforeEach(() => {
 });
 
 describe("the push under an app's rules", () => {
+  it("keeps a delete the device never saw when the app makes no row afresh", async () => {
+    cloud.put("parents", { id: id(9), kind: "x", deleted_at: AT, tombstone_version: 1 });
+    const ceiling = queue("parents", row(9, { kind: "x", created_at: "2026-02-01T00:00:00.000Z" }));
+
+    await pushTable(supabase, PARENTS, "me", ceiling, sessionEpoch.start("me"));
+
+    expect(all("SELECT deleted_at, tombstone_version FROM parents")).toEqual([{ deleted_at: AT, tombstone_version: 1 }]);
+    expect(all("SELECT id FROM outbox"), "not sent again").toEqual([]);
+    expect(cloud.rows("parents").map((held) => held.deleted_at)).toEqual([AT]);
+  });
+
   it("checks, converts and orders each row, and sets aside what it may not send", async () => {
     const ceiling = queue(
       "parents",
@@ -191,6 +213,12 @@ describe("the push under an app's rules", () => {
     expect(cloud.requests).toEqual(["upsert parents", "select parents", "upsert parents", "upsert parents", "select parents"]);
     expect(all("SELECT row_id, reason FROM sync_dead_letters")).toEqual([{ row_id: id(2), reason: "refused" }]);
   });
+});
+
+it("sends no photo, and reads no photos table, where no row names one", async () => {
+  harness.db!.exec("DROP TABLE photos");
+  await sendPendingPhotos(supabase, new AbortController().signal);
+  expect(cloud.requests).toEqual([]);
 });
 
 describe("the pull under an app's rules", () => {

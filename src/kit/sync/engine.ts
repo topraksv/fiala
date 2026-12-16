@@ -78,11 +78,11 @@ async function atServerGeneration(
   // By id, matched by the whole key: a list's copy of an id is another row.
   const { data, error } = await supabase
     .from(table)
-    .select([...keyColumns(table), "tombstone_version", "deleted_at"].join(", "))
+    .select<string, Record<string, unknown>>([...keyColumns(table), "tombstone_version", "deleted_at"].join(", "))
     .in("id", rows.map((row) => String(row.id)))
     .abortSignal(token.signal);
   if (error) throw new Error(`push ${table}: ${error.message}`);
-  const held = new Map(((data ?? []) as unknown as Record<string, unknown>[]).map((row) => [key(row), row]));
+  const held = new Map((data ?? []).map((row) => [key(row), row]));
   let ahead = false;
   const level = rows.map((row) => {
     const server = held.get(key(row));
@@ -372,7 +372,7 @@ export async function pushTable(
       for (const { event, answer } of acknowledged) {
         if (!shouldApplyServerAck(event.id, newest.get(event.row_id) ?? null)) continue;
         const local = toLocalRow(table, answer, owner);
-        if (isAddedAgain(event.row, local)) {
+        if (RULES.madeAfresh !== false && isAddedAgain(event.row, local)) {
           addedAgain.push({ table, row: { ...fromDbShape(table, event.row), tombstoneVersion: local.tombstone_version } });
         } else {
           await upsertLocal(sqlite, table, local);

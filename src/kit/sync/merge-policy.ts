@@ -173,4 +173,9 @@ export interface SyncRules {
    * While any waits, the others stay in the outbox.
    */
   behind?: { readonly sql: string; readonly holds: (table: string, row: Record<string, unknown>) => boolean };
+  /**
+   * False: a row made afresh over a delete this device never saw keeps the delete the server answered. Absent, it
+   * is sent again at the server's generation (`isAddedAgain`), which an app decides for itself (FAMILY.md).
+   */
+  madeAfresh?: false;
 }

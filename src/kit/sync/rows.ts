@@ -114,10 +114,10 @@ function byRules(table: SyncedTableName, payload: Record<string, unknown>, out: 
 }
 
 /** Postgres answers `…00.123456+00:00`; the device writes and compares `…00.123Z`. */
-function canonicalTimestamp(value: unknown): unknown {
+function canonicalTimestamp(table: SyncedTableName, value: unknown): unknown {
   if (value == null) return value;
   const parsed = typeof value === "string" ? Date.parse(value) : Number.NaN;
-  if (!Number.isFinite(parsed)) throw new Error("invalid server timestamp");
+  if (!Number.isFinite(parsed)) throw new Error(`pull ${table}: invalid server timestamp`);
   return new Date(parsed).toISOString();
 }
 
@@ -149,7 +149,7 @@ export function toLocalRow(table: SyncedTableName, raw: Record<string, unknown>,
   for (const [name, column] of COLUMNS.get(table)!) {
     if (!(name in raw)) continue;
     // Every `_at` column is a timestamptz on the server.
-    const value = name.endsWith("_at") ? canonicalTimestamp(raw[name]) : stored(codecs[name], raw[name]);
+    const value = name.endsWith("_at") ? canonicalTimestamp(table, raw[name]) : stored(codecs[name], raw[name]);
     if (!fits(column, value) || (column.kind === "boolean" && typeof value === "number")) throw new Error(`pull ${table}: invalid ${name}`);
     out[name] = typeof value === "boolean" ? Number(value) : value;
   }

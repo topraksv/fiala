@@ -183,6 +183,8 @@ async function sendPhoto(supabase: SupabaseClient, photo: { id: string; data: st
  * the server would hold either way.
  */
 export async function sendPendingPhotos(supabase: SupabaseClient, signal: AbortSignal): Promise<void> {
+  // No row names a photo, so there is nothing to send, and the device may keep no photos table at all (Helix).
+  if (PHOTO_TABLES.size === 0) return;
   const sqlite = await getSqliteAsync();
   await forgetStaleClues("photos", NAMED);
   const pending = await sqlite.getAllAsync<{ id: string; data: string; thumb: string }>(
@@ -283,7 +285,8 @@ export async function sweepUnnamedPhotos(supabase: SupabaseClient, signal: Abort
 export async function purgeOwnPhotos(): Promise<void> {
   const supabase = getSupabase();
   if (!supabase) return;
-  const { data, error } = await supabase.rpc("own_photo_objects");
+  // Untyped: a member that keeps no photos (Helix) has no such function in its generated types, and never calls this.
+  const { data, error } = await (supabase as SupabaseClient).rpc("own_photo_objects");
   if (error) throw new Error(`photo purge: ${error.message}`);
   const paths = data as string[];
   const failed = await removeStored(supabase, BUCKET, paths);

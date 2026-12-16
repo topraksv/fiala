@@ -175,6 +175,18 @@ describe("the scheduler", () => {
     }
   });
 
+  it("settles nothing for a run whose session ended during its pull", async () => {
+    harness.db = migratedDatabase();
+    harness.client = { auth: { getSession: async () => ({ data: { session: { user: { id: "me" } } }, error: null }) } };
+    const { scheduler } = await import("../../src/kit/sync/scheduler");
+    const settle = vi.fn(async () => {});
+    const core = scheduler({ push: async () => {}, pull: async () => void core.stopSyncSession(), settle });
+    core.startSyncSession("me");
+    expect(await core.syncNow("me")).toBe(false);
+    expect(settle).not.toHaveBeenCalled();
+    harness.client = null;
+  });
+
   it("says a build with no project is unconfigured", async () => {
     const { scheduler } = await import("../../src/kit/sync/scheduler");
     const { useSyncStatus } = await import("../../src/kit/sync/status");

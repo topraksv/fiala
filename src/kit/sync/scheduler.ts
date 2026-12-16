@@ -95,6 +95,8 @@ export function scheduler(steps: SyncSteps) {
         // Only what was requeued: a write made during this pass waits for the rerun it asked for.
         if (aside.length > 0) await push(supabase, userId, token);
       }
+      // A session that ended during the pull gets none of the afterwork: a sign-out is clearing what it would touch.
+      assertActive(token);
       await steps.settle(supabase, userId, token);
       assertActive(token);
       const sqlite = await getSqliteAsync();
