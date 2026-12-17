@@ -67,7 +67,7 @@ vi.mock("../../src/parts/write-parts", () => ({
 vi.mock("../../src/parts/sync-parts", () => ({ CONTAINER: { table: "parents", column: "parent_id" }, pulledRows: async () => {}, RULES: {} }));
 
 const { dismissDeadLetter, readDeadLetters, retryDeadLetter } = await import("../../src/kit/sync/dead-letters");
-const { FROM_START, prefetch, pullTable, pushTable, releaseUnpulled } = await import("../../src/kit/sync/engine");
+const { FROM_START, prefetch, pullTable, pushTable, releaseUnpulled, sessionEpoch } = await import("../../src/kit/sync/engine");
 const { fetchMissingPhotos, purgeOwnPhotos, sweepUnnamedPhotos, unsentPhotoCount } = await import("../../src/kit/sync/photos");
 const { scheduler } = await import("../../src/kit/sync/scheduler");
 const { pulledOnce, useSyncStatus } = await import("../../src/kit/sync/status");
@@ -253,6 +253,26 @@ describe("two devices of one person", () => {
     });
   });
 
+  it("pulls one container and what is in it, moving no cursor", async () => {
+    await on("A", async () => {
+      await put(1, { name: "Market" });
+      await put(2, { name: "Pazar" });
+      await put(3, { name: "içinde", parentId: id(1) }, CHILDREN);
+      await put(4, { name: "dışında", parentId: id(2) }, CHILDREN);
+      await sync();
+    });
+    await on("B", async () => {
+      const token = sessionEpoch.capture(ME)!;
+      const supabase = harness.client as never;
+      const pages = prefetch(TABLES, () => FROM_START, supabase, token, id(1));
+      await pullTable(supabase, PARENTS, FROM_START, ME, token, pages.get(PARENTS)!, id(1));
+      await pullTable(supabase, CHILDREN, FROM_START, ME, token, pages.get(CHILDREN)!, id(1));
+      expect(names(), "the container itself, not its sibling").toEqual(["Market"]);
+      expect(all("SELECT name FROM children"), "its child, not another container's").toEqual([{ name: "içinde" }]);
+      expect(all("SELECT table_name FROM sync_state"), "a joined container is not this table's whole pull").toEqual([]);
+    });
+  });
+
   it("pulls a table longer than one page", async () => {
     const rows = Array.from({ length: 1001 }, (_, at) => ({ table: PARENTS, row: { id: id(at + 1), name: `ürün ${at}`, starred: true } }));
     await on("A", async () => {
@@ -356,6 +376,26 @@ describe("what the server will not take", () => {
     });
   });
 
+  it("sends again, at the server's generation, a row this device made afresh over a delete it never saw", async () => {
+    await on("A", async () => {
+      await put(1);
+      await sync();
+      await deleteRows(PARENTS, [id(1)]);
+      await sync();
+    });
+    await on("B", async () => {
+      await put(1, { name: "Yeni" });
+      expect(await sync()).toBe(true);
+      expect(serverRow(1), "B's add is not lost to A's older delete").toMatchObject({ name: "Yeni", deleted_at: null, tombstone_version: 1 });
+      expect(names()).toEqual(["Yeni"]);
+      expect(await pendingOutboxCount()).toBe(0);
+    });
+    await on("A", async () => {
+      await sync();
+      expect(names()).toEqual(["Yeni"]);
+    });
+  });
+
   it("keeps the row queued when the server cannot be asked which generation it holds", async () => {
     await on("A", async () => {
       await put(1);
@@ -371,6 +411,46 @@ describe("what the server will not take", () => {
       expect(cloud.requests.at(-1)).toBe("select parents");
       expect(await readDeadLetters()).toEqual([]);
       expect(await pendingOutboxCount()).not.toBe(0);
+    });
+  });
+
+  it("asks again, row by row, when the server's answer about its generation is empty", async () => {
+    await on("A", async () => {
+      await put(1);
+      await put(2);
+      await sync();
+      await deleteAndRestore(1);
+      await deleteAndRestore(2);
+      const release = cloud.hold("select parents");
+      const before = cloud.requests.length;
+      const running = sync();
+      await vi.waitFor(() => expect(cloud.requests.at(-1)).toBe("select parents"));
+      // Neither an error nor a row: a reply with nothing in it says nothing of any row's generation.
+      cloud.garble = () => null;
+      release();
+      expect(await running).toBe(true);
+      expect(cloud.requests.slice(before, before + 8), "the batch, its empty answer, then each row asked for alone").toEqual([
+        ...["upsert parents", "select parents"],
+        ...["upsert parents", "select parents", "upsert parents"],
+        ...["upsert parents", "select parents", "upsert parents"],
+      ]);
+      expect([serverRow(1), serverRow(2)]).toMatchObject([{ deleted_at: null, tombstone_version: 0 }, { deleted_at: null, tombstone_version: 0 }]);
+      expect(await readDeadLetters()).toEqual([]);
+      expect(await pendingOutboxCount()).toBe(0);
+    });
+  });
+
+  it("takes the server's answer for a write whose outbox line is gone, as nothing newer is queued", async () => {
+    await on("A", async () => {
+      await put(1);
+      const release = cloud.hold("upsert parents");
+      const running = sync();
+      await vi.waitFor(() => expect(cloud.requests.at(-1)).toBe("upsert parents"));
+      harness.db!.exec("DELETE FROM outbox");
+      release();
+      expect(await running).toBe(true);
+      expect(Date.parse(all("SELECT updated_at FROM parents")[0]!.updated_at as string), "stamped by the server's clock").toBe(Date.parse(serverRow(1)!.updated_at as string));
+      expect(Date.parse(serverRow(1)!.updated_at as string)).toBeGreaterThan(Date.parse("2029-12-31T00:00:00Z"));
     });
   });
 
@@ -566,6 +646,54 @@ describe("the session", () => {
     expect(await pendingOutboxCount(), "but this session never heard so").toBe(1);
   });
 
+  it("says nothing of a refused renewal that came after the session had ended", async () => {
+    harness.db = devices.A;
+    flow.startSyncSession(ME);
+    await put(1);
+    cloud.failures.push({ message: "JWT expired", code: "PGRST301" });
+    cloud.refreshFailures.push({ message: "Invalid Refresh Token: Already Used" });
+    const client = harness.client as { auth: { refreshSession: () => Promise<unknown> } };
+    const renew = client.auth.refreshSession;
+    let asking!: () => void;
+    let answer!: () => void;
+    const asked = new Promise<void>((resolve) => (asking = resolve));
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    client.auth.refreshSession = async () => {
+      asking();
+      await answered;
+      return renew();
+    };
+    const running = sync();
+    await asked;
+    const stopping = flow.stopSyncSession();
+    answer();
+    await stopping;
+    expect(await running).toBe(false);
+    expect(useSyncStatus.getState().error, "a sign-in is asked of no one whose session was over").not.toBe(tr.sync.errReauth);
+  });
+
+  it("goes no further, to a pull or a report, once the session ended while a photo was being sent", async () => {
+    harness.db = devices.A;
+    flow.startSyncSession(ME);
+    const photo = await scan(1, "Süt");
+    cloud.failOn.set("upload", { message: "new row violates row-level security policy", status: 403 });
+    await sync();
+    const [waiting] = await readDeadLetters();
+    expect(await retryDeadLetter(waiting!.id)).toBe("requeued");
+    // No row waits on the photo now, so it is the run's last send, after the push.
+    const release = cloud.hold(`upload ${photo}/full.jpg`);
+    const before = cloud.requests.length;
+    const running = sync();
+    await vi.waitFor(() => expect(cloud.requests.at(-1)).toBe(`upload ${photo}/full.jpg`));
+    const stopping = flow.stopSyncSession();
+    release();
+    await stopping;
+    expect(await running).toBe(false);
+    expect(asked(before, "select"), "no pull for an ended session").toEqual([]);
+    expect(uploaded(photo), "its second size never went").toBeNull();
+    expect(useSyncStatus.getState().error).toBeNull();
+  });
+
   it("keeps an edit made while its row's push was in flight, even when sending it fails", async () => {
     await on("A", async () => {
       await put(1);
@@ -751,6 +879,33 @@ describe("photos", () => {
       await sync();
       expect(uploaded(photo), "sent once retried").not.toBeNull();
       expect(await readDeadLetters()).toEqual([]);
+
+      // A clue whose photo the device no longer holds is kept, the only trace left.
+      letter(99, "photos", randomUUID());
+      const [gone] = await readDeadLetters();
+      expect(await retryDeadLetter(gone!.id)).toBe("missing");
+      expect(await readDeadLetters()).toHaveLength(1);
+      await dismissDeadLetter(gone!.id);
+
+      // A clue of a table this version does not sync is not retried.
+      letter(98, "retired", randomUUID());
+      const [retired] = await readDeadLetters();
+      expect(await retryDeadLetter(retired!.id)).toBe("unsupported");
+      expect(await readDeadLetters(), "its clue stays").toHaveLength(1);
+      await dismissDeadLetter(retired!.id);
+
+      // Dismissed, a refused photo is given up: kept on the device, marked sent, never offered again.
+      const given = await scan(2, "Çay");
+      cloud.failOn.set("upload", { message: "new row violates row-level security policy", status: 403 });
+      await sync();
+      const [clue] = await readDeadLetters();
+      expect(await dismissDeadLetter(clue!.id)).toBe(true);
+      expect(uploaded(given)).not.toBeNull();
+      expect(photosHeld().some((held) => held.id === given), "kept on the device").toBe(true);
+      cloud.failOn.delete("upload");
+      const after = cloud.requests.length;
+      await sync();
+      expect(asked(after, "upload")).toEqual([]);
     });
   });
 
@@ -791,6 +946,22 @@ describe("photos", () => {
       await purgeOwnPhotos();
       expect(cloud.objects.size).toBe(0);
       expect(asked(before, "remove")).toEqual(["remove 100", "remove 100"]);
+    });
+  });
+
+  it("keeps the device's copy of a photo Storage still holds when Storage cannot remove it, and removes both the session after", async () => {
+    const photo = randomUUID();
+    const old = Date.now() - 31 * DAY;
+    for (const size of ["full", "thumb"]) cloud.objects.set(`${photo}/${size}.jpg`, { owner: ME, bytes: new Uint8Array([0xff]), at: old });
+    await on("A", async () => {
+      harness.db!.prepare("INSERT INTO photos (id, data, thumb, created_at, uploaded_at) VALUES (?, ?, ?, ?, ?)").run(photo, JPEG, JPEG, new Date(old).toISOString(), new Date(old).toISOString());
+      cloud.failOn.set("remove", { message: "boom", status: 500 });
+      expect(await sync(), "a sweep that cannot finish waits for the next session").toBe(true);
+      expect([cloud.objects.size, photosHeld()]).toEqual([2, [{ id: photo, data: JPEG, thumb: JPEG }]]);
+    });
+    await on("A", async () => {
+      await sync();
+      expect([cloud.objects.size, photosHeld()]).toEqual([0, []]);
     });
   });
 

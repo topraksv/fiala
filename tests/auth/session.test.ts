@@ -42,6 +42,8 @@ const cloud = vi.hoisted(() => ({
   resetError: null as { message: string } | null,
   verifyError: null as { name: string; message: string; code?: string } | null,
   signUpSession: true,
+  /** Auth answers a sign-up or its code with no error and nobody. */
+  noUser: false,
   savedPassword: null as string | null,
   /** The code each address of an e-mail change still owes, as Auth holds them. */
   emailChange: null as { to: string; owed: Map<string, string> } | null,
@@ -82,7 +84,7 @@ vi.mock("../../src/kit/services/kv", () => {
   };
 });
 // Stand-ins for the member's own parts; each member tests its real ones beside this.
-const parts = vi.hoisted(() => ({ unsent: 0, calls: [] as string[], owners: [] as string[], frozen: [] as string[], rowsAtErase: [] as number[], signingIn: null as Promise<void> | null, onClose: null as (() => void) | null }));
+const parts = vi.hoisted(() => ({ unsent: 0, calls: [] as string[], owners: [] as string[], frozen: [] as string[], rowsAtErase: [] as number[], signingIn: null as Promise<void> | null, onClose: null as (() => void) | null, ownerColumn: undefined as string | null | undefined, login: undefined as undefined | null | ((id: string, login: { at: string; previous: string | null; device: string }) => Promise<void>) }));
 vi.mock("../../src/parts/session-parts", async () => {
   const fixture = await import("./session-fixture");
   return {
@@ -103,7 +105,20 @@ vi.mock("../../src/parts/session-parts", async () => {
         await fixture.frozen(owner, frozen);
         await parts.signingIn;
       },
-      deviceLogin: fixture.logins?.record ?? null,
+      // A test names the part itself (a recorder, or none) to reach the arm its member's own part does not.
+      get deviceLogin() {
+        return parts.login === undefined ? (fixture.logins?.record ?? null) : parts.login;
+      },
+    },
+  };
+});
+// The seam's owner column, which a test may name to reach the arm its member's own value does not.
+vi.mock("../../src/parts/write-parts", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../../src/parts/write-parts")>();
+  return {
+    ...original,
+    get OWNER_COLUMN() {
+      return parts.ownerColumn === undefined ? original.OWNER_COLUMN : parts.ownerColumn;
     },
   };
 });
@@ -114,10 +129,11 @@ const sync = vi.hoisted(() => ({
   /** What a flush that sends took from the outbox. */
   sent: [] as Record<string, unknown>[],
   onFlush: null as (() => void) | null,
+  onStop: null as (() => void) | null,
 }));
 vi.mock("../../src/sync/engine", () => ({
   startSyncSession: (userId: string) => void sync.calls.push(`start:${userId}`),
-  stopSyncSession: async () => void sync.calls.push("stop"),
+  stopSyncSession: async () => void (sync.calls.push("stop"), sync.onStop?.()),
   flushOutbox: async () => {
     sync.calls.push("flush");
     sync.onFlush?.();
@@ -153,6 +169,7 @@ vi.mock("../../src/kit/sync/supabase", () => {
       },
       signUp: async ({ email, password }: { email: string; password: string }) => {
         if (cloud.signUpError) return { data: { user: null, session: null }, error: cloud.signUpError };
+        if (cloud.noUser) return { data: { user: null, session: null }, error: null };
         const created = { id: `u-${email}`, email, password };
         cloud.users.push(created);
         cloud.session = cloud.signUpSession ? { user: user(created) } : null;
@@ -183,6 +200,7 @@ vi.mock("../../src/kit/sync/supabase", () => {
           cloud.session = { user: moved };
           return { data: { user: moved, session: cloud.session }, error: null };
         }
+        if (cloud.noUser) return { data: { user: null, session: null }, error: null };
         const found = cloud.users.find((candidate) => candidate.email === email);
         if (cloud.verifyError || !found) return { data: { user: null, session: null }, error: cloud.verifyError ?? { name: "AuthApiError", message: "Token has expired or is invalid" } };
         cloud.session = { user: user(found) };
@@ -289,10 +307,10 @@ beforeEach(() => {
   device.failing.clear();
   device.readFailsOnce.clear();
   device.cancelled = 0;
-  Object.assign(cloud, { configured: true, users: [A, B], session: null, sessionError: null, rpcError: null, updateError: null, signUpError: null, resetError: null, verifyError: null, signUpSession: true, bare: false, offline: false, savedPassword: null, emailChange: null, throws: false, calls: [] });
-  Object.assign(sync, { calls: [], flushSends: false, purgeFails: false, sent: [], onFlush: null });
+  Object.assign(cloud, { configured: true, users: [A, B], session: null, sessionError: null, rpcError: null, updateError: null, signUpError: null, resetError: null, verifyError: null, signUpSession: true, noUser: false, bare: false, offline: false, savedPassword: null, emailChange: null, throws: false, calls: [] });
+  Object.assign(sync, { calls: [], flushSends: false, purgeFails: false, sent: [], onFlush: null, onStop: null });
   useSession.setState({ userId: null, email: null, ready: false, previousLoginAt: null, isOnlineSession: false, isNewSignup: false });
-  Object.assign(parts, { unsent: 0, calls: [], owners: [], frozen: [], rowsAtErase: [], signingIn: null, onClose: null });
+  Object.assign(parts, { unsent: 0, calls: [], owners: [], frozen: [], rowsAtErase: [], signingIn: null, onClose: null, login: undefined, ownerColumn: undefined });
 });
 
 describe("whose rows the device holds", () => {
@@ -363,20 +381,47 @@ describe("whose rows the device holds", () => {
     expect(session()).toMatchObject({ ready: true, userId: null });
   });
 
-  it.skipIf(!logins)("writes this device's sign-in to the account, with the one before it", async () => {
+  it("opens on what Auth gave, the address typed and the clock standing in for what it left out, and writes this device's sign-in where the app keeps them", async () => {
     await session().signIn(A.email, A.password);
     const first = session().previousLoginAt;
     useSession.setState({ userId: null });
     cloud.bare = true; // Auth's types leave both optional: the address typed and the clock stand in.
     await session().signIn(A.email.toUpperCase(), A.password);
     expect(session().email).toBe(A.email.toUpperCase());
-    const device = await deviceId(harnessKv);
-    const [row] = (await logins!.read()).filter(({ key }) => key === `login.${device}`);
-    expect(JSON.parse(row!.value)).toMatchObject({ previous: expect.any(String), device: "iPhone" });
-    expect(lastLogin(await logins!.read(), device)).toMatchObject({ here: true, at: JSON.parse(row!.value).previous });
     expect(first).toBeNull();
+    if (logins) {
+      const device = await deviceId(harnessKv);
+      const [row] = (await logins.read()).filter(({ key }) => key === `login.${device}`);
+      expect(JSON.parse(row!.value)).toMatchObject({ previous: expect.any(String), device: "iPhone" });
+      expect(lastLogin(await logins.read(), device)).toMatchObject({ here: true, at: JSON.parse(row!.value).previous });
+    }
     await session().bootstrap();
     expect(session().email, "a session reopened has none to type").toBeNull();
+  });
+
+  it("hands this device's sign-in to the app's recorder with Auth's time and the one before, and opens the account whether the recorder fails or there is none", async () => {
+    const recorded: unknown[] = [];
+    parts.login = async (id, login) => void recorded.push([id, login]);
+    await session().signIn(A.email, A.password);
+    await session().signIn(A.email, A.password);
+    const id = await deviceId(harnessKv);
+    expect(recorded).toEqual([
+      [id, { at: "2026-09-26T09:00:00.000Z", previous: null, device: "iPhone" }],
+      [id, { at: "2026-09-26T09:00:00.000Z", previous: "2026-09-26T09:00:00.000Z", device: "iPhone" }],
+    ]);
+
+    useSession.setState({ userId: null });
+    parts.login = async () => {
+      throw new Error("disk full");
+    };
+    expect(await session().signIn(A.email, A.password)).toBeNull();
+    expect(session().userId).toBe(A.id);
+
+    useSession.setState({ userId: null });
+    parts.login = null;
+    expect(await session().signIn(A.email, A.password)).toBeNull();
+    expect(session().userId).toBe(A.id);
+    expect(recorded).toHaveLength(2);
   });
 
   it("names a wrong password in Turkish", async () => {
@@ -488,6 +533,17 @@ describe("opening the app", () => {
     expect(readNotes()).toEqual(["Ev"]);
   });
 
+  it("adopts the local account's unsent rows only where rows name no owner", async () => {
+    await keep("Ev");
+    for (const [column, adopted] of [[null, true], ["user_id", false]] as const) {
+      parts.ownerColumn = column;
+      device.stored.set(OWNER, LOCAL_USER_ID);
+      useSession.setState({ userId: null });
+      expect(await session().signIn(B.email, B.password), String(column)).toBe(adopted ? null : tr.auth.errOtherAccountPending);
+      expect([readNotes(), device.stored.get(OWNER)]).toEqual([["Ev"], adopted ? B.id : LOCAL_USER_ID]);
+    }
+  });
+
   it("runs on the device as one local account when the build has no Supabase, marked as its own", async () => {
     cloud.configured = false;
     await session().bootstrap();
@@ -548,6 +604,25 @@ describe("opening the app", () => {
     expect(parts.rowsAtErase, "before them: nothing is awaited between emptied tables and the sign-out").toEqual([1]);
     expect(await session().signIn(B.email, B.password)).toBeNull();
     expect(parts.calls, "the next account's switch forgets them").toEqual(["erase", "forget", "erase"]);
+  });
+
+  it("names no owner for a session that ends on a device that never had one", async () => {
+    await session().bootstrap();
+    for (const listener of cloud.listeners) listener("SIGNED_OUT");
+    await vi.waitFor(() => expect(parts.owners).toEqual([""]));
+    await vi.waitFor(() => expect(parts.calls).toEqual(["erase"]));
+  });
+
+  it("leaves an account opened while the cleanup stopped sync alone", async () => {
+    await session().bootstrap();
+    await session().signIn(A.email, A.password);
+    await keep("Market");
+    sent();
+    sync.onStop = () => useSession.setState({ userId: B.id });
+    for (const listener of cloud.listeners) listener("SIGNED_OUT");
+    await settle();
+    expect(session().userId).toBe(B.id);
+    expect([notes(), device.stored.has(LAST_USER), device.cancelled, parts.calls], "nothing of the account opened meanwhile was closed or emptied").toEqual([1, true, 0, []]);
   });
 
   it("runs one cleanup for events that come together, and opens a sign-in made meanwhile only after it", async () => {
@@ -630,6 +705,9 @@ describe("creating an account", () => {
     expect(cloud.users.map((user) => user.email)).not.toContain("d@ev.com");
     cloud.signUpError = { message: "User already registered" };
     expect(await session().signUp(A.email, "yeni-parola1")).toEqual({ status: "error", message: tr.auth.errUserExists });
+    cloud.signUpError = null;
+    cloud.noUser = true;
+    expect(await session().signUp("e@ev.com", "yeni-parola1"), "no error and nobody is no sign-up").toEqual({ status: "error", message: tr.auth.errGeneric });
   });
 
   it("opens the account with the code the e-mail carries, telling a refused code from a dropped connection", async () => {
@@ -645,6 +723,10 @@ describe("creating an account", () => {
     expect(await session().confirmSignUp("c@ev.com", "123456"), "a code asked for too soon is no wrong code").toBe(tr.auth.errRateLimit);
     expect(session().userId).toBeNull();
     cloud.verifyError = null;
+    cloud.noUser = true;
+    expect(await session().confirmSignUp("c@ev.com", "123456"), "no error and nobody is no account").toBe(tr.auth.errGeneric);
+    expect(session().userId).toBeNull();
+    cloud.noUser = false;
     expect(await session().confirmSignUp(" c@ev.com ", "123456")).toBeNull();
     expect(cloud.calls.at(-1), "a reset code is no sign-up code").toBe("verifyOtp:c@ev.com:123456:signup");
     expect(session()).toMatchObject({ userId: "u-c@ev.com", email: "c@ev.com", previousLoginAt: null, operation: null });
@@ -728,6 +810,12 @@ describe("signing out", () => {
     sent();
     expect(await session().signIn(B.email, B.password)).toBe(tr.auth.errWorkspaceReset);
     expect(device.stored.get(OWNER)).toBe(A.id);
+
+    // With no account open and no Supabase, the forced emptying is refused alike and has no sync to restart.
+    cloud.configured = false;
+    sync.calls.length = 0;
+    expect(await session().signOut({ force: true })).toBe(tr.auth.errWorkspaceReset);
+    expect([notes(), sync.calls]).toEqual([1, ["stop"]]);
   });
 });
 
@@ -971,6 +1059,11 @@ describe("checking the password again", () => {
     await session().signIn(A.email, A.password);
     useSession.setState({ email: null });
     expect(await session().verifyPassword(A.password)).toBeNull();
+    expect(session().email).toBe(A.email);
+
+    useSession.setState({ email: null });
+    cloud.session = null;
+    expect(await session().verifyPassword(A.password), "the device's own record of the address, Auth having no session to ask").toBeNull();
     expect(session().email).toBe(A.email);
   });
 

@@ -191,6 +191,10 @@ describe("a backup", () => {
     const tables = await movedTo({ ...backup, account: OTHER, tables: { products: [product], product_tags: [{ id: "01900000-0000-7000-8000-0000000000d2", created_at: "x", updated_at: "x", tombstone_version: 0, cabinet_id: OTHER, product_id: product.id, tag_id: "t" }] } }, ME);
     expect(tables.products?.[0]).toMatchObject({ id: product.id, cabinet_id: ME });
     expect(tables.product_tags?.[0]).toMatchObject({ id: "01900000-0000-7000-8000-0000000000d2", product_id: product.id });
+    const pkg = "01900000-0000-7000-8000-0000000000d3";
+    const doc = "01900000-0000-7000-8000-0000000000d4";
+    const link = { id: await deterministicId(naturalKeys.documentLink(doc, pkg)), created_at: "x", updated_at: "x", tombstone_version: 0, cabinet_id: OTHER, document_id: doc, product_id: null, package_id: pkg };
+    expect((await movedTo({ ...backup, account: OTHER, tables: { document_links: [link] } }, ME)).document_links?.[0], "a box's document link keeps its key").toMatchObject({ id: link.id, package_id: pkg });
     const moved = { ...product, id: await deterministicId(naturalKeys.product(OTHER, GTIN)), cabinet_id: HOME };
     expect((await movedTo({ ...backup, account: OTHER, tables: { products: [moved] } }, ME)).products?.[0], "a household's product keeps its id, whatever it was made of, and gains no column").toStrictEqual(moved);
     const unproven = { ...product, id: await deterministicId(naturalKeys.product(OTHER, null as never)), gtin: null };
@@ -679,13 +683,21 @@ describe("a refused backup", () => {
     }
   });
 
-  it("is refused past 100,000 rows in all, and read at exactly 100,000", () => {
+  it("is refused past 100,000 rows in all, and read at exactly 100,000, and not written past it", async () => {
     const rows = (from: number, length: number) =>
       Array.from({ length }, (_, at) => ({ id: `01900000-0000-7000-8000-${(from + at).toString(16).padStart(12, "0")}`, created_at: "", updated_at: "2026", cabinet_id: ME, name: "a" }));
     const text = (places: number, tags: number) => file({ locations: rows(0, places), tags: rows(places, tags) });
     expect(readBackup(text(60_000, 40_000)).tables.tags).toHaveLength(40_000);
     expect(() => readBackup(text(60_000, 40_001))).toThrow("15 MB");
     expect(() => readBackup(text(100_001, 0))).toThrow("15 MB");
+    harness.db!.exec(`INSERT INTO locations (id, created_at, updated_at, cabinet_id, name)
+      WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 100001)
+      SELECT printf('01900000-0000-7000-8000-%012x', i), 'x', '2026-01-01T00:00:00.000Z', '${ME}', 'a' FROM n`);
+    // The same refusal as the file's size, so only what it stops reading tells them apart.
+    const prepared = vi.spyOn(harness.db!, "prepare");
+    await expect(buildBackupText(ME)).rejects.toThrow("15 MB");
+    expect(prepared.mock.calls.some(([sql]) => sql.includes("FROM tags")), "the table after the one that passed the limit is not read").toBe(false);
+    prepared.mockRestore();
   });
 });
 

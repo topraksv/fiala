@@ -144,6 +144,8 @@ describe("the push under an app's rules", () => {
       row(5, { kind: "d", user_id: "them" }),
       row(6, { kind: "e", rate: "abc" }),
       row(7, { kind: "f", rate: " " }),
+      { ...row(8, {}), kind: undefined },
+      row(9, { kind: "g", tombstone_version: -1 }),
     );
     const reasons = await pushTable(supabase, PARENTS, "me", ceiling, sessionEpoch.start("me"));
     expect([...reasons].sort()).toEqual(["invalid_row", "wrong_user"]);
@@ -157,6 +159,8 @@ describe("the push under an app's rules", () => {
       { row_id: id(5), reason: "wrong_user" },
       { row_id: id(6), reason: "invalid_row" },
       { row_id: id(7), reason: "invalid_row" },
+      { row_id: id(8), reason: "invalid_row" },
+      { row_id: id(9), reason: "invalid_row" },
     ]);
     expect(all("SELECT id, rate, doc FROM parents ORDER BY id"), "the answer stored as text").toEqual([
       { id: id(1), rate: "1.5", doc: '{"a":1}' },
@@ -265,6 +269,8 @@ describe("the pull under an app's rules", () => {
     await expect(pull()).rejects.toThrow("pull parents: another owner's row");
     cloud.put("parents", { id: id(1), kind: "bad-pull" });
     await expect(pull()).rejects.toThrow("pull parents: invalid server data");
+    cloud.put("parents", { id: id(1), kind: "a", deleted_at: 5 });
+    await expect(pull(), "a timestamp that is not text").rejects.toThrow("pull parents: invalid server timestamp");
     cloud.put("parents", { id: id(1), kind: "a" });
     harness.db!.prepare("INSERT INTO parents (id, created_at, updated_at, user_id, kind) VALUES (?, ?, ?, 'them', 'a')").run(id(1), AT, AT);
     await expect(pull()).rejects.toThrow("pull parents: local ownership conflict");

@@ -21,12 +21,13 @@ export default defineConfig({
       exclude: ["src/data/hooks.ts", "src/kit/sync/supabase.ts", ...COVERAGE_EXEMPT],
       reportsDirectory: "coverage",
       reporter: ["text", "json-summary"],
+      // Every gated file at 100% (D4): a new branch fails until a test drives it or it is deleted.
       thresholds: {
         perFile: true,
-        branches: 90,
+        branches: 100,
         functions: 100,
-        lines: 95,
-        statements: 90,
+        lines: 100,
+        statements: 100,
       },
     },
   },

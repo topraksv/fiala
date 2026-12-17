@@ -148,6 +148,7 @@ describe("asking for pharmacies", () => {
     );
     expect(pharmaciesShown(list, "", { lat: 41, lon: 29 }).map((each) => each.id)).toEqual(["b", "c", "a"]);
     expect(pharmaciesShown(list, "", null).map((each) => each.id), "by name, Turkish order, a nameless one first").toEqual(["c", "b", "a"]);
+    expect(pharmaciesShown([...list].reverse(), "", null).map((each) => each.id), "whichever it is compared with").toEqual(["c", "b", "a"]);
     expect(pharmaciesShown(list, "MODA", null).map((each) => each.id)).toEqual(["c", "b"]);
     expect(pharmaciesShown(list, "moda çınar", null).map((each) => each.id)).toEqual(["b"]);
     expect(pharmaciesShown(list, "moda  çınar ", null).map((each) => each.id), "spaces around the words").toEqual(["b"]);

@@ -310,6 +310,14 @@ describe("what the server will not take", () => {
       expect(await sync()).toBe(true);
       expect(await valueOf("greeting")).toBe("merhaba");
     });
+    // An answer with no rows at all names no head, so no table is skipped.
+    const real = cloud.client();
+    harness.cloud = { client: () => ({ ...real, rpc: (name: string, args?: Record<string, unknown>) => (name === "sync_cursors" ? { abortSignal: async () => ({ data: null, error: null }) } : real.rpc(name, args)) }) };
+    await on("B", async () => {
+      cloud.requests.length = 0;
+      expect(await sync()).toBe(true);
+      expect(cloud.requests).toContain("select settings");
+    });
   });
 
   it("fails the sync, and keeps its place, when a table's pull fails", async () => {
@@ -318,6 +326,13 @@ describe("what the server will not take", () => {
       cloud.failOn.set("select settings", { message: "connection reset", code: "08006" });
       expect(await sync()).toBe(false);
       expect(useSyncStatus.getState()).toMatchObject({ state: "error", error: tr.sync.errGeneric });
+      expect(await sync()).toBe(true);
+    });
+    await on("A", async () => {
+      // The pull skips what has not moved, so this session's one request for memberships is the sweep's.
+      cloud.failOn.set("select cabinet_members", { message: "Failed to fetch" });
+      expect(await sync(), "a membership sweep that fails fails the sync").toBe(false);
+      expect(useSyncStatus.getState(), "with the server's own words, not a read of its empty answer").toMatchObject({ state: "error", error: tr.sync.errNetwork });
       expect(await sync()).toBe(true);
     });
   });
@@ -704,6 +719,8 @@ describe("an invitation into a household (F2.2)", () => {
       const link = (await createInvite(HOUSE, "viewer", "Can", sync)) as { token: string };
       expect(await cancelInvites(HOUSE)).toEqual({ cancelled: 1 });
       expect(await peekInvite(link.token), "taken back, it leads nowhere").toBeNull();
+      cloud.failures.push({ message: "boom", code: "XX000" });
+      expect(await peekInvite(link.token), "a refusal is said, not read as a link that leads nowhere").toEqual({ refused: tr.sharing.errGeneric });
       cloud.failures.push({ message: "TypeError: Failed to fetch" }, { message: "boom", code: "XX000" });
       expect(await cancelInvites(HOUSE)).toEqual({ refused: tr.sync.errNetwork });
       expect(await cancelInvites(HOUSE)).toEqual({ refused: tr.sharing.errGeneric });

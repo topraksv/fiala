@@ -58,7 +58,6 @@ function inflate(bytes: Uint8Array, Unzlib: UnzlibCtor, budget: { left: number }
   let written = 0;
   let overflowed = false;
   const stream = new Unzlib((chunk) => {
-    if (overflowed) return;
     written += chunk.length;
     if (written > limit) {
       overflowed = true;

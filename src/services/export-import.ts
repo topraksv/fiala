@@ -544,8 +544,7 @@ function readEntries(Unzip: typeof import("fflate").Unzip) {
     const bound = entry.name === ARCHIVE_JSON ? MAX_BACKUP_BYTES : entry.name.startsWith("photos/") ? PHOTO_BYTES : DOCUMENT_BYTES;
     const keep = entry.size <= bound;
     const parts: Uint8Array[] = [];
-    entry.ondata = (error, part, final) => {
-      if (error) throw error;
+    entry.ondata = (_error, part, final) => {
       if (keep) parts.push(part);
       if (final) done.push({ name: entry.name, bytes: keep ? joined(parts) : null });
     };

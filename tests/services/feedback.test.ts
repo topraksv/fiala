@@ -6,10 +6,17 @@ const cloud = {
   answer: null as null | { context: { status: number } },
   thrown: false,
   sent: [] as unknown[],
+  config: { version: "1.0.0" } as { version: string } | null,
 };
 
 vi.mock("react-native", () => ({ Platform: { OS: "ios" } }));
-vi.mock("expo-constants", () => ({ default: { expoConfig: { version: "1.0.0" } } }));
+vi.mock("expo-constants", () => ({
+  default: {
+    get expoConfig() {
+      return cloud.config;
+    },
+  },
+}));
 vi.mock("../../src/kit/sync/supabase", () => ({
   getSupabase: () =>
     cloud.configured
@@ -30,7 +37,7 @@ const { sendFeedback } = await import("../../src/kit/services/feedback");
 
 const report = { category: "functional" as const, message: "  Süt işaretlenmiyor  ", images: ["data:image/jpeg;base64,QUJD"] };
 
-beforeEach(() => Object.assign(cloud, { configured: true, session: true, answer: null, thrown: false, sent: [] }));
+beforeEach(() => Object.assign(cloud, { configured: true, session: true, answer: null, thrown: false, sent: [], config: { version: "1.0.0" } }));
 
 describe("sending a report", () => {
   it("posts the trimmed message, the device and each screenshot's base64 alone", async () => {
@@ -44,6 +51,9 @@ describe("sending a report", () => {
         images: [{ mimeType: "image/jpeg", filename: "ekran-goruntusu-1.jpg", base64: "QUJD" }],
       },
     ]);
+    cloud.config = null;
+    expect(await sendFeedback(report), "a build with no app config still reports").toBe("sent");
+    expect(cloud.sent.at(-1)).toMatchObject({ appVersion: "bilinmiyor" });
   });
 
   it("tells apart what a person can act on", async () => {

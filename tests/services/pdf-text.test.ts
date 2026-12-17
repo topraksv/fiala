@@ -112,7 +112,7 @@ describe("reading the fonts a statement's text is set in", () => {
       6: toUnicode({ "0001": "M" }),
       7: glyphFont(8),
       // A range may list its letters; a malformed entry, an empty one or a range backwards or of two letters maps nothing.
-      8: ["", "begincmap beginbfchar\n<0001> <005A>\n< > <0041>\n<0002> <>\nendbfchar beginbfchar endbfchar\nbeginbfrange\n<0003> <0004> [<0058> <0059>]\n<0009> <0001> <0041>\n<0005> <0006> <00410042>\nendbfrange"],
+      8: ["", "begincmap beginbfchar\n<0001> <005A>\n< > <0041>\n<0002> <>\nendbfchar beginbfchar endbfchar\nbeginbfrange\n<0003> <0004> [<0058> <0059>]\n<000A> <000B> []\n<0009> <0001> <0041>\n<0005> <0006> <00410042>\nendbfrange"],
     }));
     expect(result).toEqual({ ok: true, text: "MZXY", pageCount: 1 });
   });
@@ -122,13 +122,36 @@ describe("reading the fonts a statement's text is set in", () => {
       1: CATALOG,
       2: "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
       3: "<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources << /Font 9 0 R >> >>",
-      4: ["", "BT /F1 10 Tf 40 800 Td <0001> Tj /F2 10 Tf (PLAIN) Tj <41> Tj ET"],
+      4: ["", "BT /F1 10 Tf 40 800 Td <0001> Tj /F2 10 Tf (PLAIN) Tj <41> Tj <42 0A 01 43> Tj ET"],
       5: glyphFont(6),
       6: toUnicode({ "0001": "M" }),
       7: "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
       9: "<< /F1 5 0 R /F2 7 0 R >>",
     }));
-    expect(result).toEqual({ ok: true, text: "MPLAINA", pageCount: 1 });
+    // A control code in a hex string is no character anyone printed, a line feed is.
+    expect(result).toEqual({ ok: true, text: "MPLAINAB\nC", pageCount: 1 });
+    // A font dictionary no object holds names no font, and the page's text is read as it is written.
+    const missing = await extractPdfText(pdfOf({
+      1: CATALOG,
+      2: "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+      3: "<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources << /Font 99 0 R >> >>",
+      4: ["", "BT 40 800 Td (PLAIN) Tj ET"],
+    }));
+    expect(missing).toEqual({ ok: true, text: "PLAIN", pageCount: 1 });
+  });
+
+  it("keeps the first map a CMap gives its codes once it holds as many entries as it may", async () => {
+    const pairs = Array.from({ length: 65_536 }, (_, code) => `<${code.toString(16).padStart(4, "0")}> <${code === 0xffff ? "0042" : "0041"}>`);
+    const result = await extractPdfText(pdfOf({
+      1: CATALOG,
+      2: "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+      3: page(4, "/F1 5 0 R"),
+      4: ["", "BT /F1 10 Tf 40 800 Td <0001FFFF> Tj ET"],
+      5: glyphFont(6),
+      // The pair after the last that fits would map <0001> to Z.
+      6: ["", `begincmap\nbeginbfchar\n${pairs.join("\n")}\n<0001> <005A>\nendbfchar\nendcmap`],
+    }));
+    expect(result).toEqual({ ok: true, text: "AB", pageCount: 1 });
   });
 
   it("refuses a glyph font that ships no map instead of guessing its letters", async () => {
@@ -144,7 +167,16 @@ describe("reading the fonts a statement's text is set in", () => {
     expect(result).toEqual({ ok: false, reason: "unmapped_font" });
   });
 
-  it("refuses a Type3 font whose glyph names are not its codes", async () => {
+  it("refuses a Type3 font whose glyph names are not its codes, or that names none", async () => {
+    const nameless = await extractPdfText(pdfOf({
+      1: CATALOG,
+      2: "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+      3: page(4, "/C1 5 0 R"),
+      4: ["", "BT /C1 10 Tf 40 800 Td (\\301\\302) Tj ET"],
+      5: "<< /Type /Font /Subtype /Type3 /CharProcs << /g1 6 0 R >> /Encoding << /Type /Encoding >> >>",
+      6: glyph(["#"]),
+    }));
+    expect(nameless).toEqual({ ok: false, reason: "unmapped_font" });
     const result = await extractPdfText(pdfOf({
       1: CATALOG,
       2: "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
@@ -165,36 +197,55 @@ describe("reading the fonts a statement's text is set in", () => {
     const I = ["#.", "..", "#.", "#.", "#."];
     const S = ["###", "#..", "###", "..#", "###"];
     const A = [".#.", "#.#", "###", "#.#"];
-    const afpFont = (codes: Record<number, number>) => {
+    /** `bare` states no first code and no matrix, as a font may leave them out; `unwidthed` states no advances. */
+    const afpFont = (codes: Record<number, number>, how: "full" | "bare" | "unwidthed" = "full") => {
       const names = Object.entries(codes).map(([code, object]) => `/C${Number(code).toString(16)} ${object} 0 R`).join(" ");
       const differences = Object.keys(codes).map((code) => `${code} /C${Number(code).toString(16)}`).join(" ");
-      return `<< /Type /Font /Subtype /Type3 /FontMatrix [1 0 0 1 0 0] /FirstChar 0 /Widths [${Array(256).fill(1).join(" ")}] /CharProcs << ${names} >> /Encoding << /Differences [ ${differences} ] >> >>`;
+      const placed = how === "bare" ? "" : "/FontMatrix [1 0 0 1 0 0] /FirstChar 0 ";
+      const widths = how === "unwidthed" ? "" : `/Widths [${Array(256).fill(1).join(" ")}] `;
+      return `<< /Type /Font /Subtype /Type3 ${placed}${widths}/CharProcs << ${names} >> /Encoding << /Differences [ ${differences} ] >> >>`;
     };
-    const read = (content: string) => extractPdfText(pdfOf({
+    /** A glyph drawn with no `/D [1 0]`, so its set bits are the ink: one pixel, whose bit is 0. */
+    const inverted: [string, string] = ["", "1 0 0 0 1 1 d1 q BI /W 1 /H 1 /BPC 1 /IM true ID \u0000 EI Q"];
+    const read = (content: string, how: "full" | "bare" | "unwidthed" = "full") => extractPdfText(pdfOf({
       1: CATALOG,
       2: "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
       3: page(4, "/F1 5 0 R /F2 6 0 R"),
       4: ["", content],
-      5: afpFont({ 0x89: 10, 0xa2: 11, 0xc1: 12, 0xf1: 13, 0x4b: 13 }),
-      6: afpFont({ 0xa6: 14, 0xa7: 15 }),
+      5: afpFont({ 0x89: 10, 0xa2: 11, 0xc1: 12, 0xf1: 13, 0x4b: 13 }, how),
+      6: afpFont({ 0xa6: 14, 0xa7: 15, 0xa8: 16, 0xa9: 17, 0xaa: 18, 0xab: 19 }, how),
       10: glyph(I),
       11: glyph(S),
       12: glyph(A),
       13: glyph(["#"]),
       14: glyph([...S, "...", ".#."]),
       15: glyph(I.slice(2)),
+      16: inverted,
+      // No drawing a reader can take: no image, one far too large to read, and one with no ink.
+      17: ["", "30 0 -2 -7 28 31 d1 q Q"],
+      18: ["", "0 0 0 0 300 300 d1 q BI /W 300 /H 300 /BPC 1 /IM true /D [1 0] ID  EI Q"],
+      19: glyph(["."]),
     }));
     const run = (font: string, x: number, y: number, codes: string) => `/${font} 2 Tf 100 Tz 1 0 0 1 0 0 Tm ${x} ${y} Td [(${codes})] TJ`;
 
     it("reads rows top to bottom and left to right, whatever order the page drew them in", async () => {
       // "is" is two units wide at size 2, so the run at 14 follows it with no gap; 60 is a column away.
-      const result = await read(`BT ${run("F1", 10, 700, "\\301")} ${run("F1", 10, 720, "\\211\\242")} ${run("F1", 14, 720, "\\301")} ${run("F1", 60, 720, "\\361\\113")} ET`);
-      expect(result).toEqual({ ok: true, text: "isA 1.\nA", pageCount: 1 });
+      const content = `BT ${run("F1", 10, 700, "\\301")} ${run("F1", 10, 720, "\\211\\242")} ${run("F1", 14, 720, "\\301")} ${run("F1", 60, 720, "\\361\\113")} ET`;
+      expect(await read(content)).toEqual({ ok: true, text: "isA 1.\nA", pageCount: 1 });
+      expect(await read(content, "bare"), "a font that states no first code or matrix starts at 0 and scales by 1").toEqual({ ok: true, text: "isA 1.\nA", pageCount: 1 });
+      // With no advances the pen never moves, so the run at 14 is a gap of 4 from the end of "is".
+      expect(await read(content, "unwidthed")).toEqual({ ok: true, text: "is A 1.\nA", pageCount: 1 });
     });
 
     it("recognises the Turkish letters a supplement font draws as a base letter with marks", async () => {
       const result = await read(`BT ${run("F1", 10, 720, "\\211")} ${run("F2", 11, 720, "\\246\\247")} ${run("F1", 13, 720, "\\242")} ET`);
       expect(result).toEqual({ ok: true, text: "işıs", pageCount: 1 });
+    });
+
+    it("shows a glyph the supplement draws but no letter is known for as the replacement character, and one it cannot read as nothing", async () => {
+      // Codes a8..ab: a lone ink pixel, no image, an image too large to read, and a blank one.
+      const result = await read(`BT ${run("F1", 10, 720, "\\211")} ${run("F2", 11, 720, "\\246\\250\\251\\252\\253")} ET`);
+      expect(result).toEqual({ ok: true, text: "iş\uFFFD", pageCount: 1 });
     });
   });
 
@@ -273,6 +324,7 @@ describe("reading the fonts a statement's text is set in", () => {
       16: toUnicode({ "0001": "Z" }),
       17: "<< /Type /Page /Parent 11 0 R /Contents 4 0 R >>",
       18: "<< /Type /Page /Parent 11 0 R /Contents 99 0 R >>",
+      19: "<< /Type /Page /Parent 11 0 R >>",
     }));
     expect(result.ok && result.text.split("\n").filter(Boolean)).toEqual(["M", "G", "Z", "Z"]);
   });
@@ -280,13 +332,28 @@ describe("reading the fonts a statement's text is set in", () => {
   /** Each gap is 2.9 or 3.1 units, either side of a space: an advance read wrong by any amount moves one across. */
   describe("text placed by position", () => {
     const read = async (fonts: Record<number, string | [string, string]>, content: string) => {
-      const result = await extractPdfText(pdfOf({ 1: CATALOG, 2: "<< /Type /Pages /Kids [3 0 R] /Count 1 >>", 3: page(4, "/F1 5 0 R /F2 8 0 R"), 4: ["", content], ...fonts }));
+      const result = await extractPdfText(pdfOf({ 1: CATALOG, 2: "<< /Type /Pages /Kids [3 0 R] /Count 1 >>", 3: page(4, "/F1 5 0 R /F2 8 0 R /F3 11 0 R"), 4: ["", content], ...fonts }));
       return result.ok ? result.text : result.reason;
     };
 
     it("advances by a simple font's widths from its first code, and moves the line by Td and TD", async () => {
       const font = { 5: "<< /Type /Font /Subtype /TrueType /FirstChar 65 /Widths 9 0 R >>", 9: "[500 1000]" };
       expect(await read(font, "BT /F1 10 Tf 0 700 Td (AB) Tj 17.9 0 Td (A) Tj 8.1 0 Td (B) Tj 0 -20 TD (A) Tj ET")).toBe("ABA B\nA");
+    });
+
+    it("advances by a simple font's widths from code 0 when it names no first code, and by none when its list never closes", async () => {
+      const widths = Array.from({ length: 66 }, (_, index) => (index === 65 ? 1000 : 0)).join(" ");
+      const font = `<< /Type /Font /Subtype /TrueType /Widths [${widths}] >>`;
+      expect(await read({ 5: font }, "BT /F1 10 Tf 0 700 Td (A) Tj 12.9 0 Td (B) Tj ET"), "A is 10 wide, so B follows it").toBe("AB");
+      expect(await read({ 5: font }, "BT /F1 10 Tf 0 700 Td (A) Tj 13.1 0 Td (B) Tj ET")).toBe("A B");
+      // Widths that never close are no widths: the page is read in stream order.
+      expect(await read({ 5: "<< /Type /Font /Subtype /TrueType /FirstChar 65 /Widths [500 1000 >>" }, "BT /F1 10 Tf 0 700 Td (A) Tj 0 -20 Td (B) Tj ET")).toBe("A\nB");
+    });
+
+    it("refuses a font a page selects that no resource names, and places a line by a Tm that gives only its position", async () => {
+      const font = { 5: "<< /Type /Font /Subtype /TrueType /FirstChar 65 /Widths 9 0 R >>", 9: "[500 1000]" };
+      expect(await read(font, "BT /F1 10 Tf 0 700 Td (A) Tj /F9 10 Tf (B) Tj ET")).toBe("unmapped_font");
+      expect(await read(font, "BT /F1 10 Tf 0 700 Td (A) Tj 8.1 700 Tm (B) Tj 13.1 0 Td (A) Tj ET"), "unscaled, B is 10 wide").toBe("A B A");
     });
 
     it("advances by a glyph font's /W, as a list and as a range, and by /DW or 1000 for a code it does not list", async () => {
@@ -296,8 +363,10 @@ describe("reading the fonts a statement's text is set in", () => {
         7: "<< /Type /Font /Subtype /CIDFontType2 /DW 250 /W [1 [500 1000] 3 4 2000] >>",
         8: "<< /Type /Font /Subtype /Type0 /Encoding /Identity-H /ToUnicode 6 0 R /DescendantFonts [10 0 R] >>",
         10: "<< /Type /Font /Subtype /CIDFontType2 /W [1 [500]] >>",
-      }, "BT /F1 10 Tf 0 700 Td <0001> Tj 8.1 0 Td <0002> Tj 12.9 0 Td <0003> Tj 23.1 0 Td <0004> Tj 22.9 0 Td <0009> Tj 5.6 0 Td <0001> Tj /F2 10 Tf 1 0 0 1 0 600 Tm <0002> Tj 12.9 0 Td <0001> Tj ET");
-      expect(result).toBe("A BC DE A\nBA");
+        // Its descendant is held by no object: every code is 1000 wide.
+        11: "<< /Type /Font /Subtype /Type0 /Encoding /Identity-H /ToUnicode 6 0 R /DescendantFonts [12 0 R] >>",
+      }, "BT /F1 10 Tf 0 700 Td <0001> Tj 8.1 0 Td <0002> Tj 12.9 0 Td <0003> Tj 23.1 0 Td <0004> Tj 22.9 0 Td <0009> Tj 5.6 0 Td <0001> Tj /F2 10 Tf 1 0 0 1 0 600 Tm <0002> Tj 12.9 0 Td <0001> Tj /F3 10 Tf 1 0 0 1 0 500 Tm <0001> Tj 12.9 0 Td <0002> Tj ET");
+      expect(result).toBe("A BC DE A\nBA\nAB");
     });
 
     it("adds Tc to every glyph and Tw to every space, scales by Tz, takes TJ's kerning off, and moves by Tm's scale", async () => {
@@ -326,6 +395,9 @@ describe("reading a PDF's text layer", () => {
     expect(result.ok && result.text).toContain("A (B) \\ C");
     const escaped = await extractPdfText(plainPdf("4 0 obj\n<< >>\nstream\nBT (1\\b2\\f3\\r4\\t5\\101\\nX) Tj ET\nendstream\nendobj\n"));
     expect(escaped.ok && escaped.text).toBe("1\b2\f3\r4 5A\nX");
+    // A string with no operator after it is still shown; a move along the line is a space, down it a new line.
+    const tail = await extractPdfText(plainPdf("4 0 obj\n<< >>\nstream\nBT (HEAD) Tj 50 0 Td (TAIL) Tj 0 -14 Td (LAST)\nendstream\nendobj\n"));
+    expect(tail.ok && tail.text).toBe("HEAD TAIL\nLAST");
   });
 });
 
@@ -356,6 +428,16 @@ describe("refusing what it cannot read, with a reason", () => {
     expect(await extractPdfText(makePdf(["GIZLENMIS"], { compress: false, filter: " /Filter /LZWDecode" }))).toEqual(NO_TEXT);
     // Nor is a stream that says deflate but is not, however short: an inflater can spin on it.
     for (const body of ["BT (X) Tj ET", ""]) expect(await extractPdfText(plainPdf(`4 0 obj\n<< /Filter /FlateDecode >>\nstream\n${body}\nendstream\nendobj\n`))).toEqual(NO_TEXT);
+  });
+
+  it("skips a stream that says deflate and is corrupt, one that never ends, and every one past the text it may keep", async () => {
+    const stream = (number: number, dictionary: string, body: string, end = "\nendstream\nendobj\n") => `${number} 0 obj\n<< ${dictionary} >>\nstream\n${body}${end}`;
+    const kept = stream(4, "", "BT (KEPT) Tj ET");
+    const corrupt = stream(5, "/Filter /FlateDecode", "\x78\x9c\xff\xff\xff\xff\xff\xff\xff\xff");
+    expect(await extractPdfText(plainPdf(corrupt + kept))).toEqual({ ok: true, text: "KEPT", pageCount: 1 });
+    expect(await extractPdfText(plainPdf(kept + stream(6, "", "BT (CUT) Tj ET", "")))).toEqual({ ok: true, text: "KEPT", pageCount: 1 });
+    const heavy = stream(7, "", `BT (CUT) Tj ET${" ".repeat(4_000_001)}`);
+    expect(await extractPdfText(plainPdf(kept + heavy + stream(8, "", "BT (LOST) Tj ET")))).toEqual({ ok: true, text: "KEPT", pageCount: 1 });
   });
 
   it("does not hang or throw on a truncated stream", async () => {
@@ -393,6 +475,7 @@ describe("refusing what it cannot read, with a reason", () => {
       const streams = Array.from({ length: 3_000 }, (_, i) => `${i + 10} 0 obj\n<< /Length 15 >>\nstream\nBT <0041> Tj ET\nendstream\nendobj\n`).join("");
       return plainPdf(`3 0 obj\n<< /Subtype /Type0 >>\nendobj\n4 0 obj\n<< /Length ${cmap.length} >>\nstream\n${cmap}\nendstream\nendobj\n${streams}`);
     }, { ok: true }],
+    ["an object stream that claims a hundred thousand and one objects", () => plainPdf(`9 0 obj\n<< /Type /ObjStm /N 100001 /First 4 >>\nstream\n1 0 \nendstream\nendobj\n5 0 obj\n<< >>\nstream\nBT (READ) Tj ET\nendstream\nendobj\n`), { ok: true, text: "READ" }],
     ["streams with no dictionary before them", () => plainPdf(`${MEGABYTE}\n${">>stream\nendstream\n".repeat(8_000)}`), NO_TEXT],
   ])("bounds the work of %s", async (_shape, build, expected) => {
     const bytes = build();
@@ -427,8 +510,10 @@ describe("refusing what it cannot read, with a reason", () => {
     for (const length of [`/Length ${own}`, `/Length  ${own}`]) {
       expect(await extractPdfText(stream(length)), length).toEqual({ ok: true, text: "REAL", pageCount: expect.any(Number) });
     }
-    const referenced = await extractPdfText(stream("/Length 9  0 R"));
-    expect(referenced.ok && referenced.text.split("\n")).toEqual(["REAL", "JUNK"]);
+    for (const unreadable of ["/Length 9  0 R", "/Length 99999999999999999999"]) {
+      const referenced = await extractPdfText(stream(unreadable));
+      expect(referenced.ok && referenced.text.split("\n"), unreadable).toEqual(["REAL", "JUNK"]);
+    }
   });
 
   it("bounds what a single stream may expand to", async () => {

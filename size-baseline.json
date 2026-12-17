@@ -1,8 +1,8 @@
 {
-  "src": 1012609,
-  "srcLines": 25256,
-  "tests": 644627,
-  "testsLines": 13852,
+  "src": 1012569,
+  "srcLines": 25254,
+  "tests": 665125,
+  "testsLines": 14259,
   "raised": [
     {
       "on": "2026-11-30",
@@ -457,6 +457,22 @@
       "tests": 644627,
       "testsLines": 13852,
       "reason": "T4/D13: the kit session test pins Auth's sign-in time, killing session.ts's last_sign_in_at mutant (kit 00bad90)"
+    },
+    {
+      "on": "2026-12-17",
+      "src": 1012569,
+      "srcLines": 25254,
+      "tests": 662635,
+      "testsLines": 14197,
+      "reason": "Coverage at 100% in every gated file (D4, D13): the kit's sync, auth and pdf tests and fiala's own export-import, guide and engine cases"
+    },
+    {
+      "on": "2026-12-17",
+      "src": 1012569,
+      "srcLines": 25254,
+      "tests": 665125,
+      "testsLines": 14259,
+      "reason": "Coverage at 100% in every gated file (D4, D13): the kit's sync, auth and pdf tests, now driving every arm of the shared sync engine, and the app's own cases"
     }
   ]
 }
