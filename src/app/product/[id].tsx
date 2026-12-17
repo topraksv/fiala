@@ -100,8 +100,8 @@ export default function ProductScreen() {
       maxLength,
       clearable: field !== "name",
     });
-    // A name is never emptied; any other field emptied is no longer known.
-    if (typed == null || (field === "name" && !typed.trim())) return;
+    // The prompt never confirms an empty name (not clearable); any other field emptied is no longer known.
+    if (typed == null) return;
     await attempt(() => editProduct(product.id, { [field]: typed.trim() || null }));
   };
 

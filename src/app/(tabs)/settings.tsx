@@ -24,7 +24,7 @@ import { partOfDay } from "../../kit/domain/dates";
 import { tr } from "../../i18n/tr";
 import { REMINDER_DEFAULTS, REMINDER_HOURS, readReminderPreferences, saveReminderHour, saveReminderMuted, saveReminderNames, type ReminderPreferences } from "../../services/reminder-preferences";
 import { REMINDER_GROUPS, type ReminderGroup } from "../../domain/reminders";
-import { disableReminders, enableReminders, remindersAvailable, replanReminders } from "../../kit/services/reminders";
+import { disableReminders, enableReminders, remindersAvailable, replanReminders, savePrivacy } from "../../kit/services/reminders";
 import { forgetPlace, readLocationOn, readPlace, saveLocationOn } from "../../services/guide";
 import { kv } from "../../kit/services/kv";
 import { isSupabaseConfigured } from "../../kit/sync/supabase";
@@ -106,6 +106,11 @@ function Reminders() {
   useEffect(() => void readReminderPreferences().then(setPreferences, () => setPreferences(REMINDER_DEFAULTS)), []);
   if (!preferences) return null;
   const { on, hour, muted } = preferences;
+  // A failure shows what is stored again.
+  const failed = () => {
+    void readReminderPreferences().then(setPreferences, () => {});
+    void appError(tr.errors.saveFailed);
+  };
   // Drawn at once, and put back to what the phone ended with: refused, or failed.
   const turn = (next: boolean) => {
     setPreferences({ ...preferences, on: next });
@@ -116,15 +121,12 @@ function Reminders() {
           void appError(tr.reminders.denied);
         }
       },
-      () => {
-        void readReminderPreferences().then(setPreferences, () => {});
-        void appError(tr.errors.saveFailed);
-      },
+      failed,
     );
   };
   const change = (next: Partial<ReminderPreferences>, save: Promise<void>) => {
     setPreferences({ ...preferences, ...next });
-    save.then(() => replanReminders(me)).catch(() => appError(tr.errors.saveFailed));
+    save.then(() => replanReminders(me)).catch(failed);
   };
   const mute = (group: ReminderGroup) => (said: boolean) => {
     const next = said ? muted.filter((each) => each !== group) : [...muted, group];
@@ -137,7 +139,7 @@ function Reminders() {
         <ToggleRow icon={Bell} title={tr.reminders.title} subtitle={tr.reminders.hint} value={on} onValueChange={turn} />
         {on ? (
           <>
-            <ToggleRow icon={EyeOff} title={tr.reminders.names} subtitle={tr.reminders.namesHint} value={preferences.names} onValueChange={(names) => change({ names }, saveReminderNames(names))} />
+            <ToggleRow icon={EyeOff} title={tr.reminders.names} subtitle={tr.reminders.namesHint} value={preferences.names} onValueChange={(names) => change({ names }, savePrivacy(!names, () => saveReminderNames(names)))} />
             {(Object.keys(REMINDER_GROUPS) as ReminderGroup[]).map((group) => (
               <ToggleRow key={group} title={tr.reminders.groups[group]} value={!muted.includes(group)} onValueChange={mute(group)} />
             ))}

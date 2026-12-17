@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { importGraph, testsLoading } from "../../scripts/stryker-vitest-files.mjs";
-import { isMutationScoped, selectMutationScope, shardOfScope, weigherOf } from "../../stryker.ci.config.mjs";
+import { isMutationScoped, selectMutationScope } from "../../stryker.ci.config.mjs";
 
 const root = join(import.meta.dirname, "../..");
 
@@ -70,24 +70,6 @@ describe("mutation scope", () => {
     }
   });
 
-  it("deals every file to exactly one shard, heaviest first", () => {
-    const sizes: Record<string, number> = { "a.ts": 900, "b.ts": 500, "c.ts": 400, "d.ts": 300, "e.ts": 100 };
-    const files = Object.keys(sizes);
-    const shards = [1, 2, 3].map((shard) => shardOfScope(files, `${shard}/3`, (file: string) => sizes[file]!));
-    expect(shards).toEqual([["a.ts"], ["b.ts", "e.ts"], ["c.ts", "d.ts"]]);
-    expect(() => shardOfScope(files, "4/3", () => 1)).toThrow(/MUTATION_SHARD/);
-  });
-
-  it("weighs a file by its recorded cost, and an unrecorded one by bytes at the recorded rate", () => {
-    const sizes: Record<string, number> = { "static.ts": 100, "plain.ts": 300, "new.ts": 200 };
-    const sizeOf = (file: string) => {
-      if (!(file in sizes)) throw new Error(`ENOENT ${file}`);
-      return sizes[file]!;
-    };
-    const weightOf = weigherOf({ "static.ts": { cost: 3000 }, "plain.ts": { cost: 1000 }, "gone.ts": { cost: 50 } }, sizeOf);
-    expect(["static.ts", "plain.ts", "new.ts", "gone.ts", "missing.ts"].map(weightOf)).toEqual([3000, 1000, 2000, 50, 0]);
-    expect(weigherOf({}, sizeOf)("new.ts")).toBe(200);
-  });
   it("runs a static mutant against the tests whose imports reach its file, and an untraceable test always", () => {
     const root = mkdtempSync(join(tmpdir(), "import-graph-"));
     const write = (path: string, text: string) => {

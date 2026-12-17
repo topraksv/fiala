@@ -10,10 +10,11 @@ export default defineConfig({
       // The layers that decide what a record means, what gets written and what
       // leaves the device (services). A
       // glob rather than a list: a new file there is gated the day it lands,
-      // with nobody having to remember to add it. Screens and tokens are not
-      // here — their rules are owned by contract tests, not by line counts.
-      // The write layer and its ids are named alone: the rest of `src/db`
-      // opens the native driver or imports `.sql`, which Vitest cannot load.
+      // with nobody having to remember to add it. Screens, tokens and the
+      // React and device bindings in `src/kit/ui` are not here: Playwright's
+      // flows and the contract tests own them (decision 87). The write layer
+      // and its ids are named alone: the rest of `src/db` opens the native
+      // driver or imports `.sql`, which Vitest cannot load.
       include: ["src/domain/**/*.ts", "src/services/**/*.ts", "src/kit/services/**/*.ts", "src/data/**/*.ts", "src/db/ids.ts", "src/auth/**/*.ts", "src/sync/**/*.ts", "src/kit/domain/**/*.ts", "src/kit/data/**/*.ts", "src/kit/db/mutations.ts", "src/kit/auth/**/*.ts", "src/kit/sync/**/*.ts", "src/parts/sync-parts.ts", "src/parts/write-parts.ts", "src/parts/reset-parts.ts"],
       // React's binding over the live stores: one hook call per store, and
       // what it would decide is `live-query.ts`, which is gated. `supabase.ts`
@@ -21,7 +22,7 @@ export default defineConfig({
       exclude: ["src/data/hooks.ts", "src/kit/sync/supabase.ts", ...COVERAGE_EXEMPT],
       reportsDirectory: "coverage",
       reporter: ["text", "json-summary"],
-      // Every gated file at 100% (D4): a new branch fails until a test drives it or it is deleted.
+      // Every gated file at 100% (decision 87): a new branch fails until a test drives it or it is deleted.
       thresholds: {
         perFile: true,
         branches: 100,

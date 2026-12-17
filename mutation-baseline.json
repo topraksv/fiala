@@ -362,23 +362,25 @@
     },
     "src/kit/services/reminders.native.ts": {
       "score": 100,
-      "killed": 98,
+      "killed": 102,
       "timeout": 0,
       "survived": 0,
       "noCoverage": 0,
-      "cost": 403,
-      "measuredOn": "4b8947c102c153f67f6b5b296dd2445815327f2a",
+      "cost": 1971,
+      "ms": 52867,
+      "measuredOn": "2502cb72bc7f7fa1c773ead438f6261e908d3f03",
       "measuredDate": "2026-12-17"
     },
     "src/kit/services/reminders.ts": {
       "score": 100,
-      "killed": 6,
+      "killed": 7,
       "timeout": 0,
       "survived": 0,
       "noCoverage": 0,
-      "cost": 60,
-      "measuredOn": "297cebee62be7ac63b914081f3d13890264bcb5a",
-      "measuredDate": "2026-12-11"
+      "cost": 821,
+      "ms": 18602,
+      "measuredOn": "2502cb72bc7f7fa1c773ead438f6261e908d3f03",
+      "measuredDate": "2026-12-17"
     },
     "src/kit/services/share.ts": {
       "score": 100,

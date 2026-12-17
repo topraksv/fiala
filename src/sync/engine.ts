@@ -1,15 +1,12 @@
 /**
- * The outbox engine (SPEC 3.1): push, then pull, one run at a time, last
- * writer wins on the server's clock, a delete generation over any clock. A
- * failure is shown in the status store and retried with backoff; a late
- * answer from a session that has ended is dropped by the epoch.
+ * Fiala's steps of a sync run (SPEC 3.1), given to the kit's scheduler
+ * (`src/kit/sync/scheduler.ts`) over its core (`src/kit/sync/engine.ts`); when
+ * a run happens, the merge and the outbox are theirs.
  *
- * Beyond that (`docs/ARCHITECTURE.md`): a personal row is keyed by its person
- * on the server, and a medicine row by its cabinet; a batch the server refuses
- * is sent row by row, so one bad row waits aside instead of stopping every
- * other; a row this device made afresh over a delete it never saw is added
- * again rather than lost; the pull reaches back a few seconds past its
- * cursor; and photos travel beside the rows, before the row naming one.
+ * Here (`docs/ARCHITECTURE.md`): the probe that says which tables moved; a
+ * cabinet shared with this person is fetched whole when they join it and
+ * dropped from the device when they leave it; the doses a pull replaced are
+ * settled; and a document is sent after the push, never inside it.
  */
 
 import type { SyncedTableName } from "../parts/schema";

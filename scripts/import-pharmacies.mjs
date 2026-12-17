@@ -29,7 +29,7 @@ const DAY = 864e5;
 const AGENT = "fiala-pharmacies (+https://github.com/topraksv/fiala)";
 const BATCH = 1000;
 /** 25,365 on 24.10.2026: fewer than this is a failed answer, not a week's change. */
-export const MIN_ROWS = 20_000;
+const MIN_ROWS = 20_000;
 
 const AREAS = (level, inside) => `[out:json][timeout:900];
 area["ISO3166-1"="TR"]["admin_level"="2"]->.tr;

@@ -23,6 +23,8 @@ export async function replanReminders(_me: string | null): Promise<void> {}
 
 export async function cancelReminders(): Promise<void> {}
 
+export const savePrivacy = (_hidden: boolean, save: () => Promise<void>): Promise<void> => save();
+
 export async function remindersAllowed(): Promise<boolean> {
   return false;
 }

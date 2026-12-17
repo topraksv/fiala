@@ -245,9 +245,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     # Divided across runners rather than given a longer limit: a release scope
-    # outruns one runner's 90 minutes. `stryker.ci.config.mjs` deals each shard
-    # its part by recorded cost; at six, Helix's whole scope ends with its
-    # heaviest file, which no further shard can split.
+    # outruns one runner's 90 minutes. Each shard's part is dealt by the time
+    # its files took when last recorded, test runs where a floor predates that
+    # (`weigherOf`).
     strategy:
       fail-fast: false
       matrix:

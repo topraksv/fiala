@@ -1,8 +1,8 @@
 {
-  "src": 1013177,
-  "srcLines": 25263,
-  "tests": 678563,
-  "testsLines": 14601,
+  "src": 1013331,
+  "srcLines": 25270,
+  "tests": 677478,
+  "testsLines": 14588,
   "raised": [
     {
       "on": "2026-11-30",
@@ -505,6 +505,14 @@
       "tests": 678563,
       "testsLines": 14601,
       "reason": "D13: a prompt clearing a held value confirms when emptied (clearable, fiala callers); a restored document link may name a product elsewhere (devil, fiala)"
+    },
+    {
+      "on": "2026-12-17",
+      "src": 1013331,
+      "srcLines": 25270,
+      "tests": 677478,
+      "testsLines": 14588,
+      "reason": "kit savePrivacy: hiding reminder text is saved through the reminder queue (round-2 experience fix), with its proving test"
     }
   ]
 }

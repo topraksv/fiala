@@ -73,7 +73,7 @@ vi.mock("../../src/parts/reminder-parts", () => ({
 }));
 
 const { APP, REMINDERS_KEY } = await import("../../src/parts/identity");
-const { cancelReminders, disableReminders, enableReminders, followReminderTaps, notifyNow, remindersAllowed, remindersAvailable, replanReminders } = await import("../../src/kit/services/reminders.native");
+const { cancelReminders, disableReminders, enableReminders, followReminderTaps, notifyNow, remindersAllowed, remindersAvailable, replanReminders, savePrivacy } = await import("../../src/kit/services/reminders.native");
 const { saveRemindersOn } = await import("../../src/kit/services/reminder-switch");
 const CHANNEL = `${APP}-reminders`;
 const CLEARED = ["cancel", "dismiss"];
@@ -172,6 +172,25 @@ describe("reminders on the phone", () => {
     expect(calls).toEqual(["cancel", ...Array(3).fill("date: Bugün — Market"), ...CLEARED]);
     expect(phone.stored.get(REMINDERS_KEY)).toBe("false");
   });
+
+  it("store a privacy choice in tap order behind a plan in flight, clearing first when it hides", async () => {
+    await enableReminders("me");
+    const stored: boolean[] = [];
+    const save = (shown: boolean) => async () => void stored.push(shown);
+    calls.length = 0;
+    phone.rings = 3;
+    const busy = replanReminders("me");
+    await Promise.all([busy, savePrivacy(true, save(false)), savePrivacy(false, save(true))]);
+    expect(stored, "off then on ends on").toEqual([false, true]);
+    expect(calls).toEqual(["cancel", ...Array(3).fill("date: Bugün — Market"), ...CLEARED]);
+
+    calls.length = 0;
+    const refused = async () => {
+      throw new Error("SQLITE_FULL");
+    };
+    await expect(savePrivacy(true, refused)).rejects.toThrow("SQLITE_FULL");
+    expect(calls, "a refused save still cleared").toEqual(CLEARED);
+  });
 });
 
 describe("a notice said at once", () => {
@@ -232,6 +251,9 @@ describe("on the web", () => {
     const open = vi.fn();
     web.followReminderTaps(open)();
     expect(open).not.toHaveBeenCalled();
+    const save = vi.fn(async () => {});
+    await web.savePrivacy(true, save);
+    expect(save, "a choice is still stored").toHaveBeenCalledOnce();
     expect(calls).toEqual([]);
   });
 });

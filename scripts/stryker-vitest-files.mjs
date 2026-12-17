@@ -1,6 +1,3 @@
-// Stryker reruns a mutant by test name joined with spaces; Vitest 5 joins with " > ", so tests inside a describe match nothing and every mutant survives.
-// The id keeps the test's file before the `#`, so running the covering files whole can only kill more. Delete when upstream matches Vitest 5's names.
-//
 // A static mutant (module-level code, run once at import) has no per-test coverage, so Stryker runs every test for it: 787 of
 // one release's 11,368 mutants took 89% of its 135 minutes. Only a test whose import graph loads the mutated file can observe
 // it, so those test files run instead. Running fewer tests can only kill fewer mutants: a missed edge lowers a score and fails
@@ -80,14 +77,14 @@ function createRunner(injector) {
       staticTarget = null;
     }
   };
-  runner.run = ({ testIds = [], ...rest } = {}) => {
-    if (testIds.length > 0) return run({ ...rest, testFiles: [...new Set(testIds.map((id) => id.split("#")[0]))] });
-    if (staticTarget) {
+  runner.run = (options = {}) => {
+    const { testIds = [], ...rest } = options;
+    if (testIds.length === 0 && staticTarget) {
       graph ??= importGraph(process.cwd());
       const testFiles = testsLoading(graph, staticTarget);
       if (testFiles.length > 0) return run({ ...rest, testFiles });
     }
-    return run(rest);
+    return run(options);
   };
   return runner;
 }

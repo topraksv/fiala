@@ -8,7 +8,7 @@ export default {
   plugins: ["@stryker-mutator/vitest-runner", "./scripts/stryker-vitest-files.mjs"],
   testRunner: "vitest-files",
   coverageAnalysis: "perTest",
-  reporters: ["clear-text", "json"],
+  reporters: ["progress-append-only", "clear-text", "json"],
   jsonReporter: { fileName: "reports/mutation/mutation.json" },
   concurrency: 4,
   timeoutMS: 15_000,

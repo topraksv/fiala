@@ -344,6 +344,7 @@ function AskCheck({ box }: { box: CabinetBox }) {
   );
 }
 
+/** A box no longer at home, and for whoever may change it the way back. */
 function Left({ disposition, onBringBack }: { disposition: (typeof PACKAGE_DISPOSITIONS)[number]; onBringBack?: () => void }) {
   return (
     <Card>
@@ -381,7 +382,6 @@ function Remaining({ box, unit, onMove }: { box: CabinetBox; unit: string; onMov
   );
 }
 
-/** A box no longer at home, and for whoever may change it the way back. */
 function Leave({ onLeave }: { onLeave: (disposition: (typeof PACKAGE_DISPOSITIONS)[number]) => void }) {
   return (
     <>

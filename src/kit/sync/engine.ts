@@ -3,7 +3,7 @@
  * whole or row by row, a refused generation sent again at the server's, the
  * session checks and the epoch, and what waited aside sent once more by a new
  * version. Each member's `src/sync/engine.ts` holds its order of tables, its
- * pull and what membership means, and re-exports this.
+ * pull and what membership means, and imports this.
  */
 
 import { SYNCED_TABLES, type SyncedTableName, UNPULLED } from "../../parts/schema";

@@ -92,8 +92,6 @@
     "test:mutation": "stryker run && node scripts/check-mutation-ratchet.mjs",
     "test:mutation:ci": "stryker run stryker.ci.config.mjs && node scripts/check-mutation-ratchet.mjs",
     "mutation:record": "node scripts/check-mutation-ratchet.mjs --record",
-    "audit:unused": "npx --yes knip@6.32.0",
-    "audit:duplication": "npx --yes jscpd@5.0.16 src",
     "db:generate": "drizzle-kit generate"
   },
   "overrides": {
@@ -101,10 +99,6 @@
     "@expo/cli": {
       "zod": "^4.6.6"
     },
-    "xcode": {
-      "uuid": "^11.1.1"
-    },
-    "decode-uri-component": "^0.5.0",
     "esbuild": "^0.25.12",
     "typed-rest-client": {
       "qs": "6.16.1"

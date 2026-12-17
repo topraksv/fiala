@@ -69,6 +69,14 @@ export function cancelReminders(): Promise<void> {
   return queued(clear);
 }
 
+/** Queued, so taps land in order and after a plan in flight; hiding clears first, so a refused save shows nothing. */
+export function savePrivacy(hidden: boolean, save: () => Promise<void>): Promise<void> {
+  return queued(async () => {
+    if (hidden) await clear();
+    await save();
+  });
+}
+
 export async function remindersAllowed(): Promise<boolean> {
   return (await readRemindersOn()) && granted(await Notifications.getPermissionsAsync());
 }

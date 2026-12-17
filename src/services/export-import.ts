@@ -224,7 +224,7 @@ function checkNames(candidates: readonly Candidate[], tables: Backup["tables"], 
   }
 }
 
-export interface Restored {
+interface Restored {
   /** Rows written. */
   restored: number;
   /** Rows the device already holds as new or newer, or under another cabinet. */
@@ -445,7 +445,7 @@ export async function writeBackupArchive(me: string, put: (chunk: Uint8Array) =>
   return { missing };
 }
 
-export interface RestoredArchive extends Restored {
+interface RestoredArchive extends Restored {
   /** Files written to the device. */
   files: number;
   /** Entries no live row names, past their bound, or not the file their name says. */

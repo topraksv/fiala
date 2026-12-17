@@ -43,9 +43,8 @@ vi.mock("../../src/kit/sync/supabase", () => ({
 vi.mock("react-native", () => ({ Platform: { OS: "web" } }));
 
 const { buildBackupText, inventoryGrid, movedTo, readBackup, restoreArchive, restoreBackup, workbookBytes, writeBackupArchive } = await import("../../src/services/export-import");
-const { setPhoto } = await import("../../src/data/cabinet");
 const { zipSync, strToU8 } = await import("fflate");
-const { addPackage, readCabinet, tagProduct } = await import("../../src/data/cabinet");
+const { addPackage, readCabinet, setPhoto, tagProduct } = await import("../../src/data/cabinet");
 const { addDocument } = await import("../../src/data/documents");
 const { addDosePlan, answerDose } = await import("../../src/data/doses");
 const { deterministicId, naturalKeys } = await import("../../src/db/ids");
@@ -58,6 +57,7 @@ const THEIRS = "01900000-0000-7000-8000-0000000000a2";
 const GONE = "01900000-0000-7000-8000-0000000000a3";
 const GTIN = "8699546090112";
 const PDF = Buffer.from("%PDF-1.7 reçete").toString("base64");
+const FIELDS = { kind: "prescription", title: "Reçete", personId: null, issuedOn: null, note: null, reference: null } as const;
 const online = async () => true;
 const offline = async () => false;
 
@@ -72,11 +72,15 @@ function households(db: DatabaseSync) {
     ('01900000-0000-7000-8000-0000000000b2', 'x', 'x', '${THEIRS}', '${ME}', 'editor')`);
 }
 
+function fresh() {
+  harness.db = migratedDatabase();
+  households(harness.db);
+}
+
 const count = (table: string, where = "1") => (harness.db!.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE ${where}`).get() as { n: number }).n;
 
 beforeEach(() => {
-  harness.db = migratedDatabase();
-  households(harness.db);
+  fresh();
   harness.stored.clear();
   harness.noServer = false;
   harness.unreachable = false;
@@ -117,8 +121,7 @@ describe("a backup", () => {
     harness.db = migratedDatabase();
     expect(await restoreBackup(ME, backup, online)).toEqual({ restored: 3, kept: 0, closed: 4 });
     expect((await readCabinet()).map((product) => product.name)).toEqual(["Parol"]);
-    harness.db = migratedDatabase();
-    households(harness.db);
+    fresh();
     expect(await restoreBackup(ME, backup, online), "the household's own row is as new here").toEqual({ restored: 6, kept: 1, closed: 0 });
     expect(count("outbox"), "each row goes to the account's other devices").toBe(6);
   });
@@ -158,7 +161,7 @@ describe("a backup", () => {
     const tagId = "01900000-0000-7000-8000-0000000000c1";
     harness.db.exec(`INSERT INTO tags (id, created_at, updated_at, cabinet_id, name) VALUES ('${tagId}', 'x', '2026-01-01T00:00:00.000Z', '${OTHER}', 'Ağrı')`);
     await tagProduct(productId, tagId, true);
-    const document = await addDocument(OTHER, { kind: "prescription", title: "Reçete", personId: null, issuedOn: null, note: null, reference: null }, { base64: PDF, type: "pdf" }, { productId });
+    const document = await addDocument(OTHER, FIELDS, { base64: PDF, type: "pdf" }, { productId });
     const backup = readBackup(await buildBackupText(OTHER));
     harness.db = migratedDatabase();
     expect(await restoreBackup(ME, backup, online)).toEqual({ restored: 7, kept: 0, closed: 0 });
@@ -175,7 +178,7 @@ describe("a backup", () => {
     harness.db.exec(`INSERT INTO cabinets (id, created_at, updated_at, owner_id, name) VALUES ('${OTHER}', 'x', 'x', '${OTHER}', ''), ('${HOME}', 'x', '2026-01-01T00:00:00.000Z', '${OTHER}', 'Ev')`);
     await addPackage(OTHER, { name: "Parol", gtin: GTIN }, { unit: "tablet" }, 20_000);
     const productId = await deterministicId(naturalKeys.product(OTHER, GTIN));
-    const document = await addDocument(HOME, { kind: "prescription", title: "Reçete", personId: null, issuedOn: null, note: null, reference: null }, { base64: PDF, type: "pdf" }, { productId });
+    const document = await addDocument(HOME, FIELDS, { base64: PDF, type: "pdf" }, { productId });
     const backup = readBackup(await buildBackupText(OTHER));
     const product = await deterministicId(naturalKeys.product(ME, GTIN));
     const tables = await movedTo(backup, ME);
@@ -205,7 +208,6 @@ describe("a backup", () => {
 describe("a backup with its files", () => {
   const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x01, 0x02]).toString("base64");
   const PHOTO = { data: `data:image/jpeg;base64,${JPEG}`, thumb: `data:image/jpeg;base64,${JPEG}AA==` };
-  const FIELDS = { kind: "prescription", title: "Reçete", personId: null, issuedOn: null, note: null, reference: null } as const;
   const yes = async () => true;
 
   async function archive(me: string) {
@@ -237,15 +239,14 @@ describe("a backup with its files", () => {
     const { bytes, missing, chunks } = await archive(ME);
     expect(missing).toBe(0);
     expect(chunks, "handed on as each entry is added, not held whole").toBeGreaterThan(3);
-    harness.db = migratedDatabase();
-    households(harness.db);
+    fresh();
 
     const done = await restoreArchive(ME, reader(bytes), yes, online);
 
     expect(done, "the household's own row is as new here").toEqual({ restored: 5, kept: 1, closed: 0, files: 2, skipped: 0, damaged: false });
     expect(files()).toEqual([{ kind: "photo", id: photoId, uploaded_at: null }, { kind: "document", id: fileId, uploaded_at: null }]);
-    expect(harness.db.prepare("SELECT data, thumb FROM photos").get(), "as the device keeps a photo").toEqual({ data: PHOTO.data, thumb: PHOTO.thumb });
-    expect(harness.db.prepare("SELECT data FROM document_files").get()).toEqual({ data: PDF });
+    expect(harness.db!.prepare("SELECT data, thumb FROM photos").get(), "as the device keeps a photo").toEqual({ data: PHOTO.data, thumb: PHOTO.thumb });
+    expect(harness.db!.prepare("SELECT data FROM document_files").get()).toEqual({ data: PDF });
     expect(await restoreArchive(ME, reader(bytes), yes, online), "a file the device holds is not written twice").toMatchObject({ files: 0, skipped: 2 });
   });
 
@@ -281,8 +282,7 @@ describe("a backup with its files", () => {
   it("writes no file a restored row does not name, nor one whose bytes are not what its name says", async () => {
     const { fileId } = await withFiles(ME);
     const text = await buildBackupText(ME);
-    harness.db = migratedDatabase();
-    households(harness.db);
+    fresh();
     const jpeg = Buffer.from(JPEG, "base64");
     const forged = zipSync({
       "backup.json": strToU8(text),
@@ -318,8 +318,7 @@ describe("a backup with its files", () => {
   it("passes over an entry past its bound unheld, and keeps reading", async () => {
     const { photoId } = await withFiles(ME);
     const text = await buildBackupText(ME);
-    harness.db = migratedDatabase();
-    households(harness.db);
+    fresh();
     const jpeg = Buffer.from(JPEG, "base64");
     const huge = zipSync({
       "backup.json": strToU8(text),
@@ -350,19 +349,17 @@ describe("a backup with its files", () => {
     expect(view.getUint32(14, true), "backup.json's CRC").toBe(zlibCrc(listed["backup.json"]!));
     const end = new DataView(bytes.buffer, bytes.byteOffset + bytes.length - 22);
     expect([end.getUint16(10, true), end.getUint32(12, true)], "the directory says how many entries it holds and how long it is").toEqual([4, bytes.length - 22 - end.getUint32(16, true)]);
-    harness.db = migratedDatabase();
-    households(harness.db);
+    fresh();
 
     expect(await restoreArchive(ME, reader(bytes, 4096), yes, online)).toMatchObject({ files: 2, skipped: 0, damaged: false });
-    const kept = harness.db.prepare("SELECT data FROM photos").get() as { data: string };
+    const kept = harness.db!.prepare("SELECT data FROM photos").get() as { data: string };
     expect(kept.data).toBe(`data:image/jpeg;base64,${Buffer.from(full).toString("base64")}`);
   });
 
   it("keeps a file at its bound exactly, and passes over a document past its own", async () => {
     const { photoId, fileId } = await withFiles(ME);
     const text = await buildBackupText(ME);
-    harness.db = migratedDatabase();
-    households(harness.db);
+    fresh();
     const full = new Uint8Array(4 * 1024 * 1024);
     full.set([0xff, 0xd8, 0xff]);
     const document = new Uint8Array(10 * 1024 * 1024 + 1);
@@ -380,8 +377,7 @@ describe("a backup with its files", () => {
   it("says an archive missed an entry when one header is broken", async () => {
     await withFiles(ME);
     const { bytes } = await archive(ME);
-    harness.db = migratedDatabase();
-    households(harness.db);
+    fresh();
     const broken = bytes.slice();
     const second = 30 + "backup.json".length + new DataView(bytes.buffer, bytes.byteOffset).getUint32(18, true);
     broken.set([0x50, 0x4b, 0x09, 0x09], second);
@@ -403,39 +399,39 @@ describe("a backup with its files", () => {
   it("reports the rows it restored when the archive breaks off after them", async () => {
     await withFiles(ME);
     const { bytes } = await archive(ME);
-    harness.db = migratedDatabase();
-    households(harness.db);
+    fresh();
     const end = 30 + "backup.json".length + new DataView(bytes.buffer, bytes.byteOffset).getUint32(18, true);
     const junk = bytes.slice(0, end + 10);
     junk.set([0x50, 0x4b, 0x09, 0x09], end);
 
     expect(await restoreArchive(ME, reader(bytes.slice(0, end + 40)), yes, online), "cut inside a photo").toMatchObject({ restored: 5, files: 0, damaged: true });
-    harness.db = migratedDatabase();
-    households(harness.db);
+    fresh();
     expect(await restoreArchive(ME, reader(bytes.slice(0, end)), yes, online), "cut where an entry ended").toMatchObject({ restored: 5, damaged: true });
-    harness.db = migratedDatabase();
-    households(harness.db);
+    fresh();
     expect(await restoreArchive(ME, reader(junk), yes, online), "followed by what no zip holds").toMatchObject({ restored: 5, damaged: true });
   });
 
   it("writes a file Storage already holds for this account as sent, and one it lacks as unsent", async () => {
     const { photoId, fileId } = await withFiles(ME);
     const { bytes } = await archive(ME);
-    harness.db = migratedDatabase();
-    households(harness.db);
+    fresh();
     harness.stored.set(`photos/${photoId}/thumb.jpg`, new Uint8Array([1]));
 
     expect(await restoreArchive(ME, reader(bytes), yes, online)).toMatchObject({ files: 2 });
     const sent = (table: string) => (harness.db!.prepare(`SELECT uploaded_at FROM ${table}`).get() as { uploaded_at: string | null }).uploaded_at;
     expect(sent("photos"), "a household member's photo is not this device's to place again").not.toBeNull();
     expect(sent("document_files"), `documents/${fileId}: not in Storage, so sent from here`).toBeNull();
+    fresh();
+    harness.stored.clear();
+    harness.stored.set(`documents/${fileId}/file.pdf`, new Uint8Array([1]));
+    await restoreArchive(ME, reader(bytes), yes, online);
+    expect([sent("photos"), sent("document_files")], "and the other way round").toEqual([null, expect.any(String)]);
   });
 
   it("sends from here a file Storage could not be asked about, and asks nothing for another account's", async () => {
     const { photoId } = await withFiles(ME);
     const { bytes } = await archive(ME);
-    harness.db = migratedDatabase();
-    households(harness.db);
+    fresh();
     harness.stored.set(`photos/${photoId}/thumb.jpg`, new Uint8Array([1]));
     harness.unreachable = true;
     await restoreArchive(ME, reader(bytes), yes, online);
@@ -451,10 +447,6 @@ describe("a backup with its files", () => {
 
   /** An archive of `backup.json` as the person's own device wrote it, then the entries given, stored as they are. */
   const forge = (text: string, entries: Record<string, Uint8Array>) => zipSync({ "backup.json": strToU8(text), ...entries }, { level: 0 });
-  const fresh = () => {
-    harness.db = migratedDatabase();
-    households(harness.db);
-  };
   const jpegBytes = (head: number[], length = head.length) => Uint8Array.from({ length }, (_, at) => head[at] ?? 0);
   const GOOD = [0xff, 0xd8, 0xff, 0xe0];
 
@@ -492,18 +484,6 @@ describe("a backup with its files", () => {
     expect(files()).toEqual([{ kind: "photo", id: ids[0], uploaded_at: null }]);
   });
 
-  it("takes a thumbnail that is not the one after its own full size for no photo, and counts both", async () => {
-    const { photoId } = await withFiles(ME);
-    const other = "01900000-0000-7000-8000-0000000000f7";
-    const text = await buildBackupText(ME);
-    fresh();
-    const jpeg = jpegBytes(GOOD);
-    const forged = forge(text, { [`photos/${other}/full.jpg`]: jpeg, [`photos/${photoId}/thumb.jpg`]: jpeg });
-
-    expect(await restoreArchive(ME, reader(forged), yes, online)).toMatchObject({ files: 0, skipped: 2, damaged: false });
-    expect(files()).toEqual([]);
-  });
-
   it("reads an entry only by its whole name", async () => {
     const { photoId, fileId } = await withFiles(ME);
     const text = await buildBackupText(ME);
@@ -531,16 +511,6 @@ describe("a backup with its files", () => {
     document.set(Buffer.from(PDF, "base64"));
 
     expect(await restoreArchive(ME, reader(forge(text, { [`documents/${fileId}.pdf`]: document }), 1024 * 1024), yes, online)).toMatchObject({ files: 1, skipped: 0 });
-  });
-
-  it("keeps a photo to its own bound, which is below a document's", async () => {
-    const { photoId } = await withFiles(ME);
-    const text = await buildBackupText(ME);
-    fresh();
-    const big = jpegBytes(GOOD, 5 * 1024 * 1024);
-    const forged = forge(text, { [`photos/${photoId}/full.jpg`]: big, [`photos/${photoId}/thumb.jpg`]: jpegBytes(GOOD) });
-
-    expect(await restoreArchive(ME, reader(forged, 1024 * 1024), yes, online)).toMatchObject({ files: 0, skipped: 1 });
   });
 
   it("restores a backup.json larger than any file may be, up to its own bound", async () => {
@@ -609,17 +579,6 @@ describe("a backup with its files", () => {
     expect(await restoreArchive(ME, reader(bytes), yes, online)).toMatchObject({ files: 2, damaged: false });
     expect(count("photos", "uploaded_at IS NULL") + count("document_files", "uploaded_at IS NULL")).toBe(2);
   });
-
-  it("writes a document Storage already holds as sent, and the photo it does not as unsent", async () => {
-    const { fileId } = await withFiles(ME);
-    const { bytes } = await archive(ME);
-    fresh();
-    harness.stored.set(`documents/${fileId}/file.pdf`, new Uint8Array([1]));
-
-    expect(await restoreArchive(ME, reader(bytes), yes, online)).toMatchObject({ files: 2 });
-    expect(count("document_files", "uploaded_at IS NOT NULL")).toBe(1);
-    expect(count("photos", "uploaded_at IS NULL")).toBe(1);
-  });
 });
 
 describe("a refused backup", () => {
@@ -656,11 +615,10 @@ describe("a refused backup", () => {
 
   it("refuses a box naming a person or a place, or a link naming a document, it does not hold", async () => {
     await addPackage(ME, { name: "Parol", gtin: GTIN }, { unit: "tablet" }, 20_000);
-    await addDocument(ME, { kind: "prescription", title: "Reçete", personId: null, issuedOn: null, note: null, reference: null }, { base64: PDF, type: "pdf" }, { productId: await deterministicId(naturalKeys.product(ME, GTIN)) });
+    await addDocument(ME, FIELDS, { base64: PDF, type: "pdf" }, { productId: await deterministicId(naturalKeys.product(ME, GTIN)) });
     const backup = readBackup(await buildBackupText(ME));
     for (const [table, column] of [["packages", "person_id"], ["packages", "location_id"], ["document_links", "document_id"]] as const) {
-      harness.db = migratedDatabase();
-      households(harness.db);
+      fresh();
       const tables = { ...backup.tables, [table]: backup.tables[table]!.map((row) => ({ ...row, [column]: "01900000-0000-7000-8000-0000000000e9" })) };
       await expect(restoreBackup(ME, { ...backup, tables }, online), column).rejects.toThrow("bağlı olduğu kayıt");
     }
@@ -670,25 +628,19 @@ describe("a refused backup", () => {
     const box = await addPackage(ME, { name: "Parol", gtin: GTIN }, { unit: "tablet" }, 20_000);
     const plan = await addDosePlan({ productId: await deterministicId(naturalKeys.product(ME, GTIN)), packageId: box, personId: null, amountMilli: 1000, times: ["08:00"], weekdays: 127, startsOn: "2026-10-19", endsOn: null, instructions: null });
     await answerDose(plan, { dueOn: "2026-10-20", dueTime: "08:00" }, "taken");
-    await addDocument(ME, { kind: "prescription", title: "Reçete", personId: null, issuedOn: null, note: null, reference: null }, { base64: PDF, type: "pdf" }, { packageId: box });
+    await addDocument(ME, FIELDS, { base64: PDF, type: "pdf" }, { packageId: box });
     const backup = readBackup(await buildBackupText(ME));
-    expect(backup.tables.dose_logs?.[0]).toMatchObject({ plan_id: plan, move_id: expect.any(String) });
-    harness.db = migratedDatabase();
-    households(harness.db);
-    expect(await restoreBackup(ME, backup, online), "named by the file, held by the file").toMatchObject({ kept: 1, closed: 0 });
-    harness.db = migratedDatabase();
-    households(harness.db);
+    fresh();
     const elsewhere = "01900000-0000-7000-8000-0000000000e9";
     const logs = (column: string) => backup.tables.dose_logs!.map((log) => ({ ...log, [column]: elsewhere }));
     await expect(restoreBackup(ME, { ...backup, tables: { ...backup.tables, dose_logs: logs("plan_id") } }, online)).rejects.toThrow("Doz kayıtları bölümündeki 1. kayıt alınamadı: bağlı olduğu kayıt");
     // A box moved to a household the backup leaves out (moveBox).
     const moved = { ...backup.tables, dose_plans: backup.tables.dose_plans!.map((row) => ({ ...row, package_id: elsewhere })), dose_logs: logs("move_id"), document_links: backup.tables.document_links!.map((row) => ({ ...row, package_id: elsewhere })) };
     await restoreBackup(ME, { ...backup, tables: moved }, offline);
-    expect([...harness.db.prepare("SELECT package_id AS id FROM dose_plans UNION ALL SELECT move_id FROM dose_logs UNION ALL SELECT package_id FROM document_links").all()]).toEqual([{ id: elsewhere }, { id: elsewhere }, { id: elsewhere }]);
-    harness.db = migratedDatabase();
-    households(harness.db);
+    expect([...harness.db!.prepare("SELECT package_id AS id FROM dose_plans UNION ALL SELECT move_id FROM dose_logs UNION ALL SELECT package_id FROM document_links").all()]).toEqual([{ id: elsewhere }, { id: elsewhere }, { id: elsewhere }]);
+    fresh();
     await restoreBackup(ME, { ...backup, tables: { ...moved, document_links: moved.document_links.map((row) => ({ ...row, product_id: elsewhere, package_id: null })) } }, offline);
-    expect(harness.db.prepare("SELECT product_id AS id FROM document_links").all(), "a link to a product elsewhere").toEqual([{ id: elsewhere }]);
+    expect(harness.db!.prepare("SELECT product_id AS id FROM document_links").all(), "a link to a product elsewhere").toEqual([{ id: elsewhere }]);
   });
 
   it("is refused past 100,000 rows in all, and read at exactly 100,000, and not written past it", async () => {

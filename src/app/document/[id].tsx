@@ -130,7 +130,7 @@ function Details({ document, editable }: { document: CabinetDocument; editable: 
     if (typed == null) return;
     const value = field === "issuedOn" && typed ? parseDay(typed) : typed || null;
     if (typed && value == null) return void appError(tr.addBox.dayInvalid);
-    await attempt(() => editDocument(document.id, { [field]: field === "title" ? (value ?? "") : value } as Partial<DocumentFields>));
+    await attempt(() => editDocument(document.id, { [field]: value } as Partial<DocumentFields>));
   };
 
   const details: [string, string, () => void][] = [

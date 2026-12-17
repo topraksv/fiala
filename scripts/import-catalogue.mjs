@@ -21,7 +21,7 @@ const PAGE = "https://www.titck.gov.tr/dinamikmodul/85";
 const AGENT = "fiala-catalogue (+https://github.com/topraksv/fiala)";
 const BATCH = 1000;
 /** 23,120 rows on 23.10.2026: a list under this is a broken file, not a week's change. */
-export const MIN_ROWS = 15_000;
+const MIN_ROWS = 15_000;
 
 /** The newest list the page links to, with its date as a local day. */
 export function newestList(html) {
