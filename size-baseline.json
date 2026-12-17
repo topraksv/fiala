@@ -1,8 +1,8 @@
 {
-  "src": 1011800,
-  "srcLines": 25239,
-  "tests": 630960,
-  "testsLines": 13426,
+  "src": 1012379,
+  "srcLines": 25254,
+  "tests": 640550,
+  "testsLines": 13761,
   "raised": [
     {
       "on": "2026-11-30",
@@ -393,6 +393,30 @@
       "tests": 630960,
       "testsLines": 13426,
       "reason": "T7 convergence: helix's verification-brake test folds into the kit's (helix tests -7 KB)"
+    },
+    {
+      "on": "2026-12-17",
+      "src": 1012298,
+      "srcLines": 25253,
+      "tests": 639961,
+      "testsLines": 13742,
+      "reason": "C4 app lock: one kit copy for fiala and helix"
+    },
+    {
+      "on": "2026-12-17",
+      "src": 1012379,
+      "srcLines": 25254,
+      "tests": 640030,
+      "testsLines": 13745,
+      "reason": "C4 app lock: one kit copy for fiala and helix; an unknown session does not open a rejected first read"
+    },
+    {
+      "on": "2026-12-17",
+      "src": 1012379,
+      "srcLines": 25254,
+      "tests": 640550,
+      "testsLines": 13761,
+      "reason": "C4 app lock: one kit copy for fiala and helix; an unknown session does not open a rejected first read"
     }
   ]
 }

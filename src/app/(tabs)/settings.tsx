@@ -28,7 +28,8 @@ import { disableReminders, enableReminders, remindersAvailable, replanReminders 
 import { forgetPlace, readLocationOn, readPlace, saveLocationOn } from "../../services/guide";
 import { kv } from "../../kit/services/kv";
 import { isSupabaseConfigured } from "../../kit/sync/supabase";
-import { LOCK_KEY, lockName } from "../../ui/app-lock";
+import { lockName } from "../../kit/services/app-lock";
+import { LOCK_KEY } from "../../parts/identity";
 import { BrandMark } from "../../ui/brand";
 import { PersonMark } from "../../ui/named-choices";
 import { Body, Card, ChoiceTile, ListRow, Screen, SectionHeader, ToggleRow } from "../../ui/components";

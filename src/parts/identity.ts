@@ -17,3 +17,6 @@ export const SOCIAL_CARD: string | null = "og-cover.jpg";
 
 /** The one account of a build with no Supabase, which runs on the device alone. */
 export const LOCAL_USER_ID = "local";
+
+/** The key of the app lock's on/off choice, as stored on phones today: changing it turns every lock off. */
+export const LOCK_KEY = "fiala.lock";

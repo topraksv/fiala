@@ -12,10 +12,10 @@ import LockKeyhole from "lucide-react-native/icons/lock-keyhole";
 import { useHouseholds } from "../data/hooks";
 import { tr } from "../i18n/tr";
 import { followReminderTaps, remindersAvailable, replanReminders } from "../kit/services/reminders";
-import { useAppLock } from "../ui/app-lock";
+import { useAppLock, useNavigationAcrossLock } from "../kit/ui/app-lock";
 import { Button, EmptyState } from "../ui/components";
 
-export { useNavigationAcrossLock } from "../ui/app-lock";
+export { useNavigationAcrossLock };
 
 export function RootFrame({ children }: { children: ReactNode }) {
   return children;
