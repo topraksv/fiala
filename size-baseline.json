@@ -1,8 +1,8 @@
 {
   "src": 1012609,
   "srcLines": 25256,
-  "tests": 644499,
-  "testsLines": 13851,
+  "tests": 644627,
+  "testsLines": 13852,
   "raised": [
     {
       "on": "2026-11-30",
@@ -449,6 +449,14 @@
       "tests": 644499,
       "testsLines": 13851,
       "reason": "T7 B: helix takes the kit's account test; the template name guard knows its own app"
+    },
+    {
+      "on": "2026-12-17",
+      "src": 1012609,
+      "srcLines": 25256,
+      "tests": 644627,
+      "testsLines": 13852,
+      "reason": "T4/D13: the kit session test pins Auth's sign-in time, killing session.ts's last_sign_in_at mutant (kit 00bad90)"
     }
   ]
 }
