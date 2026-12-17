@@ -1,8 +1,8 @@
 {
-  "src": 1012988,
-  "srcLines": 25265,
-  "tests": 676962,
-  "testsLines": 14579,
+  "src": 1013148,
+  "srcLines": 25267,
+  "tests": 677519,
+  "testsLines": 14594,
   "raised": [
     {
       "on": "2026-11-30",
@@ -481,6 +481,14 @@
       "tests": 677123,
       "testsLines": 14584,
       "reason": "D13: Helix's convergence brings its pins into the kit's repo tests (change classification, published surfaces, mutation ratchet) and the release devtools stub"
+    },
+    {
+      "on": "2026-12-17",
+      "src": 1013148,
+      "srcLines": 25267,
+      "tests": 677519,
+      "testsLines": 14594,
+      "reason": "D13: a leave made while a sync runs is sent before the list or household is let go (devil integrity, red first)"
     }
   ]
 }

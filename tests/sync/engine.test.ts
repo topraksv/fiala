@@ -48,7 +48,7 @@ const { useSyncStatus } = await import("../../src/kit/sync/status");
 const { tr } = await import("../../src/i18n/tr");
 const { migratedDatabase } = await import("../helpers");
 const { settingId } = await import("../../src/kit/data/settings");
-const { addNamed, addPackage, openHousehold, readCabinet, remainingMilli, setPhoto, takeFrom } = await import("../../src/data/cabinet");
+const { addNamed, addPackage, openHousehold, readCabinet, remainingMilli, removeMember, setPhoto, takeFrom } = await import("../../src/data/cabinet");
 const { fetchMissingPhotos, purgeOwnPhotos, refusedFiles, sendPendingPhotos, sweepUnnamedPhotos, unsentPhotoCount } = await import("../../src/kit/sync/photos");
 const { SessionEpochCancelledError } = await import("../../src/kit/sync/session-epoch");
 const { addDocument, moveDocument, readDocuments } = await import("../../src/data/documents");
@@ -489,6 +489,22 @@ describe("a shared cabinet", () => {
     cloud.insertAsServer("cabinet_members", { id: "0190a000-0000-7000-8000-00000000b0b2", cabinet_id: HOUSE, user_id: USER, role, name: "Ece", seen_at: null });
     return { box, mine };
   }
+
+  it("sends a leave made while a sync runs before it lets the cabinet go", async () => {
+    await joined();
+    await on("A", async () => {
+      await sync();
+      const release = cloud.hold("rpc sync_cursors");
+      const run = sync();
+      await vi.waitFor(() => expect(cloud.requests.at(-1)).toBe("rpc sync_cursors"));
+      await removeMember("0190a000-0000-7000-8000-00000000b0b2");
+      release();
+      await run;
+      await sync();
+    });
+    expect(cloud.rows("cabinet_members").find((row) => row.user_id === USER)?.deleted_at, "the owner hears it").not.toBeNull();
+    expect(count(devices.A, `SELECT COUNT(*) AS n FROM cabinets WHERE id = '${HOUSE}'`)).toBe(0);
+  });
 
   it("fetches a cabinet whole the first time its membership arrives, older than every cursor", async () => {
     const { box, mine } = await joined();

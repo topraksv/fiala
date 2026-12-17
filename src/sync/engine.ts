@@ -121,7 +121,9 @@ async function followMemberships(supabase: SupabaseClient, userId: string, token
     membershipsSweptFor = userId;
   }
   const mine = await sqlite.getAllAsync<{ cabinet_id: string; deleted_at: string | null; tombstone_version: number }>(
-    "SELECT cabinet_id, deleted_at, tombstone_version FROM cabinet_members WHERE user_id = ? AND role <> 'owner'",
+    // A leave still to send is not yet heard: the cabinet stays until the server knows.
+    `SELECT cabinet_id, deleted_at, tombstone_version FROM cabinet_members WHERE user_id = ? AND role <> 'owner'
+       AND NOT EXISTS (SELECT 1 FROM outbox WHERE table_name = 'cabinet_members' AND row_id = cabinet_members.id)`,
     [userId],
   );
   const fetched = new Set(
