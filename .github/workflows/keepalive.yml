@@ -5,6 +5,12 @@
 # runs a day (GitHub delivers one or two) and makes four database requests
 # each time.
 #
+# It calls keep_alive_beat() with the publishable key every client ships, not
+# the service-role key: that key bypasses every policy, and a public
+# repository's Actions are the last place to hold it. The function moves the
+# row at most once an hour; a call that writes nothing still reaches the
+# database.
+#
 # Only status codes are echoed: a response body would put PostgREST output into
 # a public Actions log. A paused project's host no longer resolves, so that
 # case is named in the log instead of left as a curl error.
@@ -26,10 +32,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Write and read the keep_alive row
+      - name: Beat
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+          SUPABASE_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
         run: |
           set -euo pipefail
           host=${SUPABASE_URL#https://}
@@ -37,19 +43,10 @@ jobs:
             echo "::error::The project's host does not resolve: Supabase has paused it. Restore it from the dashboard (Project > Restore)."
             exit 1
           fi
-          call() {
-            curl -sS --retry 2 --max-time 30 -o /tmp/body.json -w "%{http_code}" \
-              -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" \
-              -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" "$@"
-          }
-          status=$(call -X POST "$SUPABASE_URL/rest/v1/keep_alive?on_conflict=id" \
-            -H "Content-Type: application/json" -H "Prefer: resolution=merge-duplicates" \
-            -d "[{\"id\": 1, \"pinged_at\": \"$(date -u +%FT%TZ)\"}]")
-          echo "write: $status"
-          [ "$status" = "201" ] || [ "$status" = "200" ]
-          for attempt in 1 2 3; do
-            status=$(call "$SUPABASE_URL/rest/v1/keep_alive?select=id,pinged_at&id=eq.1")
-            echo "read $attempt: $status"
-            [ "$status" = "200" ]
-            grep -q '"id"' /tmp/body.json
+          for attempt in 1 2 3 4; do
+            status=$(curl -sS --retry 2 --max-time 30 -o /dev/null -w "%{http_code}" -X POST \
+              -H "apikey: $SUPABASE_KEY" -H "Authorization: Bearer $SUPABASE_KEY" \
+              -H "Content-Type: application/json" -d '{}' "$SUPABASE_URL/rest/v1/rpc/keep_alive_beat")
+            echo "beat $attempt: $status"
+            [ "$status" = "204" ] || [ "$status" = "200" ]
           done

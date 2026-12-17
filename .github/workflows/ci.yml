@@ -15,8 +15,8 @@
 #
 # The EXPO_PUBLIC_* values are client-side keys, read from the repository's
 # variables (`gh variable set`): they ship inside the JS bundle by design (same
-# values as .env), and a blank one fails `bundle:check`. The service role key
-# is NOT used in this workflow — it lives only in the keepalive secret. The
+# values as .env), and a blank one fails `bundle:check`. No workflow of the
+# kit holds the service-role key; keepalive.yml beats with the publishable one. The
 # browser suite's export blanks them (`scripts/export-e2e-web.mjs`).
 name: ci
 
