@@ -245,6 +245,7 @@ const { tr } = await import("../../src/i18n/tr");
 const { pulledOnce, useSyncStatus } = await import("../../src/kit/sync/status");
 const { migratedDatabase } = await import("../helpers");
 const { APP } = await import("../../src/parts/identity");
+const { OWNER_COLUMN } = await import("../../src/parts/write-parts");
 const { frozen: setFrozen, keepPhoto, logins, namePhoto, note } = await import("./session-fixture");
 
 const OWNER = `${APP}.auth.owner`;
@@ -467,11 +468,30 @@ describe("opening the app", () => {
     expect(cloud.calls).toEqual(["signOut:local"]);
   });
 
-  it("runs on the device as one local account when the build has no Supabase, adopting nothing", async () => {
+  it("keeps a cloud account's rows from a build with no Supabase, whose own rows a cloud account adopts where rows name no owner", async () => {
+    await session().signIn(A.email, A.password);
+    await keep("Market");
+    useSession.setState({ userId: null });
+    cloud.configured = false;
+    await session().bootstrap();
+    expect([session().ready, session().userId, readNotes(), device.stored.get(OWNER)], "what A never sent stays A's, unopened").toEqual([true, null, ["Market"], A.id]);
+
+    sent();
+    await session().bootstrap();
+    expect([session().userId, notes(), device.stored.get(OWNER)], "what the server holds is not the local account's").toEqual([LOCAL_USER_ID, 0, LOCAL_USER_ID]);
+
+    await keep("Ev");
+    cloud.configured = true;
+    useSession.setState({ userId: null });
+    expect(await session().signIn(B.email, B.password)).toBe(OWNER_COLUMN ? tr.auth.errOtherAccountPending : null);
+    expect(readNotes()).toEqual(["Ev"]);
+  });
+
+  it("runs on the device as one local account when the build has no Supabase, marked as its own", async () => {
     cloud.configured = false;
     await session().bootstrap();
     expect(session()).toMatchObject({ ready: true, userId: LOCAL_USER_ID });
-    expect(device.stored.has(OWNER)).toBe(false);
+    expect(device.stored.get(OWNER)).toBe(LOCAL_USER_ID);
     expect(sync.calls, "with no server there is nothing to sync with").toEqual([]);
     for (const refused of [
       session().signIn(A.email, A.password),

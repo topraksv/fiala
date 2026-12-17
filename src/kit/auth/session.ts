@@ -19,6 +19,7 @@ import { useSyncStatus } from "../sync/status";
 import { tr } from "../../i18n/tr";
 import { APP, LOCAL_USER_ID } from "../../parts/identity";
 import { SESSION_PARTS } from "../../parts/session-parts";
+import { OWNER_COLUMN } from "../../parts/write-parts";
 import { kv } from "../services/kv";
 import { flushOutbox, startSyncSession, stopSyncSession } from "../../sync/engine";
 import { createRecoveryClient, getSupabase, subscribeSupabaseAuthEvents } from "../sync/supabase";
@@ -150,7 +151,8 @@ async function ensureWorkspaceFor(userId: string, takeOver = false): Promise<str
     return tr.auth.errWorkspaceOwner;
   }
   if (owner === userId) return null;
-  if (owner) {
+  // Local rows join a cloud account like those from before accounts, unless rows name their owner (`docs/FAMILY.md`).
+  if (owner && (OWNER_COLUMN || owner !== LOCAL_USER_ID)) {
     try {
       // Another account's rows may exist nowhere else yet. The exceptions are
       // a deleted account's, since nobody is left to send them to, and a
@@ -356,7 +358,8 @@ export const useSession = create<SessionStore>((set, get) => ({
     (opening ??= (async () => {
       const supabase = getSupabase();
       if (!supabase) {
-        set({ userId: LOCAL_USER_ID, ready: true });
+        // Marked like an account, or a build missing its settings opens a cloud account's rows.
+        set(await ensureWorkspaceFor(LOCAL_USER_ID) ? { ...signedOut, ready: true } : { userId: LOCAL_USER_ID, ready: true });
         return;
       }
       listenForEndedSessions();

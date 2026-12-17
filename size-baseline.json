@@ -1,8 +1,8 @@
 {
-  "src": 1011474,
-  "srcLines": 25236,
-  "tests": 629887,
-  "testsLines": 13406,
+  "src": 1011800,
+  "srcLines": 25239,
+  "tests": 630766,
+  "testsLines": 13423,
   "raised": [
     {
       "on": "2026-11-30",
@@ -377,6 +377,14 @@
       "tests": 629959,
       "testsLines": 13407,
       "reason": "Helix stage 2 step 20b-2: Helix takes the kit's session (freeze flag by owner, local sign-out seam, cleanup order, one unpulled release); the kit's session test runs over each member's fixture"
+    },
+    {
+      "on": "2026-12-17",
+      "src": 1011800,
+      "srcLines": 25239,
+      "tests": 630766,
+      "testsLines": 13423,
+      "reason": "owner answer 6: local mode marks the device as its own; the test red without it"
     }
   ]
 }
