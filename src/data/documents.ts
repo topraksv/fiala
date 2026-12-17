@@ -206,9 +206,3 @@ export async function readDocuments(): Promise<CabinetDocument[]> {
     };
   });
 }
-
-/** A document's file as base64, or `null` where it has not reached this device. */
-export async function readDocumentFile(fileId: string): Promise<string | null> {
-  const sqlite = await getSqliteAsync();
-  return (await sqlite.getFirstAsync<{ data: string }>("SELECT data FROM document_files WHERE id = ?", [fileId]))?.data ?? null;
-}

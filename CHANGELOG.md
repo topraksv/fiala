@@ -10,6 +10,7 @@ bölümü olmayan sürüm yayımlanamaz.
 
 ## Sonraki sürüm
 
+- Ayarlar → Renk Paleti'nde Adaçayı yeniden listede; başka bir palete geçen geri dönebiliyor.
 - Eşitleme sürerken bir haneden ayrılınca ayrılma artık kaybolmuyor; hane, sunucu ayrılmayı duyduktan sonra cihazdan kalkıyor.
 - "Bekleyen Kayıtlar"da vazgeçilen bir fotoğrafın satırındaki uyarı, uygulama yeniden açılmayı beklemeden kalkıyor.
 - Oturum başka bir cihazdan kapatıldıktan hemen sonra yeniden giriş yapınca, cihazdaki temizlik artık yeni girişin kayıtlarını silmiyor.

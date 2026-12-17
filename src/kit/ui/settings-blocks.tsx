@@ -30,11 +30,10 @@ const THEMES: readonly [ThemePreference, string][] = [
   ["dark", tr.settings.themeDark],
 ];
 
-const FAMILIES: readonly [PaletteId, string, string][] = [
-  ["clay", tr.settings.paletteClay, tr.settings.paletteClayDesc],
-  ["ocean", tr.settings.paletteOcean, tr.settings.paletteOceanDesc],
-  ["forest", tr.settings.paletteForest, tr.settings.paletteForestDesc],
-];
+const FAMILIES = (Object.keys(PALETTES) as PaletteId[]).map((id) => {
+  const key = `palette${id[0]!.toUpperCase()}${id.slice(1)}` as `palette${Capitalize<PaletteId>}`;
+  return [id, tr.settings[key], tr.settings[`${key}Desc`]] as const;
+});
 
 /** The theme and the colour family, as two radio groups in one card; `children` follow them in it. */
 export function Appearance({ children }: { children?: ReactNode }) {

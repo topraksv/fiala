@@ -518,7 +518,6 @@ export const tr = {
     states: { taken: "Alındı", skipped: "Atlandı", snoozed: "Ertelendi", missed: "Kaçırıldı", due: "Zamanı geldi", upcoming: "Sırada", unanswered: "Cevaplanmadı" },
     answers: { taken: "Aldım", skipped: "Atladım", snoozed: "Ertele", missed: "Kaçırdım" },
     moreAnswers: "Diğer cevaplar",
-    answerOf: (answer: string, time: string, name: string) => `${time} ${name}: ${answer}`,
     clear: "Cevabı Kaldır",
     answered: (state: string) => `${state} olarak kaydedildi`,
     cleared: "Cevap kaldırıldı",
@@ -567,7 +566,6 @@ export const tr = {
     todayCount: (taken: number, total: number) => `${total}\u00a0dozdan ${taken}\u00a0tanesi alındı`,
     next: (time: string, name: string) => `Sıradaki: ${time} · ${name}`,
     allAnswered: "Bugünün bütün dozları cevaplandı",
-    seeCalendar: "Takvimde Gör",
     uploadPrescription: "Reçete Yükle",
   },
   units: {

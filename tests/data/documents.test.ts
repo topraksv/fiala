@@ -17,7 +17,7 @@ vi.mock("../../src/kit/db/client", async () => {
 
 vi.mock("expo-crypto", async () => (await import("../helpers")).expoCryptoMock);
 
-const { addDocument, archiveDocuments, byteSizeOf, chosenFor, deleteDocuments, DOCUMENT_BYTES, editDocument, fileTypeOf, linkDocument, movableBy, moveDocument, readDocumentFile, readDocuments, readersOf } = await import("../../src/data/documents");
+const { addDocument, archiveDocuments, byteSizeOf, chosenFor, deleteDocuments, DOCUMENT_BYTES, editDocument, fileTypeOf, linkDocument, movableBy, moveDocument, readDocuments, readersOf } = await import("../../src/data/documents");
 const { addNamed, addPackage, moveBox, openHousehold } = await import("../../src/data/cabinet");
 const { undoRows } = await import("../../src/kit/db/mutations");
 const { migratedDatabase } = await import("../helpers");
@@ -44,14 +44,13 @@ describe("a document's file", () => {
     const id = await addDocument("me", FIELDS, { base64: PDF, type: "pdf" });
     const [row] = all("SELECT * FROM documents");
     expect(row).toMatchObject({ id, cabinet_id: "me", kind: "prescription", title: "Kardiyoloji", file_type: "pdf", byte_size: byteSizeOf(PDF), archived: 0 });
-    expect(await readDocumentFile(String(row!.file_id))).toBe(PDF);
+    expect(all("SELECT data FROM document_files")).toEqual([{ data: PDF }]);
     await expect(addDocument("me", FIELDS, { base64: JPEG, type: "pdf" })).rejects.toThrow("Not a file the app read");
     await expect(addDocument("me", FIELDS, { base64: "JVBERi" + "A".repeat(14_000_000), type: "pdf" })).rejects.toThrow("too large");
     const largest = Buffer.alloc(DOCUMENT_BYTES);
     largest.write("%PDF-1.7");
     await addDocument("me", FIELDS, { base64: largest.toString("base64"), type: "pdf" });
     expect(all("SELECT COUNT(*) AS n FROM document_files"), "the limit itself is taken").toEqual([{ n: 2 }]);
-    expect(await readDocumentFile("0190c000-0000-7000-8000-000000000000")).toBeNull();
   });
 });
 

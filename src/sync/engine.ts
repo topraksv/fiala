@@ -29,8 +29,6 @@ import { prefetch, pullTable, pushTable, releaseUnpulled, FROM_START, type Local
 import { scheduler } from "../kit/sync/scheduler";
 import { SETTLE } from "../parts/sync-parts";
 
-export * from "../kit/sync/engine";
-
 /** Set when the server has no `sync_cursors()`, until the session ends. */
 let changeProbeUnavailable = false;
 
