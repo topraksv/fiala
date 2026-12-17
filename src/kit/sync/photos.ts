@@ -106,6 +106,7 @@ export async function offerAgain(table: FileTable, id: string): Promise<boolean>
 export async function giveUp(table: FileTable, id: string): Promise<void> {
   const sqlite = await getSqliteAsync();
   await sqlite.runAsync(`UPDATE ${table} SET uploaded_at = ? WHERE id = ? AND uploaded_at IS NULL`, [nowIso(), id]);
+  unrefuse(id);
 }
 
 export const refusedFiles = {

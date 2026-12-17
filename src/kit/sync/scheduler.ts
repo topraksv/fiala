@@ -13,7 +13,7 @@ import { nowIso, onLocalWrite } from "../db/mutations";
 import { SessionEpochCancelledError, type SessionEpochToken } from "./session-epoch";
 import { classifyRefreshFailure, completedSyncState, useSyncStatus } from "./status";
 import { getSupabase } from "./supabase";
-import { sendPendingPhotos } from "./photos";
+import { rememberRefused, sendPendingPhotos } from "./photos";
 import { SessionMismatchError, asideBeforeUpdate, assertActive, assertSessionIs, friendlySyncError, isAuthError, retryAside, sessionEpoch, tryRefreshSession } from "./engine";
 
 type Step = (supabase: SupabaseClient, userId: string, token: SessionEpochToken) => Promise<void>;
@@ -24,8 +24,6 @@ export interface SyncSteps {
   pull: Step;
   /** After the pull and the aside retry, before the run reports: memberships, settling, photos. */
   settle: Step;
-  /** First in a run, before the session is asked, so offline too. */
-  begin?: () => Promise<void>;
   /** After a sign-out flush's push. */
   flushed?: Step;
   /** The app's per-session state, set when a session opens and let go when it ends. */
@@ -85,7 +83,8 @@ export function scheduler(steps: SyncSteps) {
     }
     status.set({ state: "syncing" });
     try {
-      await steps.begin?.();
+      // A relaunch empties the marks of refused files; a row's screen rests on them. Before the session is asked, so offline too.
+      await rememberRefused();
       await assertSessionIs(supabase, userId);
       const aside = await asideBeforeUpdate(steps.retries);
       await push(supabase, userId, token);

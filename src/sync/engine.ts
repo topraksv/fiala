@@ -17,7 +17,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { SessionEpochToken } from "../kit/sync/session-epoch";
 import { getSqliteAsync, withTransaction } from "../kit/db/client";
 import { cursorIsAtServerHead, isUuidShaped, parsePullCursor, type PullCursor } from "../kit/sync/merge-policy";
-import { fetchMissingPhotos, rememberRefused, sweepUnnamedPhotos } from "../kit/sync/photos";
+import { fetchMissingPhotos, sweepUnnamedPhotos } from "../kit/sync/photos";
 import { nowIso } from "../kit/db/mutations";
 import { forgetOffers, listOffers, useOffers } from "./sharing";
 import { retryDeadLetter } from "../kit/sync/dead-letters";
@@ -229,8 +229,6 @@ async function settlePulledDoses(userId: string): Promise<void> {
 }
 
 export const { flushOutbox, scheduleSync, startSyncSession, stopSyncSession, syncNow } = scheduler({
-  // A relaunch empties the marks of refused files; the row's notice (F7.10) rests on them.
-  begin: rememberRefused,
   push: pushOutbox,
   pull: pullAll,
   async settle(supabase, userId, token) {

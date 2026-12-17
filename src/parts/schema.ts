@@ -352,8 +352,8 @@ export type SyncedTableName = keyof typeof SYNCED_TABLES;
 /** The local tables holding a file's bytes, sent to Storage beside the rows that name them (`src/kit/sync/photos.ts`). */
 export const FILE_TABLES = ["photos", "document_files"] as const;
 
-/** What a person shares with others — a cabinet, the household, and what is in it — by its table, the column its rows name it by, and its live channel's topic (`src/kit/sync/live.ts`). */
-export const SHARED = { table: "cabinets", column: "cabinet_id", topic: "cabinet" } as const;
+/** What a person shares with others — a cabinet, the household, and what is in it: its live channel's topic (`src/kit/sync/live.ts`). */
+export const SHARED = { topic: "cabinet" } as const;
 
 /**
  * The columns a row's key is made of on the server (`src/kit/sync/rows.ts`). A setting is keyed by its person as well

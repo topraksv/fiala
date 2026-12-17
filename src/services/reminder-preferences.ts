@@ -10,7 +10,8 @@
 
 import { REMINDER_GROUPS, REMINDER_HOUR, type ReminderGroup } from "../domain/reminders";
 import { kv } from "../kit/services/kv";
-import { readRemindersOn, REMINDERS_KEY } from "../kit/services/reminder-switch";
+import { readRemindersOn } from "../kit/services/reminder-switch";
+import { REMINDERS_KEY } from "../parts/identity";
 
 const KEYS = {
   on: REMINDERS_KEY,

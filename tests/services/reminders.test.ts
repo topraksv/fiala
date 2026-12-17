@@ -72,9 +72,9 @@ vi.mock("../../src/parts/reminder-parts", () => ({
   },
 }));
 
-const { APP } = await import("../../src/parts/identity");
+const { APP, REMINDERS_KEY } = await import("../../src/parts/identity");
 const { cancelReminders, disableReminders, enableReminders, followReminderTaps, notifyNow, remindersAllowed, remindersAvailable, replanReminders } = await import("../../src/kit/services/reminders.native");
-const { REMINDERS_KEY, saveRemindersOn } = await import("../../src/kit/services/reminder-switch");
+const { saveRemindersOn } = await import("../../src/kit/services/reminder-switch");
 const CHANNEL = `${APP}-reminders`;
 const CLEARED = ["cancel", "dismiss"];
 

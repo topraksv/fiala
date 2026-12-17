@@ -68,7 +68,7 @@ vi.mock("../../src/parts/sync-parts", () => ({ CONTAINER: { table: "parents", co
 
 const { dismissDeadLetter, readDeadLetters, retryDeadLetter } = await import("../../src/kit/sync/dead-letters");
 const { FROM_START, prefetch, pullTable, pushTable, releaseUnpulled, sessionEpoch } = await import("../../src/kit/sync/engine");
-const { fetchMissingPhotos, purgeOwnPhotos, sweepUnnamedPhotos, unsentPhotoCount } = await import("../../src/kit/sync/photos");
+const { fetchMissingPhotos, purgeOwnPhotos, refusedFiles, sweepUnnamedPhotos, unsentPhotoCount } = await import("../../src/kit/sync/photos");
 const { scheduler } = await import("../../src/kit/sync/scheduler");
 const { pulledOnce, useSyncStatus } = await import("../../src/kit/sync/status");
 const { parsePullCursor } = await import("../../src/kit/sync/merge-policy");
@@ -901,11 +901,18 @@ describe("photos", () => {
       const [clue] = await readDeadLetters();
       expect(await dismissDeadLetter(clue!.id)).toBe(true);
       expect(uploaded(given)).not.toBeNull();
+      expect(refusedFiles.has(given), "its row says no more").toBe(false);
       expect(photosHeld().some((held) => held.id === given), "kept on the device").toBe(true);
       cloud.failOn.delete("upload");
       const after = cloud.requests.length;
       await sync();
       expect(asked(after, "upload")).toEqual([]);
+
+      // A relaunch knows a refusal by its clue alone: the run marks the row again for its screen.
+      const relaunched = await scan(3, "Un");
+      letter(97, "photos", relaunched);
+      await sync();
+      expect(refusedFiles.has(relaunched)).toBe(true);
     });
   });
 

@@ -466,19 +466,6 @@ describe("photos", () => {
       expect((await cloud.client().storage.from("photos").download(`${photoId}/full.jpg`)).error).toMatchObject({ status: 404 });
     });
   });
-
-  it("marks a refused file's row again after a relaunch, from its clue", async () => {
-    const id = "0190d000-0000-7000-8000-0000000000aa";
-    dbA(
-      "INSERT INTO sync_dead_letters (outbox_id, table_name, row_id, payload, reason, quarantined_at) VALUES (-1, 'photos', ?, '{}', 'refused', ?)",
-    ).run(id, new Date().toISOString());
-    expect(refusedFiles.has(id)).toBe(false);
-    await on("A", async () => {
-      await sync();
-      expect(refusedFiles.has(id), "the row says it is on this device alone").toBe(true);
-    });
-  });
-
 });
 
 describe("a shared cabinet", () => {

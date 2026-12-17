@@ -34,7 +34,7 @@ const MUTATION_RELEVANT = /^src\/(?:(?:kit\/)?(?:domain|data|db|sync|auth|servic
 // server and web stand-ins that only throw.
 const MUTATION_EXCLUDED = /^src\/(?:db\/migrations\/|kit\/db\/(?:sync-tables\.ts|expo-sqlite\.server\.js|devtools-absent\.js)$|data\/hooks\.ts$|kit\/sync\/realtime-absent\.js$)/;
 
-// Everything below is the same file in both repositories.
+// Everything below is the same file in every member.
 
 /**
  * Whether a path is inside the gate at all. Exported so the rule can be asked
