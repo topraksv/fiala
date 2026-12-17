@@ -57,9 +57,12 @@ describe("the server's account settings", () => {
     for (const [kind, subject] of [["confirmation", "hesabını onayla"], ["recovery", "şifre yenileme kodun"], ["email_change", "e-posta adresi değişikliği"]]) {
       expect(config).toContain(`[auth.email.template.${kind}]\nsubject = "Fiala ${subject}"\ncontent_path = "./supabase/templates/${kind}.html"\n`);
       const template = readFileSync(join(import.meta.dirname, `../../supabase/templates/${kind}.html`), "utf8");
-      expect(template).toContain(kind === "email_change" ? "{{ .NewEmail }}" : "{{ .Token }}");
+      // An address change names both addresses, so the old one sees where its account is going.
+      for (const field of kind === "email_change" ? ["{{ .Email }}", "{{ .NewEmail }}"] : []) expect(template).toContain(field);
       expect(template).toContain("{{ .Token }}");
-      expect(template).not.toMatch(/href=|<img|TokenHash|ConfirmationURL|&#(8199|65279|847);|Helix/);
+      expect(template).not.toMatch(/href=|<img|TokenHash|ConfirmationURL|&#(8199|65279|847);/);
+      // A template copied from a sister app keeps its name: only this app's may appear.
+      for (const other of ["Gital", "Fiala", "Helix"].filter((name) => name !== "Fiala")) expect(template).not.toContain(other);
     }
   });
 });
