@@ -66,15 +66,15 @@ jobs:
           config: |
             paths-ignore:
               - tests/fixtures
-      # No build step: CodeQL extracts JS/TS directly from source. Running the
-      # Expo web export here would only duplicate the `web-build` job's work.
+      # No build step: CodeQL extracts JS/TS directly from source; a build here
+      # would only repeat CI's own.
       - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           category: "/language:javascript-typescript"
 
-  # The workflows are the delivery path, and every push to `main` runs them with
-  # a deploy environment attached, so a template injection, an over-broad
-  # token or a poisoned cache in one of them is a way into production that no
+  # The workflows are the delivery path: every push to `main` runs them (in an
+  # Expo app, with a deploy environment attached), so a template injection, an
+  # over-broad token or a poisoned cache in one of them is a way in that no
   # source scan reads. zizmor audits exactly that surface. The version is
   # pinned so a new audit arrives as a decision, not as a red Monday; the token
   # enables the online audits (known-vulnerable and impostor actions).
