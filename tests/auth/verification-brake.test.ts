@@ -27,7 +27,7 @@ describe("the brake on password checks", () => {
     expect(isVerificationBlocked(engaged, A, T0 + VERIFY_COOLDOWN_MS)).toBe(false);
     // The streak restarts once engaged: the next block needs a whole run.
     expect(isVerificationBlocked(recordVerificationFailure(engaged, A, T0 + VERIFY_COOLDOWN_MS), A, T0 + VERIFY_COOLDOWN_MS)).toBe(false);
-    expect(recordVerificationSuccess(engaged, A)).toEqual(IDLE_BRAKE);
+    expect(recordVerificationSuccess(engaged, A)).toEqual({ userId: null, failures: 0, blockedUntil: 0 });
   });
 
   it("belongs to the account that earned it", () => {
@@ -35,6 +35,9 @@ describe("the brake on password checks", () => {
     expect(isVerificationBlocked(engaged, B, T0)).toBe(false);
     const bFirst = recordVerificationFailure(fail(IDLE_BRAKE, A, VERIFY_MAX_FAILURES - 1), B, T0);
     expect(bFirst).toEqual({ userId: B, failures: 1, blockedUntil: 0 });
+    const bTook = recordVerificationFailure(engaged, B, T0);
+    expect(bTook).toEqual({ userId: B, failures: 1, blockedUntil: 0 });
+    expect(isVerificationBlocked(bTook, A, T0)).toBe(false);
     expect(isVerificationBlocked(recordVerificationSuccess(engaged, B), A, T0)).toBe(true);
   });
 });

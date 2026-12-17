@@ -1,8 +1,8 @@
 {
   "src": 1011800,
   "srcLines": 25239,
-  "tests": 630766,
-  "testsLines": 13423,
+  "tests": 630960,
+  "testsLines": 13426,
   "raised": [
     {
       "on": "2026-11-30",
@@ -385,6 +385,14 @@
       "tests": 630766,
       "testsLines": 13423,
       "reason": "owner answer 6: local mode marks the device as its own; the test red without it"
+    },
+    {
+      "on": "2026-12-17",
+      "src": 1011800,
+      "srcLines": 25239,
+      "tests": 630960,
+      "testsLines": 13426,
+      "reason": "T7 convergence: helix's verification-brake test folds into the kit's (helix tests -7 KB)"
     }
   ]
 }
