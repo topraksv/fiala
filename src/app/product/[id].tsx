@@ -98,6 +98,7 @@ export default function ProductScreen() {
       examples: field === "note" ? tr.product.noteExamples : undefined,
       multiline: field === "note",
       maxLength,
+      clearable: field !== "name",
     });
     // A name is never emptied; any other field emptied is no longer known.
     if (typed == null || (field === "name" && !typed.trim())) return;

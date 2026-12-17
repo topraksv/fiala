@@ -81,6 +81,8 @@ interface PromptRequest {
   maxLength: number | undefined;
   multiline: boolean | undefined;
   kind: PromptKind;
+  /** Emptying a value held confirms, as a way to clear it. */
+  clearable: boolean | undefined;
   resolve: (value: string | null) => void;
 }
 
@@ -94,7 +96,7 @@ let promptId = 0;
 export function appPrompt(
   title: string,
   message: string,
-  opts: { confirmLabel: string; placeholder?: string; examples?: readonly string[]; initialValue?: string; maxLength?: number; multiline?: boolean; kind?: PromptKind },
+  opts: { confirmLabel: string; placeholder?: string; examples?: readonly string[]; initialValue?: string; maxLength?: number; multiline?: boolean; kind?: PromptKind; clearable?: boolean },
 ): Promise<string | null> {
   return new Promise((resolve) => {
     const request: PromptRequest = {
@@ -108,6 +110,7 @@ export function appPrompt(
       maxLength: opts.maxLength,
       multiline: opts.multiline,
       kind: opts.kind ?? "text",
+      clearable: opts.clearable,
       resolve,
     };
     usePromptStore.setState(enqueueRequest(usePromptStore.getState(), request));
@@ -368,7 +371,7 @@ function PromptBody({ request }: { request: PromptRequest }) {
   const [value, setValue] = useState(request.initialValue);
   const titleRef = useModalAccessibility(true, request.id, false);
   const { visible, answer: onClose, gone } = useAnswer((answer: string | null) => closeRequest(usePromptStore, request, (open) => open.resolve(answer)));
-  const ready = value.trim() !== "";
+  const ready = value.trim() !== "" || (request.clearable === true && request.initialValue.trim() !== "");
   return (
     <DialogShell kind="prompt" visible={visible} onGone={gone} title={request.title} message={request.message} titleRef={titleRef} onDismiss={() => onClose(null)}>
       <TextField

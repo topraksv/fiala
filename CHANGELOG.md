@@ -10,6 +10,8 @@ bölümü olmayan sürüm yayımlanamaz.
 
 ## Sonraki sürüm
 
+- Kutu, kişi, belge ve ilaç ayrıntılarında bir alanı boşaltıp kaydedince artık siliniyor; yanlış yazılan bir alerji ya da kronik hastalık acil durum kartından kaldırılabiliyor.
+- Bir kutuyu katıldığın bir haneye taşıdıysan, yedeğin başka bir hesaba ya da internetsiz yeni bir cihaza artık tümüyle reddedilmeden geri yükleniyor.
 - Ayarlar → Renk Paleti'nde Adaçayı yeniden listede; başka bir palete geçen geri dönebiliyor.
 - Eşitleme sürerken bir haneden ayrılınca ayrılma artık kaybolmuyor; hane, sunucu ayrılmayı duyduktan sonra cihazdan kalkıyor.
 - "Bekleyen Kayıtlar"da vazgeçilen bir fotoğrafın satırındaki uyarı, uygulama yeniden açılmayı beklemeden kalkıyor.

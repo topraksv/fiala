@@ -123,7 +123,7 @@ export default function BoxScreen() {
     read: (typed: string) => T | null,
     invalid = "",
   ) => {
-    const typed = (await appPrompt(tr.box.changeTitle(label), message, { confirmLabel: tr.common.save, ...options }))?.trim();
+    const typed = (await appPrompt(tr.box.changeTitle(label), message, { confirmLabel: tr.common.save, clearable: true, ...options }))?.trim();
     if (typed == null) return;
     const value = typed ? read(typed) : null;
     if (typed && value == null) return void appError(invalid);

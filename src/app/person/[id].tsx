@@ -68,7 +68,7 @@ export default function PersonScreen() {
   };
 
   const changeWarn = async () => {
-    const typed = (await appPrompt(tr.box.warn, tr.person.warnHint, { confirmLabel: tr.common.save, kind: "amount", examples: ["7", "30", "90"], initialValue: person.warnDays?.toString() ?? "", maxLength: 3 }))?.trim();
+    const typed = (await appPrompt(tr.box.warn, tr.person.warnHint, { confirmLabel: tr.common.save, kind: "amount", examples: ["7", "30", "90"], initialValue: person.warnDays?.toString() ?? "", maxLength: 3, clearable: true }))?.trim();
     if (typed == null) return;
     const warnDays = typed ? parseDays(typed, WARN_DAYS_MAX) : null;
     if (typed && warnDays == null) return void appError(tr.box.warnInvalid);
@@ -76,7 +76,7 @@ export default function PersonScreen() {
   };
 
   const changeHealth = async (field: "allergies" | "conditions") => {
-    const typed = (await appPrompt(tr.person[field], tr.person[`${field}Hint`], { confirmLabel: tr.common.save, initialValue: person[field] ?? "", maxLength: HEALTH_MAX, multiline: true }))?.trim();
+    const typed = (await appPrompt(tr.person[field], tr.person[`${field}Hint`], { confirmLabel: tr.common.save, initialValue: person[field] ?? "", maxLength: HEALTH_MAX, multiline: true, clearable: true }))?.trim();
     if (typed == null || typed === (person[field] ?? "")) return;
     if (typed && !hasHealthConsent(settings.data)) {
       if (!(await appConfirm(tr.addBox.consentTitle, tr.addBox.consentBody, tr.addBox.consentConfirm))) return;

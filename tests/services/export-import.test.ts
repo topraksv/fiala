@@ -666,21 +666,29 @@ describe("a refused backup", () => {
     }
   });
 
-  it("refuses a dose answer naming a plan or a move it does not hold", async () => {
+  it("refuses a dose answer naming a plan it does not hold, and lets a plan's box and its move be another cabinet's", async () => {
     const box = await addPackage(ME, { name: "Parol", gtin: GTIN }, { unit: "tablet" }, 20_000);
     const plan = await addDosePlan({ productId: await deterministicId(naturalKeys.product(ME, GTIN)), packageId: box, personId: null, amountMilli: 1000, times: ["08:00"], weekdays: 127, startsOn: "2026-10-19", endsOn: null, instructions: null });
     await answerDose(plan, { dueOn: "2026-10-20", dueTime: "08:00" }, "taken");
+    await addDocument(ME, { kind: "prescription", title: "Reçete", personId: null, issuedOn: null, note: null, reference: null }, { base64: PDF, type: "pdf" }, { packageId: box });
     const backup = readBackup(await buildBackupText(ME));
     expect(backup.tables.dose_logs?.[0]).toMatchObject({ plan_id: plan, move_id: expect.any(String) });
     harness.db = migratedDatabase();
     households(harness.db);
     expect(await restoreBackup(ME, backup, online), "named by the file, held by the file").toMatchObject({ kept: 1, closed: 0 });
-    for (const column of ["plan_id", "move_id"]) {
-      harness.db = migratedDatabase();
-      households(harness.db);
-      const tables = { ...backup.tables, dose_logs: backup.tables.dose_logs!.map((log) => ({ ...log, [column]: "01900000-0000-7000-8000-0000000000e9" })) };
-      await expect(restoreBackup(ME, { ...backup, tables }, online), column).rejects.toThrow("Doz kayıtları bölümündeki 1. kayıt alınamadı: bağlı olduğu kayıt");
-    }
+    harness.db = migratedDatabase();
+    households(harness.db);
+    const elsewhere = "01900000-0000-7000-8000-0000000000e9";
+    const logs = (column: string) => backup.tables.dose_logs!.map((log) => ({ ...log, [column]: elsewhere }));
+    await expect(restoreBackup(ME, { ...backup, tables: { ...backup.tables, dose_logs: logs("plan_id") } }, online)).rejects.toThrow("Doz kayıtları bölümündeki 1. kayıt alınamadı: bağlı olduğu kayıt");
+    // A box moved to a household the backup leaves out (moveBox).
+    const moved = { ...backup.tables, dose_plans: backup.tables.dose_plans!.map((row) => ({ ...row, package_id: elsewhere })), dose_logs: logs("move_id"), document_links: backup.tables.document_links!.map((row) => ({ ...row, package_id: elsewhere })) };
+    await restoreBackup(ME, { ...backup, tables: moved }, offline);
+    expect([...harness.db.prepare("SELECT package_id AS id FROM dose_plans UNION ALL SELECT move_id FROM dose_logs UNION ALL SELECT package_id FROM document_links").all()]).toEqual([{ id: elsewhere }, { id: elsewhere }, { id: elsewhere }]);
+    harness.db = migratedDatabase();
+    households(harness.db);
+    await restoreBackup(ME, { ...backup, tables: { ...moved, document_links: moved.document_links.map((row) => ({ ...row, product_id: elsewhere, package_id: null })) } }, offline);
+    expect(harness.db.prepare("SELECT product_id AS id FROM document_links").all(), "a link to a product elsewhere").toEqual([{ id: elsewhere }]);
   });
 
   it("is refused past 100,000 rows in all, and read at exactly 100,000, and not written past it", async () => {

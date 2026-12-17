@@ -57,8 +57,10 @@ const NAMES: Record<string, BackupTable> = {
   location_id: "locations",
   tag_id: "tags",
   plan_id: "dose_plans",
-  move_id: "package_moves",
 };
+
+/** May be another cabinet's, which the backup leaves out (migrations 14, 15), as a dose's move is. */
+const ELSEWHERE = ["dose_plans.package_id", "document_links.package_id", "document_links.product_id"];
 
 /** A column naming a file in Storage. */
 const FILE_COLUMNS = ["photo_id", "file_id"] as const;
@@ -217,7 +219,7 @@ function checkNames(candidates: readonly Candidate[], tables: Backup["tables"], 
   for (const { table, row, index } of candidates) {
     for (const [column, target] of Object.entries(NAMES)) {
       const id = row[column];
-      if (typeof id === "string" && !held.get(target)!.has(id) && !inFile.get(target)!.has(id)) invalid("link", table, index);
+      if (typeof id === "string" && !ELSEWHERE.includes(`${table}.${column}`) && !held.get(target)!.has(id) && !inFile.get(target)!.has(id)) invalid("link", table, index);
     }
   }
 }

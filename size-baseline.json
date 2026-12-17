@@ -1,8 +1,8 @@
 {
-  "src": 1012699,
-  "srcLines": 25258,
-  "tests": 677425,
-  "testsLines": 14593,
+  "src": 1013177,
+  "srcLines": 25263,
+  "tests": 678563,
+  "testsLines": 14601,
   "raised": [
     {
       "on": "2026-11-30",
@@ -489,6 +489,22 @@
       "tests": 677519,
       "testsLines": 14594,
       "reason": "D13: a leave made while a sync runs is sent before the list or household is let go (devil integrity, red first)"
+    },
+    {
+      "on": "2026-12-17",
+      "src": 1012899,
+      "srcLines": 25259,
+      "tests": 678225,
+      "testsLines": 14597,
+      "reason": "D13: a backup naming a box moved to a joined household restores instead of being refused whole (devil integrity, fiala)"
+    },
+    {
+      "on": "2026-12-17",
+      "src": 1013177,
+      "srcLines": 25263,
+      "tests": 678563,
+      "testsLines": 14601,
+      "reason": "D13: a prompt clearing a held value confirms when emptied (clearable, fiala callers); a restored document link may name a product elsewhere (devil, fiala)"
     }
   ]
 }

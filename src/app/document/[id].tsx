@@ -126,7 +126,7 @@ function Details({ document, editable }: { document: CabinetDocument; editable: 
 
   /** Ask for one field and save it; emptied, it is no longer known. */
   const change = async (field: "title" | "issuedOn" | "reference" | "note", label: string, options: Omit<Parameters<typeof appPrompt>[2], "confirmLabel">, message = "") => {
-    const typed = (await appPrompt(tr.box.changeTitle(label), message, { confirmLabel: tr.common.save, ...options }))?.trim();
+    const typed = (await appPrompt(tr.box.changeTitle(label), message, { confirmLabel: tr.common.save, clearable: field !== "title", ...options }))?.trim();
     if (typed == null) return;
     const value = field === "issuedOn" && typed ? parseDay(typed) : typed || null;
     if (typed && value == null) return void appError(tr.addBox.dayInvalid);
