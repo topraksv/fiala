@@ -305,6 +305,7 @@ describe("whose rows the device holds", () => {
     expect(readNotes()).toEqual(["Market"]);
     expect(device.stored.get(OWNER)).toBe(A.id);
     expect(device.stored.get(LAST_USER)).toBe(A.id);
+    expect(device.stored.get(`${LOGIN}.current.${A.id}`), "Auth's own sign-in time, not the device clock").toBe("2026-09-26T09:00:00.000Z");
     expect(sync.calls, "and syncs them under it").toEqual([`start:${A.id}`]);
   });
 
