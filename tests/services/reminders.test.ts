@@ -9,6 +9,9 @@ const phone = vi.hoisted(() => ({
   ios: 0 as number | null,
   granted: true,
   planFails: false,
+  refuseWrites: false,
+  rings: 1,
+  onSchedule: null as null | (() => void),
   planned: [] as (string | null)[],
   channels: [] as unknown[],
   scheduled: [] as unknown[],
@@ -42,12 +45,19 @@ vi.mock("expo-notifications", () => ({
     return { remove: () => void taps.removed++ };
   },
   scheduleNotificationAsync: async (request: { content: { title: string; body: string }; trigger: { type?: string } | null }) => {
+    phone.onSchedule?.();
     if (request.trigger?.type) phone.scheduled.push(request), calls.push(`${request.trigger.type}: ${request.content.title} — ${request.content.body}`);
     else phone.sent.push(request);
   },
 }));
 vi.mock("../../src/kit/services/kv", () => ({
-  kv: { get: async (key: string) => phone.stored.get(key) ?? null, set: async (key: string, value: string) => void phone.stored.set(key, value) },
+  kv: {
+    get: async (key: string) => phone.stored.get(key) ?? null,
+    set: async (key: string, value: string) => {
+      if (phone.refuseWrites) throw new Error("SQLITE_FULL");
+      phone.stored.set(key, value);
+    },
+  },
 }));
 // The app's plan, words and routes are its own and tested beside it; here, one reminder that opens home.
 vi.mock("../../src/parts/reminder-parts", () => ({
@@ -56,7 +66,7 @@ vi.mock("../../src/parts/reminder-parts", () => ({
     plan: async (me: string | null) => {
       if (phone.planFails) throw new Error("SQLITE_BUSY");
       phone.planned.push(me);
-      return [{ at: new Date(2030, 0, 1, 9), title: "Bugün", body: "Market", data: { to: "home" } }];
+      return Array.from({ length: phone.rings }, () => ({ at: new Date(2030, 0, 1, 9), title: "Bugün", body: "Market", data: { to: "home" } }));
     },
     route: (data: { to?: string }) => (data.to === "home" ? "/" : null),
   },
@@ -70,7 +80,7 @@ const CLEARED = ["cancel", "dismiss"];
 
 beforeEach(() => {
   calls.length = 0;
-  Object.assign(phone, { os: "android", ios: 0, granted: true, planFails: false, planned: [], channels: [], scheduled: [], sent: [] });
+  Object.assign(phone, { os: "android", ios: 0, granted: true, planFails: false, refuseWrites: false, rings: 1, onSchedule: null, planned: [], channels: [], scheduled: [], sent: [] });
   phone.stored.clear();
 });
 
@@ -85,7 +95,7 @@ describe("reminders on the phone", () => {
     phone.granted = false;
     expect(await enableReminders("me")).toBe(false);
     expect(calls).toEqual(["ask", ...CLEARED]);
-    expect(phone.stored.get(`${APP}.reminders.on`), "the key every app wrote before the kit owned it").toBe("false");
+    expect(phone.stored.get(REMINDERS_KEY), "the key the app names in its identity").toBe("false");
     calls.length = 0;
     phone.granted = true;
     expect(await enableReminders("me")).toBe(true);
@@ -129,6 +139,12 @@ describe("reminders on the phone", () => {
     await disableReminders();
     expect(calls).toEqual(CLEARED);
     expect(phone.stored.get(REMINDERS_KEY)).toBe("false");
+    // A switch the phone refused to store still clears.
+    phone.refuseWrites = true;
+    calls.length = 0;
+    await expect(disableReminders()).rejects.toThrow("SQLITE_FULL");
+    expect(calls).toEqual(CLEARED);
+    phone.refuseWrites = false;
     await saveRemindersOn(true);
     phone.granted = false;
     calls.length = 0;
@@ -144,6 +160,17 @@ describe("reminders on the phone", () => {
     calls.length = 0;
     await replanReminders("next");
     expect(calls).toEqual(["cancel", "date: Bugün — Market"]);
+
+    // A switch-off that lands while a plan is still scheduling waits its turn: a clear outside the queue is followed by the rest of the loop, and the reminders stay on with the switch off.
+    await saveRemindersOn(true);
+    calls.length = 0;
+    phone.rings = 3;
+    let off: Promise<void> | undefined;
+    phone.onSchedule = () => void (off ??= disableReminders());
+    await replanReminders("me");
+    await off;
+    expect(calls).toEqual(["cancel", ...Array(3).fill("date: Bugün — Market"), ...CLEARED]);
+    expect(phone.stored.get(REMINDERS_KEY)).toBe("false");
   });
 });
 

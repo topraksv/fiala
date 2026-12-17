@@ -20,3 +20,6 @@ export const LOCAL_USER_ID = "local";
 
 /** The key of the app lock's on/off choice, as stored on phones today: changing it turns every lock off. */
 export const LOCK_KEY = "fiala.lock";
+
+/** The key of the reminders' on/off choice, as stored on phones today: changing it turns every phone's reminders off. */
+export const REMINDERS_KEY = "fiala.reminders.on";

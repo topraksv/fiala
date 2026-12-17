@@ -31,8 +31,8 @@ async function ensureChannel(): Promise<void> {
 
 /** Nothing scheduled and nothing left in the tray: a notice names what the next account on this phone must not read. */
 async function clear(): Promise<void> {
-  await Notifications.cancelAllScheduledNotificationsAsync();
-  await Notifications.dismissAllNotificationsAsync();
+  // Both at once: a refused cancel must not leave yesterday's notices readable in the tray.
+  await Promise.all([Notifications.cancelAllScheduledNotificationsAsync(), Notifications.dismissAllNotificationsAsync()]);
 }
 
 // Planning at start and at every trip to the background can overlap, and a cancel must not land before a plan in
@@ -94,9 +94,11 @@ async function replace(me: string | null): Promise<void> {
   }
 }
 
+// Kept across subscriptions: an app that re-subscribes at every unlock must not replay a tap whose clear failed.
+const handled = new Set<string>();
+
 /** A handled launch response is cleared, or every later read replays it, after a sign-in to another account too. */
 export function followReminderTaps(open: (route: Route) => void): () => void {
-  const handled = new Set<string>();
   const take = (response: Notifications.NotificationResponse | null) => {
     if (!response || response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
     const key = response.notification.request.identifier;
