@@ -280,6 +280,16 @@
       "measuredOn": "96fbb55663daa1458bb046b9d82a52e5ff74f9bc",
       "measuredDate": "2026-10-23"
     },
+    "src/kit/services/app-lock.ts": {
+      "score": 95.21,
+      "killed": 159,
+      "timeout": 0,
+      "survived": 8,
+      "noCoverage": 0,
+      "cost": 1290,
+      "measuredOn": "602b1d9ddefb98c635a57116e93f5db53663358c",
+      "measuredDate": "2026-12-17"
+    },
     "src/kit/services/barcode-scan.native.ts": {
       "score": 100,
       "killed": 22,
