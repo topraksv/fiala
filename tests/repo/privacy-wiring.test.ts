@@ -24,7 +24,9 @@ describe("the device's key-value store", () => {
     expect(keys.length).toBeGreaterThanOrEqual(5);
     for (const key of keys) {
       expect(key).not.toMatch(/token|password|secret|credential|jwt|session/i);
-      expect(key).toMatch(new RegExp(`^("${APP}\\.[\\w.-]+"|[A-Z][A-Z0-9_]*_KEY|(APPEARANCE_)?KEYS\\.\\w+)$`));
+      // A backtick key may interpolate a plain identifier or member path under `${APP}.`, nothing computed.
+      const templated = String.raw`\`${APP}\.(?:[\w.-]|\$\{[\w.]+\})+\``;
+      expect(key).toMatch(new RegExp(`^("${APP}\\.[\\w.-]+"|${templated}|[A-Z][A-Z0-9_]*_KEY|(APPEARANCE_)?KEYS\\.\\w+)$`));
     }
   });
 });

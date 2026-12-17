@@ -23,6 +23,9 @@ const SERVER_SQLITE_STUB = path.resolve(__dirname, "src/kit/db/expo-sqlite.serve
  */
 const REALTIME_STUB = path.resolve(__dirname, "src/kit/sync/realtime-absent.js");
 
+/** `expo-sqlite` requires the devtools client behind `__DEV__`, which Metro collects before the minifier drops it: 14.8 KB of a release's entry. */
+const DEVTOOLS_STUB = path.resolve(__dirname, "src/kit/db/devtools-absent.js");
+
 /**
  * A server render has no database, so its bundle does not carry the driver.
  * `web.output` is "static": every route is rendered once in Node, and that pass
@@ -36,6 +39,9 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   }
   if (moduleName === "@supabase/realtime-js" && context.originModulePath.includes(`${path.sep}@supabase${path.sep}supabase-js${path.sep}`)) {
     return { type: "sourceFile", filePath: REALTIME_STUB };
+  }
+  if (moduleName === "expo/devtools" && !context.dev) {
+    return { type: "sourceFile", filePath: DEVTOOLS_STUB };
   }
   return (defaultResolveRequest ?? context.resolveRequest)(context, moduleName, platform);
 };

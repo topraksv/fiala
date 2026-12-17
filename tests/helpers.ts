@@ -4,8 +4,10 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { drizzle } from "drizzle-orm/sqlite-proxy";
 
+import { OWNER_COLUMN } from "../src/parts/write-parts";
+
 /** Every migration statement, in order, as the app's runner splits them. */
-const migrationStatements: string[] = (() => {
+export const migrationStatements: string[] = (() => {
   const dir = join(import.meta.dirname, "../src/db/migrations");
   return readdirSync(dir)
     .filter((name) => /^\d{4}_.+\.sql$/.test(name))
@@ -21,8 +23,8 @@ export function migratedDatabase(): DatabaseSync {
   return db;
 }
 
-/** What a row needs beyond its own columns to be written here: nothing, as no row names its owner. */
-export const OWNER: Record<string, unknown> = {};
+/** What a row needs beyond its own columns to be written here: its owner, where a row names one. */
+export const OWNER: Record<string, unknown> = OWNER_COLUMN === null ? {} : { [OWNER_COLUMN.replace(/_(\w)/g, (_, letter: string) => letter.toUpperCase())]: "user-1" };
 
 type Bind = (string | number | null)[];
 
@@ -32,9 +34,11 @@ type Bind = (string | number | null)[];
  * driver underneath is Node's.
  *
  * `db` is a getter because the database is made in `beforeEach`, after the
- * hoisted `vi.mock` factory that calls this has already run.
+ * hoisted `vi.mock` factory that calls this has already run. `onAcquire` counts
+ * how often the driver is reached, for a suite that proves a call does not
+ * re-open the database per row.
  */
-export function sqliteClientMock(db: () => DatabaseSync) {
+export function sqliteClientMock(db: () => DatabaseSync, onAcquire?: () => void) {
   const database = drizzle(async (sql, params, method) => {
     const statement = db().prepare(sql);
     if (method === "run") {
@@ -50,12 +54,15 @@ export function sqliteClientMock(db: () => DatabaseSync) {
   let chain: Promise<unknown> = Promise.resolve();
   return {
     getDb: () => database,
-    getSqliteAsync: async () => ({
-      getFirstAsync: async (sql: string, args: Bind = []) => db().prepare(sql).get(...args) ?? null,
-      getAllAsync: async (sql: string, args: Bind = []) => db().prepare(sql).all(...args),
-      runAsync: async (sql: string, args: Bind = []) => ({ changes: Number(db().prepare(sql).run(...args).changes) }),
-      execAsync: async (sql: string) => void db().exec(sql),
-    }),
+    getSqliteAsync: async () => {
+      onAcquire?.();
+      return {
+        getFirstAsync: async (sql: string, args: Bind = []) => db().prepare(sql).get(...args) ?? null,
+        getAllAsync: async (sql: string, args: Bind = []) => db().prepare(sql).all(...args),
+        runAsync: async (sql: string, args: Bind = []) => ({ changes: Number(db().prepare(sql).run(...args).changes) }),
+        execAsync: async (sql: string) => void db().exec(sql),
+      };
+    },
     withTransaction: (task: () => Promise<void>) => {
       const run = chain.then(async () => {
         db().exec("BEGIN");

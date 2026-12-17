@@ -1,11 +1,13 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { APP, NAME } from "../../src/parts/identity";
-import { appStoreMajor, appVersionOf, entryOf, greenRun, mutationProven, openRuns, otaRecord, titleOf } from "../../scripts/check-published.mjs";
+import { appStoreMajor, appVersionOf, entryOf, greenRun, mutationProven, openRuns, otaRecord, storeSdkMajor, titleOf } from "../../scripts/check-published.mjs";
 
 const root = join(import.meta.dirname, "../..");
 
@@ -72,6 +74,56 @@ describe("check-published", () => {
     expect(appStoreMajor({ resultCount: 1, results: [{ version: "57.0.9" }] })).toBe(57);
     expect(appStoreMajor({ resultCount: 0, results: [] })).toBeNull();
     expect(appStoreMajor({ results: [{ version: "" }] })).toBeNull();
+  });
+
+  it("reads the stores' SDK as the newest released one, not the newest listed", () => {
+    const notes = (major: number) => `https://expo.dev/changelog/sdk-${major}`;
+    // api.expo.dev listed 58 as a preview on 2026-09-15, and on 2026-09-30 as a
+    // beta with no prerelease tag: only its missing release notes said so.
+    expect(storeSdkMajor({
+      "58.0.0": { expoVersion: "~58.0.0-preview.1", iosClientVersion: "58.0.0" },
+      "57.0.0": { expoVersion: "~57.0.22", iosClientVersion: "57.0.9", releaseNoteUrl: notes(57) },
+    })).toBe(57);
+    expect(storeSdkMajor({
+      "58.0.0": { expoVersion: "~58.0.2", iosClientVersion: "58.0.2" },
+      "57.0.0": { expoVersion: "~57.0.26", iosClientVersion: "57.0.9", releaseNoteUrl: notes(57) },
+    })).toBe(57);
+    expect(storeSdkMajor({})).toBeNull();
+  });
+
+  // A live site answers 200 with the previous build too.
+  it("passes a live site only when it serves this build's entry bundle and version", async () => {
+    const version = JSON.parse(readFileSync(join(root, "app.json"), "utf8")).expo.version;
+    const bundle = (declared: string) => `y="${JSON.stringify({ name: NAME, slug: APP, version: declared }).replaceAll('"', '\\"')}"`;
+    const entry = "/_expo/static/js/web/entry-0123abcd.js";
+    const routes: Record<string, string> = { [`/${APP}/`]: `<script src="/${APP}${entry}"></script>`, [`/${APP}${entry}`]: bundle(version), [`/${APP}/privacy`]: "<html></html>" };
+    const server = createServer((request, response) => {
+      const body = routes[request.url ?? ""];
+      response.writeHead(body == null ? 404 : 200);
+      response.end(body ?? "");
+    });
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/${APP}/`;
+    const run = (...args: string[]) => new Promise<{ status: number | null; output: string }>((done) => {
+      const child = spawn(process.execPath, [join(root, "scripts/check-published.mjs"), "web", base, ...args]);
+      let output = "";
+      child.stdout.on("data", (chunk) => (output += chunk));
+      child.stderr.on("data", (chunk) => (output += chunk));
+      child.on("close", (status) => done({ status, output }));
+    });
+    try {
+      const live = await run("--entry", entry);
+      expect(live.status, live.output).toBe(0);
+      const stale = await run("--entry", "/_expo/static/js/web/entry-ffff0000.js", "--wait", "0");
+      expect(stale.output).toContain("this run built /_expo/static/js/web/entry-ffff0000.js");
+      expect(stale.status).toBe(1);
+      routes[`/${APP}${entry}`] = bundle("0.0.1");
+      const behind = await run("--entry", entry);
+      expect(behind.output).toContain(`production is not serving ${version}: the live bundle declares 0.0.1`);
+      expect(behind.status).toBe(1);
+    } finally {
+      await new Promise<void>((done) => server.close(() => done()));
+    }
   });
 
   // `eas.json` names the CLI the project needs; the publish runs another only

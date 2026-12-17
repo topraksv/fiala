@@ -32,7 +32,7 @@ const MUTATION_RELEVANT = /^src\/(?:(?:kit\/)?(?:domain|data|db|sync|auth|servic
 // Files in that scope with no logic to mutate: generated migrations; the schema and its shared tables,
 // whose mutants are all static and test a mirror of what Postgres enforces;
 // server and web stand-ins that only throw.
-const MUTATION_EXCLUDED = /^src\/(?:db\/migrations\/|kit\/db\/(?:sync-tables\.ts|expo-sqlite\.server\.js)$|data\/hooks\.ts$|kit\/sync\/realtime-absent\.js$)/;
+const MUTATION_EXCLUDED = /^src\/(?:db\/migrations\/|kit\/db\/(?:sync-tables\.ts|expo-sqlite\.server\.js|devtools-absent\.js)$|data\/hooks\.ts$|kit\/sync\/realtime-absent\.js$)/;
 
 // Everything below is the same file in both repositories.
 

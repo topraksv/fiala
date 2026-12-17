@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { evaluate as evaluateMutation, recordedFrom, scoreOf } from "../../scripts/check-mutation-ratchet.mjs";
+import { evaluate as evaluateMutation, recordedFrom, scoreOf, scoresFromReport } from "../../scripts/check-mutation-ratchet.mjs";
 import { selectMutationScope } from "../../stryker.ci.config.mjs";
 
 const root = join(import.meta.dirname, "../..");
@@ -13,11 +13,14 @@ describe("mutation ratchet", () => {
   it("counts a timeout as detected and an uncovered mutant against the total", () => {
     expect(scoreOf([{ status: "Killed" }, { status: "Timeout" }, { status: "Survived" }, { status: "NoCoverage" }])).toBe(50);
     expect(scoreOf([{ status: "CompileError" }])).toBe(100);
+    expect(scoresFromReport({ files: { "a.ts": { mutants: [{ status: "Killed" }, { status: "Survived" }] } } })).toEqual({ "a.ts": 50 });
   });
 
   it("holds a file to its recorded score, half a point of runner drift aside", () => {
     expect(evaluateMutation({ "a.ts": 91.4 }, { files: { "a.ts": { score: 91.8 } } }, present).problems).toEqual([]);
     expect(evaluateMutation({ "a.ts": 91.2 }, { files: { "a.ts": { score: 91.8 } } }, present).problems[0]).toMatch(/^WORSE a\.ts: 91\.80 -> 91\.20\./);
+    // A rise is reported, not failed, so it can be recorded.
+    expect(evaluateMutation({ "a.ts": 95 }, { files: { "a.ts": { score: 91.8 } } }, present)).toEqual({ problems: [], improvements: ["a.ts: 91.80 -> 95.00"] });
   });
 
   it("records the counts behind each score, what they cost, and the tree it was measured on", () => {
@@ -38,6 +41,7 @@ describe("mutation ratchet", () => {
       const valid = detected + entry.survived! + entry.noCoverage!;
       expect(valid === 0 ? 100 : Number(((detected / valid) * 100).toFixed(2)), file).toBe(entry.score);
       expect(entry.measuredOn, file).toMatch(/^[0-9a-f]{40}$/);
+      expect(entry.measuredDate, file).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     }
   });
 
