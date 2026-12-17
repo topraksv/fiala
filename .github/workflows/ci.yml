@@ -332,7 +332,7 @@ jobs:
       # Uploaded here and only here. `deploy-web` consumes this exact artifact,
       # so the bytes that were budget-checked are the bytes that get served.
       - if: needs.classify.outputs.deploy_web == 'true'
-        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: dist
 

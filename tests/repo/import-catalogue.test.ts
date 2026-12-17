@@ -5,7 +5,7 @@ import { catalogueRows, gtinOf, newestList } from "../../scripts/import-catalogu
 describe("import-catalogue", () => {
   it("takes the newest list the page links to, whatever order it lists them in", () => {
     const link = (date: string, guid: string) => `<a href="https://titck.gov.tr/storage/Archive/2026/x/RuhsatlBeeriTbbirnlerListesi${date}_${guid}.xlsx">`;
-    const page = [link("16.10.2026", "b"), link("23.10.2026", "a"), link("31.12.2025", "c"), '<a href="https://titck.gov.tr/x.pdf">'].join("");
+    const page = [link("16.10.2026", "b"), link("23.10.2026", "a"), link("31.12.2025", "c"), '<a href="https://titck.gov.tr/x.pdf">', link("24.10.2026", "d").replace("titck.gov.tr", "example.com")].join("");
     expect(newestList(page)).toEqual({ url: "https://titck.gov.tr/storage/Archive/2026/x/RuhsatlBeeriTbbirnlerListesi23.10.2026_a.xlsx", listedOn: "2026-10-23" });
     expect(newestList("<p>Liste yok</p>")).toBeNull();
   });

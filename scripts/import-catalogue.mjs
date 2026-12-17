@@ -26,7 +26,7 @@ export const MIN_ROWS = 15_000;
 /** The newest list the page links to, with its date as a local day. */
 export function newestList(html) {
   let newest = null;
-  for (const [url, day, month, year] of html.matchAll(/https?:\/\/[^"'\s<>]*?(\d{2})\.(\d{2})\.(\d{4})_[^"'\s<>]*?\.xlsx/g)) {
+  for (const [url, day, month, year] of html.matchAll(/https:\/\/(?:www\.)?titck\.gov\.tr\/[^"'\s<>]*?(\d{2})\.(\d{2})\.(\d{4})_[^"'\s<>]*?\.xlsx/g)) {
     const listedOn = `${year}-${month}-${day}`;
     if (!newest || listedOn > newest.listedOn) newest = { url, listedOn };
   }
