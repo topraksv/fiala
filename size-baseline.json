@@ -1,8 +1,8 @@
 {
-  "src": 1013471,
+  "src": 1013487,
   "srcLines": 25274,
-  "tests": 679396,
-  "testsLines": 14620,
+  "tests": 679639,
+  "testsLines": 14622,
   "raised": [
     {
       "on": "2026-11-30",
@@ -537,6 +537,14 @@
       "tests": 679396,
       "testsLines": 14620,
       "reason": "devil pass 5: the migration runner's check-before-record order is asserted again; the session exemption names frozen"
+    },
+    {
+      "on": "2026-12-18",
+      "src": 1013487,
+      "srcLines": 25274,
+      "tests": 679639,
+      "testsLines": 14622,
+      "reason": "the pass-6 revert (kit 2afe8c5): this baseline was lowered on the uncommitted pass-6 tree, which the revert undid; it now measures the tree HEAD holds"
     }
   ]
 }
