@@ -366,10 +366,10 @@
       "timeout": 0,
       "survived": 0,
       "noCoverage": 0,
-      "cost": 1971,
-      "ms": 52867,
-      "measuredOn": "2502cb72bc7f7fa1c773ead438f6261e908d3f03",
-      "measuredDate": "2026-12-17"
+      "cost": 116,
+      "ms": 683,
+      "measuredOn": "6113692b25c8fdee75bf2321f71b899a0b67a071",
+      "measuredDate": "2026-12-18"
     },
     "src/kit/services/reminders.ts": {
       "score": 100,
@@ -377,10 +377,10 @@
       "timeout": 0,
       "survived": 0,
       "noCoverage": 0,
-      "cost": 821,
-      "ms": 18602,
-      "measuredOn": "2502cb72bc7f7fa1c773ead438f6261e908d3f03",
-      "measuredDate": "2026-12-17"
+      "cost": 27,
+      "ms": 67,
+      "measuredOn": "6113692b25c8fdee75bf2321f71b899a0b67a071",
+      "measuredDate": "2026-12-18"
     },
     "src/kit/services/share.ts": {
       "score": 100,
