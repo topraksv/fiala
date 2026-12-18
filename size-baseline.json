@@ -1,8 +1,8 @@
 {
-  "src": 1013331,
-  "srcLines": 25270,
-  "tests": 679260,
-  "testsLines": 14616,
+  "src": 1013466,
+  "srcLines": 25274,
+  "tests": 679294,
+  "testsLines": 14618,
   "raised": [
     {
       "on": "2026-11-30",
@@ -521,6 +521,14 @@
       "tests": 679260,
       "testsLines": 14616,
       "reason": "decision 87: the database client, the migration runner and the reminder parts join the 100 coverage floor, with the tests that drive their last branches"
+    },
+    {
+      "on": "2026-12-18",
+      "src": 1013466,
+      "srcLines": 25274,
+      "tests": 679294,
+      "testsLines": 14618,
+      "reason": "decision 87: db-parts and session-parts join the 100 coverage floor (Helix's hold record logic); apps whose copies only list kit functions exempt them with the reason"
     }
   ]
 }

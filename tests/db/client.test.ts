@@ -115,8 +115,6 @@ describe("opening", () => {
     vi.useFakeTimers();
     const refused = fakeDatabase();
     refused.execAsync.mockRejectedValueOnce(locked());
-    // A close that fails too must not stand in for the pragma's error.
-    refused.closeAsync.mockRejectedValueOnce(locked());
     const good = fakeDatabase();
     harness.open.mockResolvedValueOnce(refused).mockResolvedValueOnce(good);
     const { getSqliteAsync } = await load();
@@ -164,7 +162,11 @@ describe("opening", () => {
 describe("a corrupt copy", () => {
   it("is deleted, opened again at once, and told about once", async () => {
     const db = fakeDatabase();
-    harness.open.mockRejectedValueOnce(corrupt()).mockResolvedValueOnce(db);
+    // Found by the pragma, on a connection whose close fails too: the corruption, not the close, is what is answered.
+    const broken = fakeDatabase();
+    broken.execAsync.mockRejectedValueOnce(corrupt());
+    broken.closeAsync.mockRejectedValueOnce(locked());
+    harness.open.mockResolvedValueOnce(broken).mockResolvedValueOnce(db);
     const { getSqliteAsync, takeDatabaseRebuilt } = await load();
 
     await expect(getSqliteAsync()).resolves.toBe(db);

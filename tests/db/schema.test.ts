@@ -17,11 +17,12 @@ describe("the schema and the migrations", () => {
       const db = migratedDatabase();
       const onDisk = (db.prepare(`PRAGMA table_info(${name})`).all() as { name: string }[]).map((column) => column.name);
       // Indexes made by CREATE INDEX, as drizzle-kit writes one for a unique column too.
+      const config = getTableConfig(table);
       const indexes = (db.prepare(`PRAGMA index_list(${name})`).all() as { name: string; origin: string }[]).filter((index) => index.origin === "c").map((index) => index.name);
       db.close();
       expect(onDisk.sort()).toEqual(Object.values(getTableColumns(table)).map((column) => column.name).sort());
       expect(indexes.sort(), "an index the schema names and no migration made").toEqual(
-        [...getTableConfig(table).indexes.map((index) => index.config.name), ...getTableConfig(table).columns.filter((column) => column.isUnique).map((column) => column.uniqueName)].sort(),
+        [...config.indexes.map((index) => index.config.name), ...config.columns.filter((column) => column.isUnique).map((column) => column.uniqueName)].sort(),
       );
     },
   );
