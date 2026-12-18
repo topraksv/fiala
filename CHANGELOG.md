@@ -8,22 +8,22 @@ Notlar kısa tutulur: ne değişti, tek cümle. Sebebi ve ölçümü commit'te.
 `scripts/release-notes.mjs` bir bölümü etiketinin GitHub sürüm notuna çevirir;
 bölümü olmayan sürüm yayımlanamaz.
 
-## Sonraki sürüm
+## 0.3.3
 
-- "İlaç Adını Göster" kapatılınca, ilaç adını taşıyan hatırlatmalar ayar kaydedilmeden önce kaldırılıyor ve adsız olarak yeniden kuruluyor. Düğmeye art arda dokununca son dokunuş geçerli oluyor. Kayıt başarısız olursa ekran kayıtlı ayarı yeniden gösteriyor.
-- Mağaza sürümünde (Expo Go'da değil): telefon kilitliyken uygulamanın iPhone'daki dosyaları şifreli kalıyor; Android'in otomatik yedeği bu uygulamanın verilerini almıyor.
-- Kutu, kişi, belge ve ilaç ayrıntılarında bir alanı boşaltıp kaydedince artık siliniyor; yanlış yazılan bir alerji ya da kronik hastalık acil durum kartından kaldırılabiliyor.
+### Patch Changes
+
+- "İlaç Adını Göster" kapatılınca, ilaç adını taşıyan hatırlatmalar ayar kaydedilmeden önce kaldırılıp adsız olarak yeniden kuruluyor. Düğmeye art arda dokununca son dokunuş geçerli oluyor. Kayıt başarısız olursa ekran kayıtlı ayarı yeniden gösteriyor.
+- Kutu, kişi, belge ve ilaç ayrıntılarında bir alanı boşaltıp kaydedince alan artık siliniyor. Yanlış yazılan bir alerji ya da kronik hastalık acil durum kartından kaldırılabiliyor.
 - Bir kutuyu katıldığın bir haneye taşıdıysan, yedeğin başka bir hesaba ya da internetsiz yeni bir cihaza artık tümüyle reddedilmeden geri yükleniyor.
-- Ayarlar → Renk Paleti'nde Adaçayı yeniden listede; başka bir palete geçen geri dönebiliyor.
-- Eşitleme sürerken bir haneden ayrılınca ayrılma artık kaybolmuyor; hane, sunucu ayrılmayı duyduktan sonra cihazdan kalkıyor.
+- Ayarlar → Renk Paleti'nde Adaçayı yeniden listede. Başka bir palete geçen geri dönebiliyor.
+- Eşitleme sürerken bir haneden ayrılınca ayrılma artık kaybolmuyor. Hane, sunucu ayrılmayı duyduktan sonra cihazdan kalkıyor.
+- Silinen ya da kişisel dolaba taşınan bir kutunun fotoğrafını ev halkı artık göremiyor.
 - "Bekleyen Kayıtlar"da vazgeçilen bir fotoğrafın satırındaki uyarı, uygulama yeniden açılmayı beklemeden kalkıyor.
 - Oturum başka bir cihazdan kapatıldıktan hemen sonra yeniden giriş yapınca, cihazdaki temizlik artık yeni girişin kayıtlarını silmiyor.
-- Hatırlatmaları kapatınca ya da oturumu kapatınca bildirim alanında duran hatırlatmalar da siliniyor.
-- İnternet yokken şifre doğrulaması artık deneme sayılmıyor; bağlantı gelince doğru şifre beklemeden kabul ediliyor.
-- Başka bir cihazdan oturum kapatıldığında hatırlatma ve rehber tercihlerin artık bu cihazda açılan bir sonraki hesaba geçmiyor.
-- Silinen ya da kişisel dolaba taşınan bir kutunun fotoğrafını ev halkı artık göremiyor.
-- Hesabını sildikten sonra bu cihazda açılan bir sonraki hesap artık senin hatırlatma ve rehber tercihlerini devralmıyor.
-- Oturum kapatılırken cihaz temizlenemezse hatırlatmalar artık silinmiyor ve eşitleme kaldığı yerden sürüyor.
+- Oturum kapatılırken cihaz temizlenemezse hatırlatmalar artık silinmiyor, eşitleme kaldığı yerden sürüyor.
+- Hatırlatmaları ya da oturumu kapatınca bildirim alanında duran hatırlatmalar da siliniyor.
+- İnternet yokken şifre doğrulaması artık deneme sayılmıyor. Bağlantı gelince doğru şifre beklemeden kabul ediliyor.
+- Hesabını sildikten ya da oturumun başka bir cihazdan kapatılmasından sonra, bu cihazda açılan bir sonraki hesap hatırlatma ve rehber tercihlerini artık devralmıyor.
 
 ## 0.3.2
 
