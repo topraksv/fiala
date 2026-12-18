@@ -1,4 +1,5 @@
 import { getTableColumns, getTableName } from "drizzle-orm";
+import { getTableConfig } from "drizzle-orm/sqlite-core";
 import { describe, expect, it } from "vitest";
 
 import { outbox, SYNCED_TABLES } from "../../src/parts/schema";
@@ -11,12 +12,17 @@ import { migratedDatabase } from "../helpers";
  */
 describe("the schema and the migrations", () => {
   it.each([...Object.values(SYNCED_TABLES), outbox].map((table) => [getTableName(table), table] as const))(
-    "agree on every column of %s",
+    "agree on every column and index of %s",
     (name, table) => {
       const db = migratedDatabase();
       const onDisk = (db.prepare(`PRAGMA table_info(${name})`).all() as { name: string }[]).map((column) => column.name);
+      // Indexes made by CREATE INDEX, as drizzle-kit writes one for a unique column too.
+      const indexes = (db.prepare(`PRAGMA index_list(${name})`).all() as { name: string; origin: string }[]).filter((index) => index.origin === "c").map((index) => index.name);
       db.close();
       expect(onDisk.sort()).toEqual(Object.values(getTableColumns(table)).map((column) => column.name).sort());
+      expect(indexes.sort(), "an index the schema names and no migration made").toEqual(
+        [...getTableConfig(table).indexes.map((index) => index.config.name), ...getTableConfig(table).columns.filter((column) => column.isUnique).map((column) => column.uniqueName)].sort(),
+      );
     },
   );
 

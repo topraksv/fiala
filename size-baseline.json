@@ -1,8 +1,8 @@
 {
   "src": 1013331,
   "srcLines": 25270,
-  "tests": 677478,
-  "testsLines": 14588,
+  "tests": 679260,
+  "testsLines": 14616,
   "raised": [
     {
       "on": "2026-11-30",
@@ -513,6 +513,14 @@
       "tests": 677478,
       "testsLines": 14588,
       "reason": "kit savePrivacy: hiding reminder text is saved through the reminder queue (round-2 experience fix), with its proving test"
+    },
+    {
+      "on": "2026-12-18",
+      "src": 1013331,
+      "srcLines": 25270,
+      "tests": 679260,
+      "testsLines": 14616,
+      "reason": "decision 87: the database client, the migration runner and the reminder parts join the 100 coverage floor, with the tests that drive their last branches"
     }
   ]
 }

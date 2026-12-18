@@ -1127,6 +1127,26 @@ describe("what one copy must not do to another's", () => {
     });
   });
 
+  it("runs an update once, marks the columns of two updates with no pull between, and none on a table it creates", async () => {
+    harness.db = devices.B;
+    // What the update before left to pull: its column, still unpulled.
+    devices.B.exec(`INSERT INTO sync_state (table_name, last_pulled_at) VALUES ('unpulled:parents', '["starred"]')`);
+    devices.B.exec("ALTER TABLE parents DROP COLUMN photo_id");
+    devices.B.exec("DROP TABLE children");
+    harness.update = `ALTER TABLE parents ADD COLUMN photo_id TEXT;--> statement-breakpoint\nCREATE TABLE children (${SYNC}, parent_id TEXT NOT NULL, name TEXT NOT NULL, photo_id TEXT)`;
+    await migrateDb();
+    // The next launch: the same ALTER again would throw.
+    await migrateDb();
+    expect(all("SELECT table_name, last_pulled_at FROM sync_state")).toEqual([{ table_name: "unpulled:parents", last_pulled_at: '["starred","photo_id"]' }]);
+  });
+
+  it("stops at a migration the build does not carry, writing nothing", async () => {
+    harness.db = devices.B;
+    harness.update = undefined as unknown as string;
+    await expect(migrateDb()).rejects.toThrow("Missing migration: update");
+    expect(all("SELECT created_at FROM __drizzle_migrations")).toEqual([]);
+  });
+
   it("keeps a column an event queued before the update does not carry", async () => {
     const photo = await withPhoto();
     await on("B", async () => {

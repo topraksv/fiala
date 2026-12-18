@@ -12,10 +12,9 @@ export default defineConfig({
       // glob rather than a list: a new file there is gated the day it lands,
       // with nobody having to remember to add it. Screens, tokens and the
       // React and device bindings in `src/kit/ui` are not here: Playwright's
-      // flows and the contract tests own them (decision 87). The write layer
-      // and its ids are named alone: the rest of `src/db` opens the native
-      // driver or imports `.sql`, which Vitest cannot load.
-      include: ["src/domain/**/*.ts", "src/services/**/*.ts", "src/kit/services/**/*.ts", "src/data/**/*.ts", "src/db/ids.ts", "src/auth/**/*.ts", "src/sync/**/*.ts", "src/kit/domain/**/*.ts", "src/kit/data/**/*.ts", "src/kit/db/mutations.ts", "src/kit/auth/**/*.ts", "src/kit/sync/**/*.ts", "src/parts/sync-parts.ts", "src/parts/write-parts.ts", "src/parts/reset-parts.ts"],
+      // flows and the contract tests own them (decision 87). Of the app's own
+      // `src/db`, only its ids: the rest is drizzle-kit's generated migrations.
+      include: ["src/domain/**/*.ts", "src/services/**/*.ts", "src/kit/services/**/*.ts", "src/data/**/*.ts", "src/db/ids.ts", "src/auth/**/*.ts", "src/sync/**/*.ts", "src/kit/domain/**/*.ts", "src/kit/data/**/*.ts", "src/kit/db/**/*.ts", "src/kit/auth/**/*.ts", "src/kit/sync/**/*.ts", "src/parts/sync-parts.ts", "src/parts/write-parts.ts", "src/parts/reset-parts.ts", "src/parts/reminder-parts.ts"],
       // React's binding over the live stores: one hook call per store, and
       // what it would decide is `live-query.ts`, which is gated. `supabase.ts`
       // only builds the client, which every test replaces.

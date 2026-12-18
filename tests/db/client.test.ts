@@ -115,6 +115,8 @@ describe("opening", () => {
     vi.useFakeTimers();
     const refused = fakeDatabase();
     refused.execAsync.mockRejectedValueOnce(locked());
+    // A close that fails too must not stand in for the pragma's error.
+    refused.closeAsync.mockRejectedValueOnce(locked());
     const good = fakeDatabase();
     harness.open.mockResolvedValueOnce(refused).mockResolvedValueOnce(good);
     const { getSqliteAsync } = await load();
@@ -305,6 +307,8 @@ describe("leaving the page", () => {
     listeners.get("pagehide")!();
     await vi.waitFor(() => expect(first.closeAsync).toHaveBeenCalledTimes(1));
     await expect(getSqliteAsync()).resolves.toBe(second);
+    // The page is going: a close that fails is let go, never an unhandled rejection.
+    second.closeAsync.mockRejectedValueOnce(locked());
     listeners.get("beforeunload")!();
     await vi.waitFor(() => expect(second.closeAsync).toHaveBeenCalledTimes(1));
   });
