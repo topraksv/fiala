@@ -23,11 +23,13 @@ describe("mutation ratchet", () => {
     expect(evaluateMutation({ "a.ts": 95 }, { files: { "a.ts": { score: 91.8 } } }, present)).toEqual({ problems: [], improvements: ["a.ts: 91.80 -> 95.00"] });
   });
 
-  it("records the counts behind each score, what they cost, and the tree it was measured on", () => {
+  it("records the counts behind each score, what they cost, and the tree it was measured on, only if that tree holds the code", () => {
     const mutants = ["Killed", "Timeout", "Survived", "NoCoverage", "CompileError"].map((status, index) => ({ status, ...(index < 3 && { testsCompleted: 10 * (index + 1), duration: 100.4 * (index + 1) }) }));
-    expect(recordedFrom({ files: { "a.ts": { mutants } } }, "abc", "2026-10-08")).toEqual({
+    const atHead = () => "x";
+    expect(recordedFrom({ files: { "a.ts": { source: "x", mutants } } }, "abc", "2026-10-08", atHead)).toEqual({
       "a.ts": { score: 50, killed: 1, timeout: 1, survived: 1, noCoverage: 1, cost: 60, ms: 602, measuredOn: "abc", measuredDate: "2026-10-08" },
     });
+    expect(() => recordedFrom({ files: { "a.ts": { source: "x", mutants }, "b.ts": { source: "y", mutants } } }, "abc", "2026-10-08", atHead)).toThrow("Commit first: abc does not hold the code measured in b.ts.");
   });
 
   /**

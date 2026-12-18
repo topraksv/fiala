@@ -34,9 +34,12 @@ export function scoresFromReport(report) {
  * be re-derived, and the tree it was measured on, per file, because a run
  * covers only its scope and one stamp for the document would claim the rest.
  * `cost` is the test runs the file's mutants took and `ms` the time they took;
- * `weigherOf` deals the CI shards by them.
+ * `weigherOf` deals the CI shards by them. A file measured on code its stamp does not hold is refused: recorded
+ * before the commit, the stamp pointed at the parent (51 floors, 2026-12-18).
  */
-export function recordedFrom(report, measuredOn, measuredDate) {
+export function recordedFrom(report, measuredOn, measuredDate, sourceAt) {
+  const elsewhere = Object.entries(report.files ?? {}).filter(([file, entry]) => entry.source !== sourceAt(file)).map(([file]) => file);
+  if (elsewhere.length > 0) throw new Error(`Commit first: ${measuredOn} does not hold the code measured in ${elsewhere.join(", ")}.`);
   return Object.fromEntries(Object.entries(report.files ?? {}).map(([file, entry]) => {
     const mutants = entry.mutants ?? [];
     const cost = mutants.reduce((sum, mutant) => sum + (mutant.testsCompleted ?? 0), 0);
@@ -199,7 +202,14 @@ if (import.meta.main) {
 
   if (process.argv.includes("--record")) {
     const head = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
-    const entries = recordedFrom(report, head, new Date().toISOString().slice(0, 10));
+    const atHead = (file) => {
+      try {
+        return execFileSync("git", ["show", `${head}:${file}`], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+      } catch {
+        return undefined;
+      }
+    };
+    const entries = recordedFrom(report, head, new Date().toISOString().slice(0, 10), atHead);
     // A file deleted since takes its entry with it: the check above names it STALE.
     const merged = Object.entries({ ...baseline.files, ...entries }).filter(([file]) => existsSync(file)).sort(([a], [b]) => a.localeCompare(b));
     writeFileSync(BASELINE, `${JSON.stringify({ files: Object.fromEntries(merged) }, null, 2)}\n`);
