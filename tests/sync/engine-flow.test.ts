@@ -1144,6 +1144,8 @@ describe("what one copy must not do to another's", () => {
     harness.db = devices.B;
     harness.update = undefined as unknown as string;
     await expect(migrateDb()).rejects.toThrow("Missing migration: update");
+    // Recorded, a later build would skip it.
+    expect(all("SELECT created_at FROM __drizzle_migrations")).toEqual([]);
   });
 
   it("keeps a column an event queued before the update does not carry", async () => {
