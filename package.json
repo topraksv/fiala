@@ -103,6 +103,7 @@
     "typed-rest-client": {
       "qs": "6.16.1"
     },
-    "minimatch@^10": "11.0.10"
+    "minimatch@^10": "11.0.10",
+    "domutils": "4.1.0"
   }
 }
