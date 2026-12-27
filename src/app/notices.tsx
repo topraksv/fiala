@@ -28,7 +28,7 @@ import { tr } from "../i18n/tr";
 import { Body, Card, EmptyState, ListRow, ReadFailed, Screen, SectionHeader } from "../ui/components";
 import { Attention } from "../ui/attention";
 import { useNotices } from "../ui/notices";
-import { spacing, useTheme } from "../ui/theme";
+import { spacing, type, useTheme } from "../ui/theme";
 
 const ICONS: Record<ReminderKind, LucideIcon> = {
   dose: Pill,
@@ -90,7 +90,7 @@ export default function Notices() {
         <EmptyState icon={Bell} title={tr.notices.emptyTitle} hint={tr.notices.emptyHint} />
       ) : (
         <>
-          <Body muted style={{ marginBottom: spacing.md }}>{tr.notices.hint}</Body>
+          <Body muted style={[type.small, { marginBottom: spacing.md }]}>{tr.notices.hint}</Body>
           {section(tr.notices.newSection, fresh)}
           {section(tr.notices.readSection, read)}
         </>

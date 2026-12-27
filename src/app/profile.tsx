@@ -15,7 +15,7 @@ import { tr } from "../i18n/tr";
 import { Body, Screen } from "../ui/components";
 import { appError } from "../kit/ui/dialog";
 import { NamedChoices } from "../ui/named-choices";
-import { spacing } from "../ui/theme";
+import { spacing, type } from "../ui/theme";
 
 export default function Profile() {
   const { me, open, writes } = useHouseholds();
@@ -28,7 +28,7 @@ export default function Profile() {
   const add = (table: "people" | "locations", choice: ProfileChoice) => async (name: string) => chooseProfile(choice, cabinetId, await addNamed(table, cabinetId, name));
   return (
     <Screen back="/settings" title={tr.profile.title} width="form">
-      <Body muted style={{ marginBottom: spacing.md }}>{tr.profile.hint}</Body>
+      <Body muted style={[type.small, { marginBottom: spacing.md }]}>{tr.profile.hint}</Body>
       <NamedChoices table="people" title={tr.profile.me} named={people} chosen={profileChoice(settings.data, "me", cabinetId, people)} onChoose={choose("me")} onAdd={add("people", "me")} />
       <NamedChoices table="people" title={tr.profile.owner} named={people} chosen={profileChoice(settings.data, "owner", cabinetId, people)} onChoose={choose("owner")} onAdd={add("people", "owner")} />
       <NamedChoices table="locations" title={tr.profile.place} named={locations} chosen={profileChoice(settings.data, "place", cabinetId, locations)} onChoose={choose("place")} onAdd={add("locations", "place")} />

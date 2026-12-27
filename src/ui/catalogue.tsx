@@ -12,8 +12,8 @@ import Pill from "lucide-react-native/icons/pill";
 import { catalogueFields, formatDay } from "../domain/boxes";
 import { tr } from "../i18n/tr";
 import { searchCatalogue, SEARCH_FROM, type CatalogueEntry } from "../services/guide";
-import { announce, Body, ListRow, Notice, TextField } from "./components";
-import { motion, spacing, useTheme } from "./theme";
+import { announce, Body, Card, ListRow, Notice, SearchField } from "./components";
+import { motion, spacing, type, useTheme } from "./theme";
 
 /** Long enough that a word typed at speed asks once. */
 const PAUSE_MS = 300;
@@ -38,11 +38,13 @@ export function CatalogueRows({ entries, lead, onPick }: { entries: readonly Cat
   if (entries.length === 0) return null;
   return (
     <View style={{ marginBottom: spacing.md }}>
-      {lead ? <Body style={{ marginBottom: spacing.sm }}>{lead}</Body> : null}
-      {entries.map((entry) => (
-        <EntryRow key={entry.id} entry={entry} onPick={onPick} />
-      ))}
-      <Body muted>{tr.catalogue.source(formatDay(entries[0]!.listedOn))}</Body>
+      {lead ? <Body muted style={[type.small, { marginBottom: spacing.sm }]}>{lead}</Body> : null}
+      <Card rows>
+        {entries.map((entry) => (
+          <EntryRow key={entry.id} entry={entry} onPick={onPick} />
+        ))}
+      </Card>
+      <Body muted style={type.small}>{tr.catalogue.source(formatDay(entries[0]!.listedOn))}</Body>
     </View>
   );
 }
@@ -96,10 +98,10 @@ export function CatalogueSearch({
 
   return (
     <View style={{ marginBottom: spacing.md }}>
-      <TextField label={tr.catalogue.search} value={query} onChangeText={setQuery} examples={tr.placeholders.medicine} autoFocus={autoFocus} autoCorrect={false} returnKeyType="search" maxLength={100} />
-      {found === undefined && slow === query ? <Body muted style={{ marginBottom: spacing.sm }}>{tr.catalogue.searching}</Body> : null}
+      <SearchField accessibilityLabel={tr.catalogue.search} value={query} onChangeText={setQuery} placeholder={tr.catalogue.searchBy} autoFocus={autoFocus} autoCorrect={false} returnKeyType="search" maxLength={100} />
+      {found === undefined && slow === query ? <Body muted style={type.small}>{tr.catalogue.searching}</Body> : null}
       {found === null ? <Notice tone="error" text={unreachable} /> : null}
-      {found?.length === 0 && asking ? <Body muted style={{ marginBottom: spacing.sm }}>{none}</Body> : null}
+      {found?.length === 0 && asking ? <Body muted style={type.small}>{none}</Body> : null}
       {found ? <CatalogueRows entries={found} onPick={pick} /> : null}
     </View>
   );

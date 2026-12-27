@@ -15,9 +15,9 @@ import { useDocuments, useHouseholds, usePeople } from "../data/hooks";
 import { DOCUMENT_KINDS } from "../parts/schema";
 import { matchesSearch } from "../domain/boxes";
 import { tr } from "../i18n/tr";
-import { Body, Button, EmptyState, IconButton, ReadFailed, Screen, TextField } from "../ui/components";
-import { DocumentRows, KINDS, Tiles } from "../ui/documents";
-import { spacing } from "../ui/theme";
+import { Body, Button, EmptyState, IconButton, ReadFailed, Screen, SearchField } from "../ui/components";
+import { DocumentRows, KINDS } from "../ui/documents";
+import { Chips } from "../kit/ui/tiles";
 
 const ARCHIVED = "archived" as const;
 type Kind = (typeof DOCUMENT_KINDS)[number] | typeof ARCHIVED | null;
@@ -61,7 +61,7 @@ export default function Documents() {
         <EmptyState icon={FileText} title={tr.documents.emptyTitle} hint={tr.documents.emptyHint} action={<Button label={tr.documents.add} icon={Plus} onPress={add} />} />
       ) : (
         <>
-          <TextField
+          <SearchField
             accessibilityLabel={tr.documents.search}
             value={query}
             onChangeText={setQuery}
@@ -69,11 +69,10 @@ export default function Documents() {
             autoCapitalize="none"
             autoCorrect={false}
             maxLength={80}
-            style={{ marginBottom: spacing.sm }}
           />
-          <Tiles label={tr.documents.kindSection} options={kinds} chosen={kind} onChoose={setKind} />
-          {named.length > 0 ? <Tiles label={tr.documents.whoseSection} options={[{ id: null, name: tr.cabinet.everyone.people }, ...named]} chosen={person} onChoose={setWhose} /> : null}
-          {found.length === 0 ? <Body muted>{tr.documents.noFiltered}</Body> : <DocumentRows documents={found} household={open} />}
+          <Chips label={tr.documents.kindSection} options={kinds} chosen={kind} onChoose={setKind} />
+          {named.length > 0 ? <Chips label={tr.documents.whoseSection} options={[{ id: null, name: tr.cabinet.everyone.people }, ...named]} chosen={person} onChoose={setWhose} /> : null}
+          {found.length === 0 ? <Body muted>{tr.documents.noFiltered}</Body> : <DocumentRows documents={found} household={open} swipes />}
         </>
       )}
     </Screen>

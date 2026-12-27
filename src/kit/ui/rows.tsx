@@ -3,7 +3,7 @@
  * They sit on the card's glass and carry none of their own.
  */
 
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { Platform, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import type { LucideIcon } from "lucide-react-native";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
@@ -93,17 +93,47 @@ function RowEnd({ makesRoom, hovered, children }: { makesRoom: boolean; hovered:
   );
 }
 
+/** What a swipe to one side does: its mark and colour while the thumb pulls, and what it runs on release. */
+export interface RowAction {
+  icon: LucideIcon;
+  tone: "secondary" | "primary" | "destructive";
+  /** What a screen reader is offered in place of the swipe. */
+  label: string;
+  run: () => void;
+}
+
 /**
- * A long press on a phone, a right-click on the web, and a screen reader's "Seç" action, so the gesture is
- * never the only way (`docs/UI.md` section 21).
+ * The sides of the `RowSwipe` a row sits in, so its press offers them to a
+ * screen reader as well: a gesture is never the only way (`docs/UI.md`
+ * section 21). Empty outside a swipe, and while a selection holds it still.
  */
-function rowPress(onLongPress: (() => void) | undefined): object {
-  if (!onLongPress) return {};
+export const SwipeSides = createContext<{ right?: RowAction; left?: RowAction }>({});
+
+/**
+ * A row's press besides the tap: long press on a phone and right-click on the
+ * web both choose it, with the browser's menu kept out of it, and a phone's
+ * screen reader is offered its swipes and "Seç". react-native-web drops the
+ * actions, so on the web each side needs a control of its own.
+ */
+export function useRowPress(onLongPress: (() => void) | undefined): object {
+  const { right, left } = useContext(SwipeSides);
+  const actions = [
+    right ? { name: "swipeRight", label: right.label, run: right.run } : null,
+    left ? { name: "swipeLeft", label: left.label, run: left.run } : null,
+    onLongPress ? { name: "select", label: tr.selection.select, run: onLongPress } : null,
+  ].filter((action) => action != null);
   return {
     onLongPress,
-    ...(Platform.OS === "web" ? { onContextMenu: (event: { preventDefault: () => void }) => { event.preventDefault(); onLongPress(); } } : null),
-    accessibilityActions: [{ name: "select", label: tr.selection.select }],
-    onAccessibilityAction: (event: { nativeEvent: { actionName: string } }) => (event.nativeEvent.actionName === "select" ? onLongPress() : undefined),
+    ...(onLongPress && Platform.OS === "web"
+      ? { onContextMenu: (event: { preventDefault: () => void }) => { event.preventDefault(); onLongPress(); } }
+      : null),
+    ...(actions.length
+      ? {
+          accessibilityActions: actions.map(({ name, label }) => ({ name, label })),
+          onAccessibilityAction: (event: { nativeEvent: { actionName: string } }) =>
+            actions.find((action) => action.name === event.nativeEvent.actionName)?.run(),
+        }
+      : null),
   };
 }
 
@@ -152,6 +182,7 @@ export function ListRow({
   selected?: boolean;
 }) {
   const { palette } = useTheme();
+  const press = useRowPress(onLongPress);
   // A row that opens something holds its own control beside it, not inside:
   // inside, a screen reader reads the row as one button and never reaches it,
   // and the web nests a button in a button.
@@ -185,7 +216,7 @@ export function ListRow({
       accessibilityLabel={tr.common.withDetail(title, tr.common.joined(subtitle, pill?.label ?? says))}
       {...rowSelected(selected)}
       onPress={onPress}
-      {...rowPress(onLongPress)}
+      {...press}
       style={(state) => ({
         ...interactionBleed(),
         borderRadius: radius.sm,

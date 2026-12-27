@@ -12,11 +12,13 @@ const read = (path: string) => readFileSync(join(root, path), "utf8");
 
 describe("health consent", () => {
   it("asks for health data apart from the notice, before the first box or document is written, and says how to take it back", () => {
-    for (const [file, write] of [["src/app/add-box.tsx", "await addPackage("], ["src/app/add-document.tsx", "await addDocument("]]) {
-      const form = read(file!);
-      expect(form.indexOf("hasHealthConsent(")).toBeGreaterThan(-1);
-      expect(form.indexOf("giveHealthConsent()")).toBeLessThan(form.indexOf(write!));
+    const forms = [["add-box", "await addPackage("], ["add-document", "await addDocument("], ["dose-plan", "await addDosePlan("]] as const;
+    for (const [form, write] of forms) {
+      const source = read(`src/app/${form}.tsx`);
+      expect(source.indexOf("await askHealthConsent()"), form).toBeGreaterThan(-1);
+      expect(source.indexOf("await askHealthConsent()"), form).toBeLessThan(source.indexOf(write));
     }
+    expect(read("src/ui/named-choices.tsx")).toMatch(/if \(!\(await appConfirm\(tr\.addBox\.consentTitle[^\n]*return false;\n\s*await giveHealthConsent\(\);/);
     expect(tr.legal.purposes.find((purpose) => /sağlık verisi/.test(purpose))).toMatch(/KVKK m\. 6/);
     expect(tr.legal.selfService.join(" ")).toMatch(/rızayı geri almak[\s\S]*Verileri Sıfırla → Dolap/);
     expect(tr.addBox.consentBody).toMatch(/Verileri Sıfırla → Dolap/);

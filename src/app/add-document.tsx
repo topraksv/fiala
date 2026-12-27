@@ -20,30 +20,31 @@ import type { LucideIcon } from "lucide-react-native";
 import { addNamed } from "../data/cabinet";
 import { addDocument, byteSizeOf, DOCUMENT_BYTES, fileTypeOf, type NewDocumentFile } from "../data/documents";
 import { usePeople, useSettings } from "../data/hooks";
-import { giveHealthConsent, hasHealthConsent, profileChoice } from "../data/settings";
+import { profileChoice } from "../data/settings";
 import type { DocumentKind } from "../parts/schema";
-import { parseDay } from "../domain/boxes";
 import { tr } from "../i18n/tr";
 import { UserFacingError } from "../kit/domain/user-error";
 import { readPickedBytes } from "../kit/services/picked-file";
 import { base64Of } from "../kit/sync/photos";
-import { Body, Button, Card, IconButton, ListRow, Notice, Screen, SectionHeader, TextField } from "../ui/components";
-import { KINDS, Tiles } from "../ui/documents";
+import { Body, Button, Card, FieldCard, IconButton, ListRow, Notice, Screen, SectionHeader, TextField } from "../ui/components";
+import { KINDS } from "../ui/documents";
+import { DateField } from "../kit/ui/date-field";
 import { appConfirm, appError } from "../kit/ui/dialog";
 import { useDirtyExitGuard } from "../kit/ui/dirty-exit";
-import { CabinetChoice, NamedChoices, useCabinetChoice } from "../ui/named-choices";
+import { askHealthConsent, CabinetChoice, NamedChoices, useCabinetChoice } from "../ui/named-choices";
 import { navigateBack } from "../kit/ui/navigation";
 import { Source } from "../kit/ui/photo-field";
-import { photoPreview, radius, spacing, useTheme } from "../ui/theme";
+import { Chips } from "../kit/ui/tiles";
+import { photoPreview, radius, spacing, type, useTheme } from "../ui/theme";
 import { showNotice } from "../kit/ui/undo";
 
 /** A page's print still reads at this edge, and the file stays far below Storage's 10 MB. */
 const DOCUMENT_EDGE = 2000;
 
-const EMPTY = { title: "", issued: "", reference: "", note: "" };
+const EMPTY = { title: "", reference: "", note: "" };
 type Fields = typeof EMPTY;
 /** What the server holds at most (migration 14). */
-const MAX: Readonly<Record<keyof Fields, number>> = { title: 120, issued: 10, reference: 40, note: 2000 };
+const MAX: Readonly<Record<keyof Fields, number>> = { title: 120, reference: 40, note: 2000 };
 
 const orNull = (text: string) => text.trim() || null;
 
@@ -77,16 +78,16 @@ export default function AddDocumentScreen() {
   const [file, setFile] = useState<NewDocumentFile | null>(null);
   const [kind, setKind] = useState<DocumentKind>("prescription");
   const [fields, setFields] = useState(EMPTY);
+  const [issuedOn, setIssuedOn] = useState<string | null>(null);
   const [personChoice, setPersonId] = useState<string | null>();
   const personId = personChoice === undefined ? profileChoice(settings.data, "owner", cabinetId, people) : personChoice;
   const [failure, setFailure] = useState<string | null>(null);
+  // Said where the file is chosen, at the top; a refused save is said by its button.
+  const [unread, setUnread] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [attempted, setAttempted] = useState(false);
-  const { allowExit } = useDirtyExitGuard(file != null || Object.values(fields).some((value) => value.trim() !== ""));
-  const errors = {
-    file: file ? null : tr.documents.fileMissing,
-    issued: fields.issued.trim() && !parseDay(fields.issued) ? tr.addBox.dayInvalid : null,
-  };
+  const { allowExit } = useDirtyExitGuard(file != null || issuedOn != null || Object.values(fields).some((value) => value.trim() !== ""));
+  const refusal = unread ?? (attempted && !file ? tr.documents.fileMissing : null);
 
   const chooseOwn = (to: boolean) => {
     target.setOwn(to);
@@ -94,13 +95,13 @@ export default function AddDocumentScreen() {
   };
 
   const take = async (pick: Take) => {
-    setFailure(null);
+    setUnread(null);
     try {
       const picked = await pick();
       if (picked === "denied") return void appError(tr.photos.denied);
       if (picked !== "cancelled") setFile(picked);
     } catch (error) {
-      setFailure(error instanceof UserFacingError ? error.message : tr.documents.unreadable);
+      setUnread(error instanceof UserFacingError ? error.message : tr.documents.unreadable);
     }
   };
   // A phone's browser offers its camera from the file picker itself, as a photo's field says.
@@ -111,25 +112,24 @@ export default function AddDocumentScreen() {
     [FileText, tr.documents.pdf, pdfFile],
   ];
 
+  /** Others may see it before any undo, so a household is asked about first. */
+  const sharingAccepted = async () => target.own || !target.open || appConfirm(tr.documents.shareTitle, tr.documents.shareBody(target.open.name), tr.documents.shareConfirm);
+
   const save = async () => {
     setAttempted(true);
     setFailure(null);
-    if (!cabinetId || !file || Object.values(errors).some((error) => error != null)) return;
-    if (!hasHealthConsent(settings.data)) {
-      if (!(await appConfirm(tr.addBox.consentTitle, tr.addBox.consentBody, tr.addBox.consentConfirm))) return setFailure(tr.addBox.consentRequired);
-      await giveHealthConsent();
-    }
-    if (!target.own && target.open && !(await appConfirm(tr.documents.shareTitle, tr.documents.shareBody(target.open.name), tr.documents.shareConfirm))) return;
+    if (!cabinetId || !file) return;
+    const document = { kind, title: fields.title.trim(), personId, issuedOn, note: orNull(fields.note), reference: orNull(fields.reference) };
+    const link = packageId ? { packageId } : productId ? { productId } : undefined;
+    // Before the consent is read: a second press while it is would write the document twice.
     setBusy(true);
     try {
-      await addDocument(
-        cabinetId,
-        { kind, title: fields.title.trim(), personId, issuedOn: fields.issued.trim() ? parseDay(fields.issued) : null, note: orNull(fields.note), reference: orNull(fields.reference) },
-        file,
-        packageId ? { packageId } : productId ? { productId } : undefined,
-      );
-      showNotice(tr.documents.saved);
-      allowExit(() => navigateBack(router, "/documents"));
+      if (!(await askHealthConsent())) setFailure(tr.addBox.consentRequired);
+      else if (await sharingAccepted()) {
+        await addDocument(cabinetId, document, file, link);
+        showNotice(tr.documents.saved);
+        allowExit(() => navigateBack(router, "/documents"));
+      }
     } catch {
       setFailure(tr.documents.failed);
     }
@@ -142,52 +142,56 @@ export default function AddDocumentScreen() {
       value={fields[key]}
       onChangeText={(text) => setFields((current) => ({ ...current, [key]: text }))}
       maxLength={MAX[key]}
-      error={attempted ? (errors as Partial<Record<keyof Fields, string | null>>)[key] : null}
-      style={{ marginBottom: spacing.md }}
       {...props}
     />
   );
 
   return (
     <Screen back="/documents" title={tr.documents.add} width="form">
-      <CabinetChoice household={target.open} own={target.own} onChoose={chooseOwn} title={tr.documents.targetSection} />
-
-      <SectionHeader>{tr.documents.fileSection}</SectionHeader>
-      {file?.type === "jpeg" ? (
-        <View style={{ marginBottom: spacing.md }}>
-          <Image
-            source={{ uri: `data:image/jpeg;base64,${file.base64}` }}
-            accessibilityLabel={tr.documents.imageOf(tr.documents.size(byteSizeOf(file.base64)))}
-            resizeMode="contain"
-            style={{ width: "100%", height: photoPreview.height, borderRadius: radius.md, backgroundColor: palette.surfaceAlt }}
-          />
-          <View style={{ position: "absolute", top: spacing.xs, right: spacing.xs }}>
-            <IconButton icon={X} label={tr.documents.removeFile} onPress={() => setFile(null)} />
-          </View>
-        </View>
-      ) : file ? (
+      <SectionHeader flush>{tr.documents.fileSection}</SectionHeader>
+      {file?.type === "pdf" ? (
         <Card rows>
           <ListRow icon={FileText} title={tr.documents.pdfOf(tr.documents.size(byteSizeOf(file.base64)))} right={<IconButton icon={X} label={tr.documents.removeFile} onPress={() => setFile(null)} />} />
         </Card>
       ) : (
-        <>
-          <View style={{ flexDirection: "row", gap: spacing.sm, marginBottom: spacing.md }}>
-            {sources.map(([icon, label, pick]) => (
-              <Source key={label} icon={icon} label={label} onPress={() => void take(pick)} />
-            ))}
-          </View>
-          {attempted && errors.file ? <Notice tone="error" text={errors.file} /> : null}
-        </>
+        <Card>
+          {file ? (
+            <View>
+              <Image
+                source={{ uri: `data:image/jpeg;base64,${file.base64}` }}
+                accessibilityLabel={tr.documents.imageOf(tr.documents.size(byteSizeOf(file.base64)))}
+                resizeMode="contain"
+                style={{ width: "100%", height: photoPreview.height, borderRadius: radius.md, backgroundColor: palette.surfaceAlt }}
+              />
+              <View style={{ position: "absolute", top: spacing.xs, right: spacing.xs }}>
+                <IconButton icon={X} label={tr.documents.removeFile} onPress={() => setFile(null)} />
+              </View>
+            </View>
+          ) : (
+            <View style={{ flexDirection: "row", gap: spacing.sm }}>
+              {sources.map(([icon, label, pick]) => (
+                <Source key={label} icon={icon} label={label} onPress={() => void take(pick)} />
+              ))}
+            </View>
+          )}
+        </Card>
       )}
+      {refusal ? <Notice tone="error" text={refusal} /> : null}
+
+      <CabinetChoice household={target.open} own={target.own} onChoose={chooseOwn} title={tr.documents.targetSection} />
 
       <SectionHeader>{tr.documents.kindSection}</SectionHeader>
-      <Tiles label={tr.documents.kindSection} options={KINDS} chosen={kind} onChoose={setKind} />
+      <Card>
+        <Chips label={tr.documents.kindSection} options={KINDS} chosen={kind} onChoose={setKind} />
+      </Card>
 
-      {field("title", tr.documents.titleLabel, { examples: tr.documents.titleExamples })}
-      {field("issued", tr.documents.issuedOn, { placeholder: tr.placeholders.opened, keyboardType: "numbers-and-punctuation" })}
-      <Body muted style={{ marginBottom: spacing.md }}>{tr.documents.issuedHint}</Body>
-      {field("reference", tr.documents.reference, { examples: tr.documents.referenceExamples, autoCapitalize: "characters" })}
-      {field("note", tr.documents.note, { examples: tr.documents.noteExamples, multiline: true })}
+      <FieldCard>
+        {field("title", tr.documents.titleLabel, { examples: tr.documents.titleExamples })}
+        <DateField label={tr.documents.issuedOn} value={issuedOn} onChange={setIssuedOn} onClear={() => setIssuedOn(null)} />
+        <Body muted style={type.small}>{tr.documents.issuedHint}</Body>
+        {field("reference", tr.documents.reference, { examples: tr.documents.referenceExamples, autoCapitalize: "characters" })}
+        {field("note", tr.documents.note, { examples: tr.documents.noteExamples, multiline: true })}
+      </FieldCard>
 
       <NamedChoices
         table="people"
@@ -199,10 +203,10 @@ export default function AddDocumentScreen() {
       />
 
       {failure ? <Notice tone="error" text={failure} /> : null}
-      <View style={{ alignItems: "flex-start", marginVertical: spacing.lg }}>
+      <View style={{ alignItems: "flex-start", gap: spacing.sm }}>
         <Button label={tr.legal.open} variant="ghost" size="sm" onPress={() => router.push("/privacy")} />
+        <Button label={tr.documents.save} icon={Save} loading={busy} disabled={busy} onPress={() => void save()} />
       </View>
-      <Button label={busy ? tr.documents.saving : tr.documents.save} icon={Save} loading={busy} disabled={busy} onPress={() => void save()} />
     </Screen>
   );
 }

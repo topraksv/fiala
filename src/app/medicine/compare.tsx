@@ -51,10 +51,14 @@ export default function CompareScreen() {
 
   return (
     <Screen back={{ pathname: "/medicine/[id]", params: { id: left.id } }} title={tr.compare.title}>
-      <EntryRow entry={left} onPick={open} />
+      {!b || !second.data ? (
+        <Card rows>
+          <EntryRow entry={left} onPick={open} />
+        </Card>
+      ) : null}
       {!b ? (
         <>
-          <Body style={{ marginVertical: spacing.sm }}>{tr.compare.pick}</Body>
+          <Body muted style={[type.small, { marginBottom: spacing.sm }]}>{tr.compare.pick}</Body>
           <CatalogueSearch autoFocus onPick={(other) => router.setParams({ b: other.id })} />
         </>
       ) : !second.data ? (
@@ -72,10 +76,13 @@ function Compared({ left, right, onOpen, onChange }: { left: CatalogueEntry; rig
   const value = (text: string) => <Text style={[type.body, { flex: 1, color: palette.text }]}>{text}</Text>;
   return (
     <>
-      <EntryRow entry={right} onPick={onOpen} />
-      <View style={{ alignItems: "flex-start", marginVertical: spacing.sm }}>
-        <Button label={tr.compare.change} icon={ArrowLeftRight} variant="ghost" size="sm" onPress={onChange} />
-      </View>
+      <Card rows>
+        <EntryRow entry={left} onPick={onOpen} />
+        <EntryRow entry={right} onPick={onOpen} />
+        <View style={{ alignItems: "flex-start", marginBottom: spacing.sm }}>
+          <Button label={tr.compare.change} icon={ArrowLeftRight} variant="ghost" size="sm" onPress={onChange} />
+        </View>
+      </Card>
       <Card>
         {fieldsOf(left).map(([label, mine], index) => {
           const other = theirs[index]![1];
@@ -96,8 +103,7 @@ function Compared({ left, right, onOpen, onChange }: { left: CatalogueEntry; rig
           );
         })}
       </Card>
-      <Body muted style={{ marginTop: spacing.md }}>{tr.catalogue.source(formatDay(left.listedOn))}</Body>
-      <Body muted>{tr.medicine.informational}</Body>
+      <Body muted style={type.small}>{`${tr.catalogue.source(formatDay(left.listedOn))} ${tr.medicine.informational}`}</Body>
     </>
   );
 }

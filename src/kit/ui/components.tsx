@@ -369,8 +369,11 @@ export function Divider({ flush = false }: { flush?: boolean }) {
   return <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: palette.border, marginVertical: flush ? 0 : spacing.sm }} />;
 }
 
-/** A section owns both sides of itself, because it separates two groups; `flush` drops the gap above, for a header that opens a card rather than follows rows. */
-export function SectionHeader({ children, description, flush = false }: { children: ReactNode; description?: string; flush?: boolean }) {
+/**
+ * A section owns both sides of itself, because it separates two groups; `flush` drops the gap above, for a header
+ * that opens a card rather than follows rows. `trailing` is what the section comes to, on the name's own line.
+ */
+export function SectionHeader({ children, description, trailing, flush = false }: { children: ReactNode; description?: string; trailing?: ReactNode; flush?: boolean }) {
   const { palette } = useTheme();
   const name = (
     <View style={{ marginTop: flush ? 0 : density.list.sectionGap, marginBottom: description ? offset.tight : spacing.sm, flexDirection: "row", alignItems: "center", gap: spacing.md }}>
@@ -385,6 +388,7 @@ export function SectionHeader({ children, description, flush = false }: { childr
       >
         {children}
       </Text>
+      {trailing}
     </View>
   );
   if (!description) return name;

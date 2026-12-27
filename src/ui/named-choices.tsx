@@ -13,11 +13,12 @@ import UserPlus from "lucide-react-native/icons/user-plus";
 
 import type { BoxChange, Named, Person } from "../data/cabinet";
 import { useHouseholds } from "../data/hooks";
+import { giveHealthConsent, hasHealthConsent, readSettings } from "../data/settings";
 import { PERSON_COLORS, type PACKAGE_DISPOSITIONS } from "../parts/schema";
 import { formatAmount, formatDay } from "../domain/boxes";
 import { tr } from "../i18n/tr";
-import { Body, Button, ChoiceTile, SectionHeader, rowsOf, useTileColumns } from "./components";
-import { appError, appPrompt } from "../kit/ui/dialog";
+import { Body, Button, Card, ChoiceTile, SectionHeader, rowsOf, useTileColumns } from "./components";
+import { appConfirm, appError, appPrompt } from "../kit/ui/dialog";
 import { radioGroupKeys } from "../kit/ui/keys";
 import { circle, controlSize, personColors, personMark, spacing, type, useTheme, weight } from "./theme";
 
@@ -97,10 +98,12 @@ export function CabinetChoice({
   return (
     <>
       <SectionHeader>{title}</SectionHeader>
-      <View role="radiogroup" {...radioGroupKeys()} accessibilityLabel={title} style={{ flexDirection: "row", gap: spacing.sm, marginBottom: spacing.md }}>
-        <ChoiceTile label={household.name} selected={!own} minHeight={controlSize.minimumTarget} onPress={() => onChoose(false)} />
-        <ChoiceTile label={tr.households.private} selected={own} minHeight={controlSize.minimumTarget} onPress={() => onChoose(true)} />
-      </View>
+      <Card>
+        <View role="radiogroup" {...radioGroupKeys()} accessibilityLabel={title} style={{ flexDirection: "row", gap: spacing.sm }}>
+          <ChoiceTile label={household.name} selected={!own} minHeight={controlSize.minimumTarget} onPress={() => onChoose(false)} />
+          <ChoiceTile label={tr.households.private} selected={own} minHeight={controlSize.minimumTarget} onPress={() => onChoose(true)} />
+        </View>
+      </Card>
     </>
   );
 }
@@ -145,29 +148,42 @@ export function NamedChoices({
   return (
     <>
       <SectionHeader>{heading}</SectionHeader>
-      <View role="radiogroup" {...radioGroupKeys()} accessibilityLabel={heading} style={{ gap: spacing.sm, marginBottom: spacing.sm }}>
-        {rowsOf(options, columns).map((row, at) => (
-          <View key={at} style={{ flexDirection: "row", gap: spacing.sm }}>
-            {row.map((option) => (
-              <ChoiceTile
-                key={option.id ?? "none"}
-                label={option.name}
-                selected={chosen === option.id}
-                minHeight={controlSize.minimumTarget}
-                layout={person ? "row" : "stack"}
-                onPress={() => onChoose(option.id)}
-              >
-                {"color" in option ? <PersonMark person={option} /> : null}
-              </ChoiceTile>
-            ))}
-          </View>
-        ))}
-      </View>
-      <View style={{ alignItems: "flex-start", marginBottom: spacing.md }}>
-        <Button label={person ? tr.addBox.addPerson : tr.addBox.addLocation} icon={person ? UserPlus : MapPinPlus} variant="ghost" size="sm" onPress={() => void add()} />
-      </View>
+      <Card>
+        <View role="radiogroup" {...radioGroupKeys()} accessibilityLabel={heading} style={{ gap: spacing.sm, marginBottom: spacing.sm }}>
+          {rowsOf(options, columns).map((row, at) => (
+            <View key={at} style={{ flexDirection: "row", gap: spacing.sm }}>
+              {row.map((option) => (
+                <ChoiceTile
+                  key={option.id ?? "none"}
+                  label={option.name}
+                  selected={chosen === option.id}
+                  minHeight={controlSize.minimumTarget}
+                  layout={person ? "row" : "stack"}
+                  onPress={() => onChoose(option.id)}
+                >
+                  {"color" in option ? <PersonMark person={option} /> : null}
+                </ChoiceTile>
+              ))}
+            </View>
+          ))}
+        </View>
+        <View style={{ alignItems: "flex-start" }}>
+          <Button label={person ? tr.addBox.addPerson : tr.addBox.addLocation} icon={person ? UserPlus : MapPinPlus} variant="ghost" size="sm" onPress={() => void add()} />
+        </View>
+      </Card>
     </>
   );
+}
+
+/**
+ * Asked once, before the first health record is written; true when it stands or
+ * is given now. Read from the database, not from a hook: a list still loading would ask again.
+ */
+export async function askHealthConsent(): Promise<boolean> {
+  if (hasHealthConsent(await readSettings())) return true;
+  if (!(await appConfirm(tr.addBox.consentTitle, tr.addBox.consentBody, tr.addBox.consentConfirm))) return false;
+  await giveHealthConsent();
+  return true;
 }
 
 /** What each edited field is called in the history. */

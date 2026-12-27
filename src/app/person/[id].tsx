@@ -12,19 +12,19 @@ import Pill from "lucide-react-native/icons/pill";
 import Trash from "lucide-react-native/icons/trash";
 
 import { editPerson, renameNamed, setPhoto } from "../../data/cabinet";
-import { useCabinet, useHouseholds, usePeople, useSettings } from "../../data/hooks";
-import { giveHealthConsent, hasHealthConsent } from "../../data/settings";
+import { useCabinet, useHouseholds, usePeople } from "../../data/hooks";
 import { PERSON_COLORS } from "../../parts/schema";
 import { deleteRows, undoRows } from "../../kit/db/mutations";
 import { parseDays, SOON_DAYS, WARN_DAYS_MAX } from "../../domain/boxes";
 import { tr } from "../../i18n/tr";
-import { Body, Card, ChoiceTile, IconButton, ListRow, Missing, rowsOf, Screen, SectionHeader, useTileColumns } from "../../ui/components";
-import { appConfirm, appError, appPrompt } from "../../kit/ui/dialog";
+import { Card, ChoiceTile, IconButton, ListRow, Missing, Screen, SectionHeader } from "../../ui/components";
+import { appError, appPrompt } from "../../kit/ui/dialog";
 import { radioGroupKeys } from "../../kit/ui/keys";
-import { PersonMark, ViewOnly } from "../../ui/named-choices";
+import { askHealthConsent, PersonMark, ViewOnly } from "../../ui/named-choices";
 import { navigateBack } from "../../kit/ui/navigation";
 import { openCabinet } from "../../ui/cabinet-link";
 import { PhotoField } from "../../kit/ui/photo-field";
+import { TileGrid } from "../../kit/ui/tiles";
 import { controlSize, personMark, spacing } from "../../ui/theme";
 import { showUndo } from "../../kit/ui/undo";
 
@@ -35,11 +35,9 @@ const HEALTH_MAX = 500;
 const KINDS = ["person", "pet"] as const;
 
 export default function PersonScreen() {
-  const columns = useTileColumns(3);
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const people = usePeople();
-  const settings = useSettings();
   const cabinet = useCabinet();
   const { writes } = useHouseholds();
   const person = people.data.find((each) => each.id === id);
@@ -78,19 +76,16 @@ export default function PersonScreen() {
   const changeHealth = async (field: "allergies" | "conditions") => {
     const typed = (await appPrompt(tr.person[field], tr.person[`${field}Hint`], { confirmLabel: tr.common.save, initialValue: person[field] ?? "", maxLength: HEALTH_MAX, multiline: true, clearable: true }))?.trim();
     if (typed == null || typed === (person[field] ?? "")) return;
-    if (typed && !hasHealthConsent(settings.data)) {
-      if (!(await appConfirm(tr.addBox.consentTitle, tr.addBox.consentBody, tr.addBox.consentConfirm))) return;
-      await giveHealthConsent();
-    }
-    await attempt(() => editPerson(person.id, { [field]: typed || null }));
+    await attempt(async () => {
+      if (!typed || (await askHealthConsent())) await editPerson(person.id, { [field]: typed || null });
+    });
   };
 
   const remove = async () => {
-    if (!(await appConfirm(tr.names.remove(person.name), tr.names.removeBody.people, tr.names.removeConfirm))) return;
     try {
       const written = await deleteRows("people", [person.id]);
       navigateBack(router, "/names/people");
-      if (written) showUndo(tr.common.deleted(person.name), () => undoRows(written));
+      if (written) showUndo(tr.common.deleted(person.name), () => undoRows(written), "success", { text: tr.names.removed.people });
     } catch {
       await appError(tr.errors.deleteFailed);
     }
@@ -103,14 +98,16 @@ export default function PersonScreen() {
       actions={editable ? <IconButton icon={Trash} label={tr.common.joined(tr.names.removeConfirm, person.name)} tone="danger" onPress={() => void remove()} /> : null}
     >
       <ViewOnly cabinetId={person.cabinetId} />
-      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md, marginBottom: spacing.md }}>
-        <PersonMark person={person} size={personMark.large} />
-        <Body muted>{tr.common.joined(person.kind === "pet" ? tr.person.kinds.pet : undefined, tr.person.boxes(boxes))}</Body>
-      </View>
+      <Card rows>
+        <ListRow leading={<PersonMark person={person} size={personMark.large} />} title={person.name} subtitle={tr.common.joined(tr.person.kinds[person.kind], tr.person.boxes(boxes))} />
+      </Card>
 
       <Card rows>
         <ListRow icon={Pill} title={tr.person.showBoxes} chevron onPress={() => openCabinet({ person: person.id })} />
         <ListRow icon={HeartPulse} title={tr.person.card} chevron onPress={() => router.push({ pathname: "/emergency/[id]", params: { id: person.id } })} />
+      </Card>
+
+      <Card rows>
         <ListRow title={tr.person.name} subtitle={person.name} chevron={editable} onPress={editable ? () => void rename() : undefined} />
         <ListRow
           title={tr.box.warn}
@@ -126,19 +123,20 @@ export default function PersonScreen() {
       {editable ? (
         <>
           <SectionHeader>{tr.person.kindSection}</SectionHeader>
-          <View role="radiogroup" {...radioGroupKeys()} accessibilityLabel={tr.person.kindSection} style={{ flexDirection: "row", gap: spacing.sm, marginBottom: spacing.sm }}>
-            {KINDS.map((kind) => (
-              <ChoiceTile key={kind} label={tr.person.kinds[kind]} selected={person.kind === kind} layout="row" minHeight={controlSize.minimumTarget} onPress={() => void attempt(() => editPerson(person.id, { kind }))}>
-                <PersonMark person={{ ...person, kind, thumb: null }} />
-              </ChoiceTile>
-            ))}
-          </View>
-          <SectionHeader>{tr.person.colorSection}</SectionHeader>
-          <Body muted style={{ marginBottom: spacing.sm }}>{tr.person.colorHint}</Body>
-          <View role="radiogroup" {...radioGroupKeys()} accessibilityLabel={tr.person.colorSection} style={{ gap: spacing.sm, marginBottom: spacing.sm }}>
-            {rowsOf(COLORS, columns).map((row, at) => (
-              <View key={at} style={{ flexDirection: "row", gap: spacing.sm }}>
-                {row.map((color) => (
+          <Card>
+            <View role="radiogroup" {...radioGroupKeys()} accessibilityLabel={tr.person.kindSection} style={{ flexDirection: "row", gap: spacing.sm }}>
+              {KINDS.map((kind) => (
+                <ChoiceTile key={kind} label={tr.person.kinds[kind]} selected={person.kind === kind} layout="row" minHeight={controlSize.minimumTarget} onPress={() => void attempt(() => editPerson(person.id, { kind }))}>
+                  <PersonMark person={{ ...person, kind, thumb: null }} />
+                </ChoiceTile>
+              ))}
+            </View>
+          </Card>
+          <SectionHeader description={tr.person.colorHint}>{tr.person.colorSection}</SectionHeader>
+          <Card>
+            <View role="radiogroup" {...radioGroupKeys()} accessibilityLabel={tr.person.colorSection}>
+              <TileGrid wanted={3}>
+                {COLORS.map((color) => (
                   <ChoiceTile
                     key={color ?? "auto"}
                     label={color ? tr.person.colors[color] : tr.person.colorAuto}
@@ -149,9 +147,9 @@ export default function PersonScreen() {
                     <PersonMark person={{ ...person, color, thumb: null }} />
                   </ChoiceTile>
                 ))}
-              </View>
-            ))}
-          </View>
+              </TileGrid>
+            </View>
+          </Card>
         </>
       ) : null}
 

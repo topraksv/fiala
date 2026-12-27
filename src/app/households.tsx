@@ -7,7 +7,6 @@
 
 import { View } from "react-native";
 import { useRouter } from "expo-router";
-import House from "lucide-react-native/icons/house";
 import HousePlus from "lucide-react-native/icons/house-plus";
 import LogIn from "lucide-react-native/icons/log-in";
 import Users from "lucide-react-native/icons/users";
@@ -19,7 +18,7 @@ import { tr } from "../i18n/tr";
 import { Body, Button, Card, IconButton, ListRow, Screen } from "../ui/components";
 import { appError, appPrompt } from "../kit/ui/dialog";
 import { PersonMark } from "../ui/named-choices";
-import { spacing } from "../ui/theme";
+import { spacing, type } from "../ui/theme";
 
 export default function HouseholdsScreen() {
   const router = useRouter();
@@ -47,13 +46,12 @@ export default function HouseholdsScreen() {
 
   return (
     <Screen back="/cabinet" title={tr.households.title}>
-      <Body muted style={{ marginBottom: spacing.md }}>{tr.households.hint}</Body>
+      <Body muted style={[type.small, { marginBottom: spacing.md }]}>{tr.households.hint}</Body>
       {households.data.length > 0 ? (
         <Card rows>
           {households.data.map((household) => (
             <ListRow
               key={household.id}
-              icon={household.thumb ? undefined : House}
               leading={<PersonMark person={{ ...household, color: null }} />}
               title={household.name}
               subtitle={tr.households.people(household.members)}
@@ -64,10 +62,12 @@ export default function HouseholdsScreen() {
           ))}
         </Card>
       ) : null}
-      <View style={{ alignItems: "flex-start", gap: spacing.sm }}>
-        <Button label={tr.households.open} icon={HousePlus} variant="secondary" onPress={() => void add()} />
-        <Button label={tr.sharing.join} icon={LogIn} variant="ghost" onPress={() => router.push("/invite")} />
-      </View>
+      <Card>
+        <View style={{ gap: spacing.sm }}>
+          <Button label={tr.households.open} icon={HousePlus} variant="secondary" onPress={() => void add()} />
+          <Button label={tr.sharing.join} icon={LogIn} variant="ghost" onPress={() => router.push("/invite")} />
+        </View>
+      </Card>
     </Screen>
   );
 }

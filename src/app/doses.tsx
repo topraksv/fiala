@@ -7,13 +7,12 @@
  */
 
 import { useState } from "react";
-import { View } from "react-native";
+import { Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import CalendarClock from "lucide-react-native/icons/calendar-clock";
 import ChevronLeft from "lucide-react-native/icons/chevron-left";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
 import Ellipsis from "lucide-react-native/icons/ellipsis";
-import Pill from "lucide-react-native/icons/pill";
 import Plus from "lucide-react-native/icons/plus";
 
 import type { CabinetDosePlan, ReadDoseAnswer } from "../data/doses";
@@ -21,27 +20,25 @@ import { useDoseAnswers, useDosePlans, useHouseholds, usePeople } from "../data/
 import { formatDay, localDay } from "../domain/boxes";
 import { dosesOfDay, shiftDay, weekdayOf, type DayDose, type DoseStatus } from "../domain/doses";
 import { tr } from "../i18n/tr";
-import { Body, Button, Card, ChoiceTile, EmptyState, IconButton, ListRow, ReadFailed, rowsOf, Screen, SectionHeader, useTileColumns } from "../ui/components";
-import { answerWithUndo, doseAmount, PlanRows } from "../ui/doses";
-import { Tiles } from "../ui/documents";
-import { radioGroupKeys } from "../kit/ui/keys";
-import { WEEKDAY_TILE_WIDTH } from "../kit/ui/responsive";
+import { Body, Button, Card, EmptyState, IconButton, ReadFailed, Screen, SectionHeader, StatusPill } from "../ui/components";
+import { answerWithUndo, doseAmount, PlanRows, WeekChips } from "../ui/doses";
+import { Chips } from "../kit/ui/tiles";
 import { useWriter } from "../ui/named-choices";
-import { controlSize, spacing, useTheme } from "../ui/theme";
+import { offset, spacing, type, useTheme, weight } from "../ui/theme";
 
 /** The two a dose is mostly given; putting it off and saying it was missed wait behind "…" (F7.14). */
 const ANSWERS: readonly DoseStatus[] = ["taken", "skipped"];
 const MORE_ANSWERS: readonly DoseStatus[] = ["snoozed", "missed"];
 
+/** Red is a dose gone by untaken, amber waits for an answer now, and the rest ask for nothing. */
+const TONE: Record<DayDose["state"], "error" | "warning" | "ok"> = { due: "warning", snoozed: "warning", missed: "error", unanswered: "error", taken: "ok", skipped: "ok", upcoming: "ok" };
+
 /** The Monday of a day's week. */
-/** Days by their place in the week, Monday first. */
-const WEEK = tr.doses.weekdays.map((_, at) => at);
 const mondayOf = (day: string) => shiftDay(day, -Math.log2(weekdayOf(day)));
 
 export default function Doses() {
-  // A week that will not fit one row splits four and three, never six and one.
-  const weekColumns = useTileColumns(7, WEEKDAY_TILE_WIDTH) < 7 ? 4 : 7;
   const router = useRouter();
+  const { palette } = useTheme();
   const today = localDay();
   const [day, setDay] = useState(today);
   const [whose, setWhose] = useState<string | null>(null);
@@ -77,41 +74,33 @@ export default function Doses() {
   const doses = dosesOfDay(theirs(shown), theirs(answered), day, new Date());
   return (
     <Screen back="/" title={tr.doses.title} actions={<IconButton icon={Plus} label={tr.doses.add} onPress={add} />}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs, marginBottom: spacing.sm }}>
-        <IconButton icon={ChevronLeft} label={tr.doses.previousWeek} onPress={() => setDay(shiftDay(day, -7))} />
-        <Body style={{ flex: 1, textAlign: "center" }}>{tr.common.joined(formatDay(monday), formatDay(shiftDay(monday, 6)))}</Body>
-        <IconButton icon={ChevronRight} label={tr.doses.nextWeek} onPress={() => setDay(shiftDay(day, 7))} />
-      </View>
-      <View role="radiogroup" {...radioGroupKeys()} accessibilityLabel={tr.doses.title} style={{ gap: spacing.xs, marginBottom: spacing.sm }}>
-        {rowsOf(WEEK, weekColumns).map((row, line) => (
-          <View key={line} style={{ flexDirection: "row", gap: spacing.xs }}>
-            {row.map((at) => {
-              const each = shiftDay(monday, at);
-              const short = tr.doses.weekdays[at];
-              return (
-                <ChoiceTile
-                  key={each}
-                  label={`${short}\n${Number(each.slice(8))}`}
-                  accessibilityLabel={tr.common.joined(tr.doses.weekdayNames[at], formatDay(each), each === today ? tr.doses.today : undefined)}
-                  selected={each === day}
-                  minHeight={controlSize.minimumTarget}
-                  onPress={() => setDay(each)}
-                />
-              );
-            })}
-            {/* An empty cell keeps the short row's days as wide as the long row's. */}
-            {Array.from({ length: weekColumns - row.length }, (_, cell) => (
-              <View key={cell} style={{ flexGrow: 1, flexBasis: 0 }} />
-            ))}
+      <Card bleed>
+        <View style={{ paddingVertical: spacing.sm }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs, paddingHorizontal: spacing.xs }}>
+            <IconButton icon={ChevronLeft} label={tr.doses.previousWeek} onPress={() => setDay(shiftDay(day, -7))} />
+            <Text style={[type.button, { flex: 1, textAlign: "center", color: palette.text }]}>{tr.common.joined(formatDay(monday), formatDay(shiftDay(monday, 6)))}</Text>
+            <IconButton icon={ChevronRight} label={tr.doses.nextWeek} onPress={() => setDay(shiftDay(day, 7))} />
           </View>
-        ))}
-      </View>
-      {day !== today ? (
-        <View style={{ alignItems: "flex-start", marginBottom: spacing.sm }}>
-          <Button label={tr.doses.today} variant="ghost" size="sm" onPress={() => setDay(today)} />
+          <WeekChips
+            one
+            label={tr.doses.title}
+            days={tr.doses.weekdayNames.map((name, at) => {
+              const each = shiftDay(monday, at);
+              return { said: tr.common.joined(name, formatDay(each), each === today ? tr.doses.today : undefined), date: String(Number(each.slice(8))), on: each === day, onPress: () => setDay(each) };
+            })}
+          />
+          {day !== today ? (
+            <View style={{ alignItems: "flex-start" }}>
+              <Button label={tr.doses.today} variant="ghost" size="sm" onPress={() => setDay(today)} />
+            </View>
+          ) : null}
+          {named.length > 0 ? (
+            <View style={{ marginTop: spacing.sm, paddingHorizontal: spacing.md }}>
+              <Chips label={tr.doses.whoseSection} options={[{ id: null, name: tr.cabinet.everyone.people }, ...named.map(({ id, name }) => ({ id, name }))]} chosen={person} onChoose={setWhose} />
+            </View>
+          ) : null}
         </View>
-      ) : null}
-      {named.length > 0 ? <Tiles label={tr.doses.whoseSection} options={[{ id: null, name: tr.cabinet.everyone.people }, ...named]} chosen={person} onChoose={setWhose} /> : null}
+      </Card>
 
       <SectionHeader>{day === today ? tr.doses.today : formatDay(day)}</SectionHeader>
       {doses.length === 0 ? <Body muted>{tr.doses.noDoses}</Body> : null}
@@ -136,13 +125,12 @@ export default function Doses() {
   );
 }
 
-/** What a dose's row says under its time and name: how much, for whom, what became of it, until when, by whom. */
+/** What a dose's card says under its name: how much, for whom, until when it is put off, by whom it was answered. */
 function doseSubtitle(dose: DayDose, plan: CabinetDosePlan | undefined, person: string | undefined, by: string | undefined) {
   const until = dose.answer?.snoozedUntil;
   return tr.common.joined(
     plan ? doseAmount(plan) : undefined,
     person,
-    tr.doses.states[dose.state],
     until ? tr.doses.until(new Date(until).toTimeString().slice(0, 5)) : undefined,
     by ? tr.doses.by(by) : undefined,
   );
@@ -159,15 +147,14 @@ function DoseCard({ dose, plan, said, answerable, onAnswer }: { dose: DayDose; p
   const people = usePeople().data;
   const person = people.find((each) => each.id === (plan?.personId ?? said?.personId))?.name;
   const by = said?.answeredBy ? writer(said.answeredBy) : undefined;
-  const late = dose.state === "missed" || dose.state === "unanswered";
   return (
-    <Card rows>
-      <ListRow
-        icon={Pill}
-        iconColor={dose.state === "due" ? palette.warning : late ? palette.error : undefined}
-        title={`${dose.dueTime} · ${plan?.name ?? said?.name ?? ""}`}
-        subtitle={doseSubtitle(dose, plan, person, by)}
-      />
+    <Card>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm }}>
+        <Text style={[type.button, { color: palette.textSecondary }]}>{dose.dueTime}</Text>
+        <StatusPill tone={TONE[dose.state]} label={tr.doses.states[dose.state]} />
+      </View>
+      <Text style={[type.body, { color: palette.textStrong, fontWeight: weight.semibold }]}>{plan?.name ?? said?.name ?? ""}</Text>
+      <Text style={[type.small, { color: palette.textSecondary, marginTop: offset.tight }]}>{doseSubtitle(dose, plan, person, by)}</Text>
       {plan && answerable(plan.cabinetId) ? <AnswerButtons state={dose.state} onAnswer={onAnswer} /> : null}
     </Card>
   );
@@ -181,7 +168,7 @@ function AnswerButtons({ state, onAnswer }: { state: DayDose["state"]; onAnswer:
     <Button key={status} label={tr.doses.answers[status]} variant={status === "taken" ? "primary" : "secondary"} size="sm" onPress={() => onAnswer(status)} />
   );
   return (
-    <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.xs, paddingBottom: spacing.sm }}>
+    <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.xs, marginTop: spacing.md }}>
       {final ? (
         <Button label={tr.doses.clear} variant="ghost" size="sm" onPress={() => onAnswer(null)} />
       ) : (

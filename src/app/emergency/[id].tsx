@@ -61,7 +61,7 @@ export default function EmergencyCardScreen() {
         <Fragment key={title}>
           <SectionHeader>{title}</SectionHeader>
           <Card>
-            <Body style={type.heading}>{body}</Body>
+            <Body style={type.sectionTitle}>{body}</Body>
           </Card>
         </Fragment>
       ))}

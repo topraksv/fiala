@@ -7,8 +7,8 @@
  * A change here is the product's; a box keeps its own days and amount.
  */
 
-import { useState } from "react";
-import { Text, View } from "react-native";
+import { useRef, useState } from "react";
+import { Text, View, type ViewInstance } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import BookOpen from "lucide-react-native/icons/book-open";
 import Flag from "lucide-react-native/icons/flag";
@@ -30,6 +30,9 @@ import { Button, Card, Divider, IconButton, ListRow, Missing, Screen, SectionHea
 import { appError, appPrompt } from "../../kit/ui/dialog";
 import { LinkedDocuments } from "../../ui/documents";
 import { ProductPlans } from "../../ui/doses";
+import { Figure } from "../../kit/ui/figure";
+import { RowMotion } from "../../kit/ui/layout-motion";
+import { bornHere } from "../../kit/ui/row-birth";
 import { productPill } from "../../ui/expiry-pill";
 import { ViewOnly } from "../../ui/named-choices";
 import { PhotoField } from "../../kit/ui/photo-field";
@@ -68,6 +71,7 @@ export default function ProductScreen() {
   }
   const cabinet = useCabinet();
   const [more, setMore] = useState(false);
+  const newTag = useRef<ViewInstance>(null);
   const allTags = useTags();
   const { writes } = useHouseholds();
   const product = cabinet.data.find((each) => each.id === id);
@@ -107,7 +111,9 @@ export default function ProductScreen() {
 
   const addTag = async () => {
     const name = (await appPrompt(tr.names.add.tags, tr.names.hint.tags, { confirmLabel: tr.addBox.add, examples: tr.placeholders.tag, maxLength: 80 }))?.trim();
-    if (name) await attempt(async () => tagProduct(product.id, await addNamed("tags", product.cabinetId, name), true));
+    if (!name) return;
+    bornHere(newTag);
+    await attempt(async () => tagProduct(product.id, await addNamed("tags", product.cabinetId, name), true));
   };
 
   // What is left is what is at home: a box lost, thrown away or archived keeps its record, not its count.
@@ -141,11 +147,15 @@ export default function ProductScreen() {
                 <Card rows>
                   {tags.map((tag) => {
                     const on = product.tagIds.includes(tag.id);
-                    return <ListRow key={tag.id} icon={Tag} title={tag.name} selected={on} onPress={() => void attempt(() => tagProduct(product.id, tag.id, !on))} />;
+                    return (
+                      <RowMotion key={tag.id} bornFrom={newTag}>
+                        <ListRow icon={Tag} title={tag.name} selected={on} onPress={() => void attempt(() => tagProduct(product.id, tag.id, !on))} />
+                      </RowMotion>
+                    );
                   })}
                 </Card>
               ) : null}
-              <View style={{ alignItems: "flex-start", marginBottom: spacing.lg }}>
+              <View ref={newTag} collapsable={false} style={{ alignSelf: "flex-start", marginBottom: spacing.lg }}>
                 <Button label={tr.names.add.tags} icon={TagPlus} variant="ghost" size="sm" onPress={() => void addTag()} />
               </View>
             </>
@@ -196,18 +206,13 @@ export default function ProductScreen() {
       {product.gtin ? (
         <Card rows>
           <ListRow icon={BookOpen} title={tr.product.inGuide} chevron onPress={() => void openInGuide(product.gtin!)} />
-        </Card>
-      ) : null}
-      {product.gtin ? (
-        <View style={{ alignItems: "flex-start", marginTop: spacing.md }}>
-          <Button
-            label={tr.catalogue.report}
+          <ListRow
             icon={Flag}
-            variant="ghost"
-            size="sm"
+            title={tr.catalogue.report}
+            chevron
             onPress={() => router.push({ pathname: "/feedback", params: { category: "data", message: tr.catalogue.reportMessage(product.name, printedGtin(product.gtin!)) } })}
           />
-        </View>
+        </Card>
       ) : null}
     </Screen>
   );
@@ -217,13 +222,19 @@ export default function ProductScreen() {
 function Summary({ boxes, wanted, onWanted }: { boxes: readonly CabinetBox[]; wanted: boolean | null; onWanted: (wanted: boolean) => void }) {
   const { palette } = useTheme();
   const pill = productPill(boxes, localDay());
+  const total = totals(boxes);
   return (
     <Card>
       <View style={{ gap: spacing.md }}>
         <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: spacing.md }}>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={[type.small, { color: palette.textSecondary }]}>{tr.product.totalSection}</Text>
-            <Text style={[type.title, { color: palette.textStrong }]}>{totals(boxes) ?? tr.cabinet.uncounted}</Text>
+            {total ? (
+              // The ladder's 24-point step, which only the calculator's role names.
+              <Figure value={total} label={total} style={{ ...type.figure, color: palette.textStrong }} />
+            ) : (
+              <Text style={[type.sectionTitle, { color: palette.textStrong }]}>{tr.cabinet.uncounted}</Text>
+            )}
           </View>
           {pill ? <StatusPill {...pill} /> : null}
         </View>

@@ -50,6 +50,10 @@ function ReadPanel({ title, onClose, children }: { title: string; onClose: () =>
 
 interface FormSheetProps {
   title: string;
+  /** One line under the title, for what the fields alone leave open. */
+  message?: string;
+  /** Beside the title: a control on the whole record, a product's star. */
+  action?: ReactNode;
   /** The draft differs from what is saved: leaving asks first, whichever way. */
   dirty: boolean;
   onClose: () => void;
@@ -67,13 +71,13 @@ export function FormSheet({ visible, ...form }: FormSheetProps & { visible: bool
   return visible ? <FormPanel {...form} /> : null;
 }
 
-function FormPanel({ title, dirty, onClose, onSave, saveLabel = tr.common.save, saving = false, deleteAction, children }: FormSheetProps) {
+function FormPanel({ title, message, action, dirty, onClose, onSave, saveLabel = tr.common.save, saving = false, deleteAction, children }: FormSheetProps) {
   const titleRef = useModalAccessibility(true);
   const close = () => {
     if (!saving) confirmDiscard(dirty, onClose);
   };
   return (
-    <DialogShell title={title} titleRef={titleRef} onDismiss={close} dirty={dirty || saving}>
+    <DialogShell title={title} message={message} action={action} titleRef={titleRef} onDismiss={close} dirty={dirty || saving}>
       {children}
       <Actions>
         {deleteAction ? <View style={{ marginRight: "auto" }}>{deleteAction}</View> : null}

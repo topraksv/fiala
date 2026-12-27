@@ -16,11 +16,11 @@ import { chooseHousehold } from "../data/settings";
 import { tr } from "../i18n/tr";
 import { syncNow } from "../sync/engine";
 import { acceptInvite, answerOffer, inviteFromPage, inviteTokenFrom, peekInvite, useOffers, type CabinetOffer, type InvitePeek } from "../sync/sharing";
-import { Body, Button, Notice, Screen, TextField } from "../ui/components";
+import { Body, Button, Card, Notice, Screen, TextField } from "../ui/components";
 import { appError } from "../kit/ui/dialog";
 import { selectionTap } from "../kit/ui/haptics";
 import { navigateBack } from "../kit/ui/navigation";
-import { spacing } from "../ui/theme";
+import { spacing, type } from "../ui/theme";
 import { showNotice } from "../kit/ui/undo";
 
 type Peeked = Awaited<ReturnType<typeof peekInvite>>;
@@ -42,7 +42,7 @@ export default function InviteScreen() {
   }, []);
 
   return (
-    <Screen back="/households" title={tr.sharing.joinTitle} width="form">
+    <Screen back="/households" title={tr.sharing.joinTitle} width="focus">
       {joined ? <JoinedTo cabinetId={joined} /> : offer !== undefined ? <Offered offer={offer} onJoined={setJoined} /> : <Invitation linked={linked} onJoined={setJoined} />}
     </Screen>
   );
@@ -54,10 +54,10 @@ function JoinedTo({ cabinetId }: { cabinetId: string }) {
   const { households } = useHouseholds();
   if (households.data.some((household) => household.id === cabinetId)) return <Redirect href="/cabinet" />;
   return (
-    <View style={{ gap: spacing.lg }}>
-      <Body>{tr.sharing.joinedLater}</Body>
+    <Card>
+      <Body style={{ marginBottom: spacing.md }}>{tr.sharing.joinedLater}</Body>
       <Button label={tr.tabs.cabinet} onPress={() => router.replace("/cabinet")} />
-    </View>
+    </Card>
   );
 }
 
@@ -67,25 +67,24 @@ function Invitation({ linked, onJoined }: { linked: string | null; onJoined: (ca
   const token = linked ?? inviteTokenFrom(typed);
   const peek = usePeek(token);
   return (
-    <View style={{ gap: spacing.lg }}>
+    <>
       {linked ? null : (
-        <>
-          <Body>{tr.sharing.joinPaste}</Body>
+        <Card>
+          <Body style={{ marginBottom: spacing.md }}>{tr.sharing.joinPaste}</Body>
           <TextField
+            label={tr.sharing.joinLink}
             value={typed}
             onChangeText={setTyped}
             autoCapitalize="none"
             autoCorrect={false}
-            accessibilityLabel={tr.sharing.joinLink}
-            placeholder={tr.sharing.joinLink}
             error={typed.trim() !== "" && !token ? tr.sharing.joinLinkInvalid : null}
           />
-        </>
+        </Card>
       )}
       {peek === null ? <Notice tone="error" text={tr.sharing.errInvite} /> : null}
       {peek && "refused" in peek ? <Notice tone="error" text={peek.refused} /> : null}
       {token && peek && !("refused" in peek) ? <Join invite={peek} accept={(name) => acceptInvite(token, name)} onJoined={onJoined} /> : null}
-    </View>
+    </>
   );
 }
 
@@ -105,11 +104,7 @@ function Offered({ offer, onJoined }: { offer: CabinetOffer | null; onJoined: (c
     return "refused" in answer ? answer : { cabinetId: offer.cabinetId };
   };
 
-  return (
-    <View style={{ gap: spacing.lg }}>
-      <Join invite={{ name: offer.cabinetName, inviter: offer.fromName, role: offer.role }} accept={accept} decline={decline} onJoined={onJoined} />
-    </View>
-  );
+  return <Join invite={{ name: offer.cabinetName, inviter: offer.fromName, role: offer.role }} accept={accept} decline={decline} onJoined={onJoined} />;
 }
 
 /** What `token` is to, asked once per token; `undefined` while it is being asked. */
@@ -135,6 +130,7 @@ function Join({ invite, accept, decline, onJoined }: { invite: InvitePeek; accep
   const { me } = useHouseholds();
   const known = useMemberName();
   const [named, setNamed] = useState("");
+  const [attempted, setAttempted] = useState(false);
   const [busy, setBusy] = useState<"join" | "decline" | null>(null);
   const name = known ?? named.trim();
 
@@ -147,6 +143,7 @@ function Join({ invite, accept, decline, onJoined }: { invite: InvitePeek; accep
     }
     setBusy(null);
   };
+  const tryJoin = () => (name === "" ? setAttempted(true) : void hold("join", join));
   const join = async () => {
     const answer = await accept(name);
     if ("refused" in answer) return void appError(answer.refused);
@@ -158,12 +155,16 @@ function Join({ invite, accept, decline, onJoined }: { invite: InvitePeek; accep
   };
 
   return (
-    <>
+    <Card>
       <Body>{`${tr.sharing.invitedTo(invite.inviter, invite.name)} ${tr.sharing.joinRole(tr.sharing.roles[invite.role])}`}</Body>
-      <Body muted>{tr.sharing.joinBody}</Body>
-      {known ? null : <TextField label={tr.sharing.nameTitle} value={named} onChangeText={setNamed} maxLength={80} examples={tr.placeholders.person} />}
-      <Button label={tr.sharing.joinAccept} icon={LogIn} loading={busy === "join"} disabled={busy !== null || name === ""} onPress={() => void hold("join", join)} />
-      {decline ? <Button label={tr.sharing.decline} variant="secondary" loading={busy === "decline"} disabled={busy !== null} onPress={() => void hold("decline", decline)} /> : null}
-    </>
+      <Body muted style={[type.small, { marginTop: spacing.xs, marginBottom: spacing.md }]}>{tr.sharing.joinBody}</Body>
+      {known ? null : (
+        <TextField label={tr.sharing.nameTitle} value={named} onChangeText={setNamed} maxLength={80} examples={tr.placeholders.person} error={attempted && name === "" ? tr.sharing.nameRequired : null} style={{ marginBottom: spacing.md }} />
+      )}
+      <View style={{ gap: spacing.sm }}>
+        <Button label={tr.sharing.joinAccept} icon={LogIn} loading={busy === "join"} disabled={busy !== null} onPress={tryJoin} />
+        {decline ? <Button label={tr.sharing.decline} variant="secondary" loading={busy === "decline"} disabled={busy !== null} onPress={() => void hold("decline", decline)} /> : null}
+      </View>
+    </Card>
   );
 }

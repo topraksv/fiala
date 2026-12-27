@@ -4,8 +4,9 @@
  * what the box does not, and else from TİTCK's list (F1.9); a name searched
  * in the list fills the same fields (F1.10). Every field stays the person's
  * to correct before saving. The first save asks the health-data consent, apart from the
- * notice accepted at sign-up. A box for someone who already has another
- * medicine of its substance at home asks before it is saved (F7.8).
+ * notice accepted at sign-up. A box already in the cabinet is said above the
+ * save, before it; one for someone who already has another medicine of its
+ * substance at home asks as it is saved (F7.8).
  */
 
 import { useEffect, useState } from "react";
@@ -13,24 +14,26 @@ import { View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import Save from "lucide-react-native/icons/save";
 import FileUp from "lucide-react-native/icons/file-up";
+import Pill from "lucide-react-native/icons/pill";
 import ScanLine from "lucide-react-native/icons/scan-line";
 
-import { addNamed, addPackage, findProduct, hasBox, type PackageFields } from "../data/cabinet";
+import { addNamed, addPackage, findProduct, hasBox, type CabinetProduct, type PackageFields } from "../data/cabinet";
 import { useCabinet, useLocations, usePeople, useSettings } from "../data/hooks";
-import { giveHealthConsent, hasHealthConsent, profileChoice } from "../data/settings";
+import { profileChoice } from "../data/settings";
 import { PACKAGE_UNITS } from "../parts/schema";
 import { catalogueFields, normalGtin, parseAmount, parseDay, printedGtin, readBoxCode, sameSubstanceHeld } from "../domain/boxes";
 import { tr } from "../i18n/tr";
 import { canScan, launchScanner, onScanned } from "../kit/services/barcode-scan";
 import { catalogueByGtin, catalogueEntry, type CatalogueEntry } from "../services/guide";
 import { CatalogueRows, CatalogueSearch } from "../ui/catalogue";
-import { Body, Button, ChoiceTile, Notice, Screen, SectionHeader, TextField, rowsOf, useTileColumns } from "../ui/components";
-import { CabinetChoice, NamedChoices, useCabinetChoice } from "../ui/named-choices";
+import { Body, Button, Card, FieldCard, FieldLabel, ListRow, Notice, Screen, SectionHeader, TextField } from "../ui/components";
+import { askHealthConsent, CabinetChoice, NamedChoices, useCabinetChoice } from "../ui/named-choices";
+import { DateField } from "../kit/ui/date-field";
 import { appConfirm } from "../kit/ui/dialog";
 import { useDirtyExitGuard } from "../kit/ui/dirty-exit";
-import { radioGroupKeys } from "../kit/ui/keys";
 import { navigateBack } from "../kit/ui/navigation";
-import { controlSize, spacing } from "../ui/theme";
+import { Chips } from "../kit/ui/tiles";
+import { spacing, type } from "../ui/theme";
 import { showNotice } from "../kit/ui/undo";
 
 type Unit = PackageFields["unit"];
@@ -45,7 +48,6 @@ const EMPTY = {
   manufacturer: "",
   barcode: "",
   expiry: "",
-  opened: "",
   amount: "",
   serial: "",
   lot: "",
@@ -63,7 +65,6 @@ const MAX: Readonly<Record<keyof Fields, number>> = {
   manufacturer: 200,
   barcode: 14,
   expiry: 10,
-  opened: 10,
   amount: 11,
   serial: 20,
   lot: 20,
@@ -78,13 +79,36 @@ function refusals(fields: Fields, held: boolean) {
     name: held || fields.name.trim() ? null : tr.addBox.nameMissing,
     barcode: !held && fields.barcode.trim() && !normalGtin(fields.barcode) ? tr.addBox.barcodeInvalid : null,
     expiry: fields.expiry.trim() && !parseDay(fields.expiry) ? tr.addBox.dayInvalid : null,
-    opened: fields.opened.trim() && !parseDay(fields.opened) ? tr.addBox.dayInvalid : null,
     amount: fields.amount.trim() && parseAmount(fields.amount) == null ? tr.addBox.amountInvalid : null,
   };
 }
 
+/** Whether the box these two name is in the cabinet already, asked as they change, so the person knows before saving. */
+function useAlreadyThere(gtin: string | null | undefined, serial: string | null): boolean {
+  const asked = gtin && serial ? `${gtin} ${serial}` : null;
+  const [found, setFound] = useState<string | null>(null);
+  useEffect(() => {
+    if (!gtin || !serial) return;
+    let current = true;
+    // A lookup that fails says nothing: the box can still be saved.
+    hasBox(gtin, serial).then((there) => current && setFound(there ? `${gtin} ${serial}` : null), () => {});
+    return () => {
+      current = false;
+    };
+  }, [gtin, serial]);
+  return asked != null && found === asked;
+}
+
+/** The medicine another box is added to, named rather than asked. */
+function HeldProduct({ product }: { product: CabinetProduct }) {
+  return (
+    <Card rows>
+      <ListRow icon={Pill} title={tr.common.joined(product.name, product.strength ?? undefined)} subtitle={product.form ?? undefined} />
+    </Card>
+  );
+}
+
 export default function AddBoxScreen() {
-  const columns = useTileColumns(3);
   const router = useRouter();
   // From a product's page: another box of it, so only the box is asked. From Durum's scan button, the scanner opens at once.
   // From Rehber's medicine page: that entry of the list, picked as if chosen here.
@@ -98,6 +122,7 @@ export default function AddBoxScreen() {
   const people = usePeople().data.filter((each) => each.cabinetId === cabinetId);
   const locations = useLocations().data.filter((each) => each.cabinetId === cabinetId);
   const [fields, setFields] = useState(EMPTY);
+  const [openedOn, setOpenedOn] = useState<string | null>(null);
   const [unit, setUnit] = useState<Unit>("tablet");
   // Undefined until the form chooses: then the account's default (F1.28), while that person or place still exists.
   const [personChoice, setPersonId] = useState<string | null>();
@@ -118,7 +143,9 @@ export default function AddBoxScreen() {
   // Said only once a save is tried, so the form does not scold while typing.
   const [attempted, setAttempted] = useState(false);
   const errors = refusals(fields, held != null);
-  const { allowExit } = useDirtyExitGuard(Object.values(fields).some((value) => value.trim() !== ""));
+  const gtin = held ? held.gtin : normalGtin(fields.barcode);
+  const alreadyThere = useAlreadyThere(gtin, orNull(fields.serial));
+  const { allowExit } = useDirtyExitGuard(openedOn != null || Object.values(fields).some((value) => value.trim() !== ""));
 
   const set = (key: keyof Fields) => (text: string) => setFields((current) => ({ ...current, [key]: text }));
 
@@ -221,45 +248,40 @@ export default function AddBoxScreen() {
           gtin: normalGtin(fields.barcode),
         };
 
-  // The box already added, and the same substance already held by its person: each asked once.
-  const confirmedAlike = async (serial: string | null) => {
-    const gtin = held ? held.gtin : normalGtin(fields.barcode);
-    if (gtin && serial && (await hasBox(gtin, serial)) && !(await appConfirm(tr.addBox.duplicateTitle, tr.addBox.duplicateBody, tr.addBox.duplicateConfirm))) return false;
+  /** Someone who holds another medicine of this substance is asked about once more. */
+  const confirmedAlike = async () => {
     const substance = held ? held.activeSubstance : orNull(fields.activeSubstance);
     // Another box of the same medicine is not a second one: the held product, or the one its barcode lands in.
     const others = cabinet.filter((each) => each.id !== held?.id && !(gtin && each.gtin === gtin));
     const alike = sameSubstanceHeld(others, substance, personId);
     const owner = people.find((each) => each.id === personId);
-    return !alike || !owner || appConfirm(tr.addBox.sameSubstanceTitle, tr.addBox.sameSubstanceBody(owner.name, alike.name, substance!), tr.addBox.duplicateConfirm);
+    return !alike || !owner || appConfirm(tr.addBox.sameSubstanceTitle, tr.addBox.sameSubstanceBody(owner.name, alike.name, substance!), tr.addBox.sameSubstanceConfirm);
+  };
+
+  const leave = (next: boolean) => {
+    if (!next) return allowExit(() => navigateBack(router, "/cabinet"));
+    setFields(EMPTY);
+    setOpenedOn(null);
+    setScanNote(null);
+    setChoices([]);
+    setAttempted(false);
   };
 
   const save = async (next: boolean) => {
     setAttempted(true);
     setFailure(null);
     if (!cabinetId || Object.values(errors).some((error) => error != null)) return;
-    if (!hasHealthConsent(settings.data)) {
-      if (!(await appConfirm(tr.addBox.consentTitle, tr.addBox.consentBody, tr.addBox.consentConfirm))) return setFailure(tr.addBox.consentRequired);
-      await giveHealthConsent();
-    }
-    const serial = orNull(fields.serial);
-    if (!(await confirmedAlike(serial))) return;
+    const name = held?.name ?? fields.name.trim();
+    const box = { unit, personId, locationId, expiresOn: dayOrNull(fields.expiry), openedOn, serial: orNull(fields.serial), lot: orNull(fields.lot) };
+    const amount = parseAmount(fields.amount) ?? 0;
+    // Before the consent is read: a second press while it is would add the box twice.
     setBusy(true);
     try {
-      const name = held?.name ?? fields.name.trim();
-      await addPackage(
-        cabinetId,
-        product(),
-        { unit, personId, locationId, expiresOn: dayOrNull(fields.expiry), openedOn: dayOrNull(fields.opened), serial, lot: orNull(fields.lot) },
-        parseAmount(fields.amount) ?? 0,
-      );
-      showNotice(tr.addBox.saved(name));
-      if (next) {
-        setFields(EMPTY);
-        setScanNote(null);
-        setChoices([]);
-        setAttempted(false);
-      } else {
-        allowExit(() => navigateBack(router, "/cabinet"));
+      if (!(await askHealthConsent())) setFailure(tr.addBox.consentRequired);
+      else if (await confirmedAlike()) {
+        await addPackage(cabinetId, product(), box, amount);
+        showNotice(tr.addBox.saved(name));
+        leave(next);
       }
     } catch {
       setFailure(tr.addBox.failed);
@@ -274,7 +296,6 @@ export default function AddBoxScreen() {
       onChangeText={set(key)}
       maxLength={MAX[key]}
       error={attempted ? (errors as Partial<Record<keyof Fields, string | null>>)[key] : null}
-      style={{ marginBottom: spacing.md }}
       {...props}
     />
   );
@@ -283,13 +304,13 @@ export default function AddBoxScreen() {
     <Screen back="/cabinet" title={tr.addBox.title} width="form">
       {canScan ? (
         <>
-          <Body muted style={{ marginBottom: spacing.md }}>{tr.addBox.scanHint}</Body>
-          <View style={{ marginBottom: spacing.md }}>
+          <Body muted style={[type.small, { marginBottom: spacing.md }]}>{tr.addBox.scanHint}</Body>
+          <View style={{ alignItems: "flex-start", marginBottom: spacing.md }}>
             <Button label={tr.addBox.scan} icon={ScanLine} variant="secondary" onPress={() => void scan()} />
           </View>
         </>
       ) : (
-        <Body muted style={{ marginBottom: spacing.md }}>{tr.addBox.typeHint}</Body>
+        <Body muted style={[type.small, { marginBottom: spacing.md }]}>{tr.addBox.typeHint}</Body>
       )}
       {held ? null : <CatalogueSearch autoFocus={searchFirst === "1"} onPick={pickListed} />}
       {scanNote ? <Notice tone={scanNote.tone} text={scanNote.text} /> : null}
@@ -304,15 +325,14 @@ export default function AddBoxScreen() {
 
       <SectionHeader>{tr.addBox.medicineSection}</SectionHeader>
       {held ? (
-        <Body style={{ marginBottom: spacing.md }}>{tr.common.joined(held.name, held.strength ?? undefined, held.form ?? undefined)}</Body>
+        <HeldProduct product={held} />
       ) : (
-        <>
+        <FieldCard>
           {field("name", tr.addBox.name, { examples: tr.placeholders.medicine })}
           {field("barcode", tr.addBox.barcode, {
             keyboardType: "number-pad",
             placeholder: tr.placeholders.barcode,
             onEndEditing: () => {
-              const gtin = normalGtin(fields.barcode);
               if (gtin) void fillFrom(gtin);
             },
           })}
@@ -322,36 +342,31 @@ export default function AddBoxScreen() {
           {field("pack", tr.addBox.pack, { examples: tr.placeholders.pack, autoCapitalize: "none" })}
           {field("brand", tr.addBox.brand, { examples: tr.placeholders.brand })}
           {field("manufacturer", tr.addBox.manufacturer, { examples: tr.placeholders.brand })}
-        </>
+        </FieldCard>
       )}
 
       <SectionHeader>{tr.addBox.boxSection}</SectionHeader>
-      {field("expiry", tr.addBox.expiry, { placeholder: tr.placeholders.expiry, keyboardType: "numbers-and-punctuation" })}
-      {field("opened", tr.addBox.opened, { placeholder: tr.placeholders.opened, keyboardType: "numbers-and-punctuation" })}
-      <Body muted style={{ marginBottom: spacing.md }}>{tr.addBox.dayHint}</Body>
-      <SectionHeader>{tr.addBox.unit}</SectionHeader>
-      <View role="radiogroup" {...radioGroupKeys()} accessibilityLabel={tr.addBox.unit} style={{ gap: spacing.sm, marginBottom: spacing.md }}>
-        {rowsOf(PACKAGE_UNITS, columns).map((row, at) => (
-          <View key={at} style={{ flexDirection: "row", gap: spacing.sm }}>
-            {row.map((value) => (
-              <ChoiceTile key={value} label={tr.units[value]} selected={unit === value} minHeight={controlSize.minimumTarget} onPress={() => setUnit(value)} />
-            ))}
-          </View>
-        ))}
-      </View>
-      {field("amount", tr.addBox.amount, { examples: tr.placeholders.amount, keyboardType: "decimal-pad" })}
-      {field("serial", tr.addBox.serial, { placeholder: tr.placeholders.serial, autoCapitalize: "characters" })}
-      {field("lot", tr.addBox.lot, { placeholder: tr.placeholders.lot, autoCapitalize: "characters" })}
+      <FieldCard>
+        {field("expiry", tr.addBox.expiry, { placeholder: tr.placeholders.expiry, keyboardType: "numbers-and-punctuation" })}
+        <Body muted style={type.small}>{tr.addBox.dayHint}</Body>
+        <DateField label={tr.addBox.opened} value={openedOn} onChange={setOpenedOn} onClear={() => setOpenedOn(null)} />
+        <View>
+          <FieldLabel>{tr.addBox.unit}</FieldLabel>
+          <Chips label={tr.addBox.unit} options={PACKAGE_UNITS.map((id) => ({ id, name: tr.units[id] }))} chosen={unit} onChoose={setUnit} />
+        </View>
+        {field("amount", tr.addBox.amount, { examples: tr.placeholders.amount, keyboardType: "decimal-pad" })}
+        {field("serial", tr.addBox.serial, { placeholder: tr.placeholders.serial, autoCapitalize: "characters" })}
+        {field("lot", tr.addBox.lot, { placeholder: tr.placeholders.lot, autoCapitalize: "characters" })}
+      </FieldCard>
 
       <NamedChoices table="people" named={people} chosen={personId} onChoose={setPersonId} onAdd={(name) => addChoice("people", name)} />
       <NamedChoices table="locations" named={locations} chosen={locationId} onChoose={setLocationId} onAdd={(name) => addChoice("locations", name)} />
 
+      {alreadyThere ? <Notice tone="warning" text={tr.addBox.duplicate} /> : null}
       {failure ? <Notice tone="error" text={failure} /> : null}
-      <View style={{ alignItems: "flex-start", marginBottom: spacing.lg }}>
+      <View style={{ alignItems: "flex-start", gap: spacing.sm }}>
         <Button label={tr.legal.open} variant="ghost" size="sm" onPress={() => router.push("/privacy")} />
-      </View>
-      <View style={{ gap: spacing.sm }}>
-        <Button label={busy ? tr.addBox.saving : tr.addBox.save} icon={Save} loading={busy} disabled={busy} onPress={() => void save(false)} />
+        <Button label={tr.addBox.save} icon={Save} loading={busy} disabled={busy} onPress={() => void save(false)} />
         <Button label={tr.addBox.saveAndNext} variant="secondary" disabled={busy} onPress={() => void save(true)} />
       </View>
     </Screen>

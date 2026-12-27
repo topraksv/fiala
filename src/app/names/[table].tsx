@@ -7,7 +7,8 @@
  * person's own.
  */
 
-import { View } from "react-native";
+import { useRef } from "react";
+import { View, type ViewInstance } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import MapPinPlus from "lucide-react-native/icons/map-pin-plus";
 import TagPlus from "lucide-react-native/icons/tag-plus";
@@ -19,35 +20,56 @@ import { useHouseholds, useLocations, usePeople, useTags } from "../../data/hook
 import { deleteRows, undoRows } from "../../kit/db/mutations";
 import { tr } from "../../i18n/tr";
 import { Body, Button, Card, IconButton, ListRow, Screen, SectionHeader } from "../../ui/components";
-import { appConfirm, appError, appPrompt } from "../../kit/ui/dialog";
+import { appError, appPrompt } from "../../kit/ui/dialog";
 import { PersonMark } from "../../ui/named-choices";
-import { spacing } from "../../ui/theme";
+import { RowMotion } from "../../kit/ui/layout-motion";
+import { bornHere } from "../../kit/ui/row-birth";
+import { spacing, type } from "../../ui/theme";
 import { showUndo } from "../../kit/ui/undo";
 
 const TABLES: readonly NamedTable[] = ["people", "locations", "tags"];
 const ICONS = { people: UserPlus, locations: MapPinPlus, tags: TagPlus };
 const EXAMPLES = { people: tr.placeholders.person, locations: tr.placeholders.location, tags: tr.placeholders.tag };
 
+async function write(action: () => Promise<void>, failed: string) {
+  try {
+    await action();
+  } catch {
+    await appError(failed);
+  }
+}
+
 export default function NamesScreen() {
   const asked = useLocalSearchParams<{ table: string }>().table;
   const table = TABLES.find((each) => each === asked) ?? "locations";
-  const router = useRouter();
-  const { me, open, writes } = useHouseholds();
-  const people = usePeople().data;
-  const named = { people, locations: useLocations().data, tags: useTags().data }[table];
+  const { me, open } = useHouseholds();
   const cabinets = [...(open ? [{ id: open.id, name: open.name }] : []), ...(me ? [{ id: me, name: tr.households.private }] : [])];
+  return (
+    <Screen back="/cabinet" title={tr.names.title[table]}>
+      <Body muted style={[type.small, { marginBottom: spacing.md }]}>{tr.names.hint[table]}</Body>
+      {cabinets.map((cabinet) => (
+        <View key={cabinet.id}>
+          {open ? <SectionHeader>{cabinet.name}</SectionHeader> : null}
+          <Names table={table} cabinetId={cabinet.id} />
+        </View>
+      ))}
+    </Screen>
+  );
+}
 
-  const write = async (action: () => Promise<void>, failed: string) => {
-    try {
-      await action();
-    } catch {
-      await appError(failed);
-    }
-  };
+/** One cabinet's names, and for whoever may change them one more. */
+function Names({ table, cabinetId }: { table: NamedTable; cabinetId: string }) {
+  const router = useRouter();
+  const adder = useRef<ViewInstance>(null);
+  const editable = useHouseholds().writes(cabinetId);
+  const people = usePeople().data.filter((each) => each.cabinetId === cabinetId);
+  const named = { people, locations: useLocations().data, tags: useTags().data }[table].filter((each) => each.cabinetId === cabinetId);
 
-  const add = async (cabinetId: string) => {
+  const add = async () => {
     const name = (await appPrompt(tr.names.add[table], tr.names.hint[table], { confirmLabel: tr.addBox.add, examples: EXAMPLES[table], maxLength: 80 }))?.trim();
-    if (name) await write(async () => void (await addNamed(table, cabinetId, name)), tr.errors.saveFailed);
+    if (!name) return;
+    bornHere(adder);
+    await write(async () => void (await addNamed(table, cabinetId, name)), tr.errors.saveFailed);
   };
 
   const rename = async (id: string, current: string) => {
@@ -55,58 +77,42 @@ export default function NamesScreen() {
     if (name && name !== current) await write(() => renameNamed(table, id, name), tr.errors.saveFailed);
   };
 
-  const remove = async (id: string, name: string) => {
-    if (!(await appConfirm(tr.names.remove(name), tr.names.removeBody[table], tr.names.removeConfirm))) return;
-    await write(async () => {
+  const remove = (id: string, name: string) =>
+    write(async () => {
       const written = await deleteRows(table, [id]);
-      if (written) showUndo(tr.common.deleted(name), () => undoRows(written));
+      if (written) showUndo(tr.common.deleted(name), () => undoRows(written), "success", { text: tr.names.removed[table] });
     }, tr.errors.deleteFailed);
-  };
 
+  const rows =
+    table === "people"
+      ? people.map((person) => (
+          <RowMotion key={person.id} bornFrom={adder}>
+            <ListRow
+              leading={<PersonMark person={person} />}
+              title={person.name}
+              subtitle={person.kind === "pet" ? tr.person.kinds.pet : undefined}
+              chevron
+              onPress={() => router.push({ pathname: "/person/[id]", params: { id: person.id } })}
+            />
+          </RowMotion>
+        ))
+      : named.map(({ id, name }) => (
+          <RowMotion key={id} bornFrom={adder}>
+            <ListRow
+              title={name}
+              onPress={editable ? () => void rename(id, name) : undefined}
+              right={editable ? <IconButton icon={Trash} label={tr.common.joined(tr.names.removeConfirm, name)} tone="danger" onPress={() => void remove(id, name)} /> : undefined}
+            />
+          </RowMotion>
+        ));
   return (
-    <Screen back="/cabinet" title={tr.names.title[table]}>
-      <Body muted style={{ marginBottom: spacing.md }}>{tr.names.hint[table]}</Body>
-      {cabinets.map((cabinet) => {
-        const own = named.filter((each) => each.cabinetId === cabinet.id);
-        const editable = writes(cabinet.id);
-        return (
-          <View key={cabinet.id}>
-            {open ? <SectionHeader>{cabinet.name}</SectionHeader> : null}
-            {own.length === 0 ? (
-              <Body muted style={{ marginBottom: spacing.md }}>{tr.names.empty[table]}</Body>
-            ) : (
-              <Card rows>
-                {table === "people"
-                  ? people
-                      .filter((each) => each.cabinetId === cabinet.id)
-                      .map((person) => (
-                        <ListRow
-                          key={person.id}
-                          leading={<PersonMark person={person} />}
-                          title={person.name}
-                          subtitle={person.kind === "pet" ? tr.person.kinds.pet : undefined}
-                          chevron
-                          onPress={() => router.push({ pathname: "/person/[id]", params: { id: person.id } })}
-                        />
-                      ))
-                  : own.map(({ id, name }) => (
-                      <ListRow
-                        key={id}
-                        title={name}
-                        onPress={editable ? () => void rename(id, name) : undefined}
-                        right={editable ? <IconButton icon={Trash} label={tr.common.joined(tr.names.removeConfirm, name)} tone="danger" onPress={() => void remove(id, name)} /> : undefined}
-                      />
-                    ))}
-              </Card>
-            )}
-            {editable ? (
-              <View style={{ alignItems: "flex-start" }}>
-                <Button label={tr.names.add[table]} icon={ICONS[table]} variant="secondary" onPress={() => void add(cabinet.id)} />
-              </View>
-            ) : null}
-          </View>
-        );
-      })}
-    </Screen>
+    <>
+      {rows.length === 0 ? <Body muted style={{ marginBottom: spacing.md }}>{tr.names.empty[table]}</Body> : <Card rows>{rows}</Card>}
+      {editable ? (
+        <View ref={adder} collapsable={false} style={{ alignSelf: "flex-start" }}>
+          <Button label={tr.names.add[table]} icon={ICONS[table]} variant="secondary" onPress={() => void add()} />
+        </View>
+      ) : null}
+    </>
   );
 }

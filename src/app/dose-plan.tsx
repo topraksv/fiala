@@ -20,23 +20,21 @@ import X from "lucide-react-native/icons/x";
 
 import { addNamed, type CabinetBox, type CabinetProduct } from "../data/cabinet";
 import { addDosePlan, deleteDosePlans, editDosePlan, type CabinetDosePlan } from "../data/doses";
-import { useCabinet, useDosePlans, useHouseholds, usePeople, useSettings } from "../data/hooks";
-import { giveHealthConsent, hasHealthConsent } from "../data/settings";
+import { useCabinet, useDosePlans, useHouseholds, usePeople } from "../data/hooks";
 import { undoRows } from "../kit/db/mutations";
-import { formatAmount, formatDay, localDay, parseAmount, parseDay } from "../domain/boxes";
+import { DateField } from "../kit/ui/date-field";
+import { formatAmount, formatDay, localDay, parseAmount } from "../domain/boxes";
 import { EVERY_DAY, isTime, TIMES_MAX, timesOf } from "../domain/doses";
 import { tr } from "../i18n/tr";
 import { readDoseRinging, ringsHere, saveDoseRinging } from "../services/reminder-preferences";
-import { Body, Button, Card, IconButton, ListRow, Missing, Notice, Screen, SectionHeader, TextField, ToggleRow } from "../ui/components";
-import { appConfirm, appError } from "../kit/ui/dialog";
+import { AddPrompt, Button, Card, FieldCard, FieldError, IconButton, ListRow, Missing, Notice, Screen, SectionHeader, TextField, ToggleRow } from "../ui/components";
+import { appError } from "../kit/ui/dialog";
 import { useDirtyExitGuard } from "../kit/ui/dirty-exit";
-import { daysOf, doseAmount } from "../ui/doses";
-import { NamedChoices, ViewOnly } from "../ui/named-choices";
+import { daysOf, doseAmount, WeekChips } from "../ui/doses";
+import { askHealthConsent, NamedChoices, ViewOnly } from "../ui/named-choices";
 import { navigateBack } from "../kit/ui/navigation";
 import { spacing } from "../ui/theme";
 import { showNotice, showUndo } from "../kit/ui/undo";
-
-const WEEKDAYS = tr.doses.weekdays.map((_, at) => 1 << at);
 
 /** `8:30` and `08.30` are 08:30: a phone's keypad offers the one or the other. */
 function typedTime(text: string): string | null {
@@ -65,13 +63,13 @@ export default function DosePlanScreen() {
 
 /** The form's fields as a plan has them, or as a new plan starts. */
 function fieldsOf(plan: CabinetDosePlan | undefined) {
-  if (!plan) return { amount: "1", times: ["09:00"], weekdays: EVERY_DAY, starts: formatDay(localDay()), ends: "", instructions: "", personId: null as string | null };
+  if (!plan) return { amount: "1", times: ["09:00"], weekdays: EVERY_DAY, starts: localDay(), ends: null as string | null, instructions: "", personId: null as string | null };
   return {
     amount: formatAmount(plan.amountMilli),
     times: timesOf(plan.times),
     weekdays: plan.weekdays,
-    starts: formatDay(plan.startsOn),
-    ends: plan.endsOn ? formatDay(plan.endsOn) : "",
+    starts: plan.startsOn,
+    ends: plan.endsOn,
     instructions: plan.instructions ?? "",
     personId: plan.personId,
   };
@@ -84,17 +82,15 @@ const changed = (now: unknown, was: unknown) => JSON.stringify(now) !== JSON.str
 /** What the fields say, read, and what is wrong with each. */
 function readFields(fields: PlanFields) {
   const amountMilli = parseAmount(fields.amount);
-  const startsOn = parseDay(fields.starts);
-  const ended = fields.ends.trim() !== "";
-  const endsOn = ended ? parseDay(fields.ends) : null;
   const errors = {
     amount: amountMilli && amountMilli > 0 ? null : tr.doses.amountInvalid,
     days: fields.weekdays === 0 ? tr.doses.daysMissing : null,
-    starts: startsOn ? null : tr.addBox.dayInvalid,
-    ends: ended && !endsOn ? tr.addBox.dayInvalid : endsOn && startsOn && endsOn < startsOn ? tr.doses.endsBeforeStart : null,
+    ends: fields.ends && fields.ends < fields.starts ? tr.doses.endsBeforeStart : null,
   };
-  return { amountMilli, times: fields.times.map(typedTime), startsOn, endsOn, errors };
+  return { amountMilli, times: fields.times.map(typedTime), errors };
 }
+
+const NO_ERRORS: ReturnType<typeof readFields>["errors"] = { amount: null, days: null, ends: null };
 
 /** A plan as one who only reads its cabinet sees it. */
 function PlanFacts({ plan }: { plan: CabinetDosePlan }) {
@@ -116,12 +112,13 @@ function MedicinePick(props: { fixed: boolean; fallback?: string; product: Cabin
     <>
       <SectionHeader>{tr.doses.medicineSection}</SectionHeader>
       <MedicineRows {...props} />
-      {props.missing ? <Notice tone="error" text={tr.doses.noMedicine} /> : null}
+      {props.missing ? <Notice tone="error" text={props.offered.length > 0 ? tr.doses.chooseMedicine : tr.doses.noMedicine} /> : null}
     </>
   );
 }
 
 function MedicineRows({ fixed, fallback, product, offered, onPick }: { fixed: boolean; fallback?: string; product: CabinetProduct | undefined; offered: readonly CabinetProduct[]; onPick: (id: string) => void }) {
+  const router = useRouter();
   if (fixed) {
     return (
       <Card rows>
@@ -129,7 +126,7 @@ function MedicineRows({ fixed, fallback, product, offered, onPick }: { fixed: bo
       </Card>
     );
   }
-  if (offered.length === 0) return <Body muted style={{ marginBottom: spacing.md }}>{tr.doses.noMedicine}</Body>;
+  if (offered.length === 0) return <AddPrompt text={tr.doses.noMedicine} label={tr.cabinet.add} onPress={() => router.push("/add-box")} />;
   return (
     <Card rows>
       {offered.map((each) => (
@@ -143,8 +140,7 @@ function MedicineRows({ fixed, fallback, product, offered, onPick }: { fixed: bo
 function BoxPick({ home, packageId, onPick }: { home: readonly CabinetBox[]; packageId: string | null; onPick: (id: string | null) => void }) {
   return (
     <>
-      <SectionHeader>{tr.doses.boxSection}</SectionHeader>
-      <Body muted style={{ marginBottom: spacing.sm }}>{tr.doses.boxHint}</Body>
+      <SectionHeader description={tr.doses.boxHint}>{tr.doses.boxSection}</SectionHeader>
       <Card rows>
         <ListRow title={tr.doses.noBox} selected={packageId == null} onPress={() => onPick(null)} />
         {home.map((each) => (
@@ -166,26 +162,28 @@ function TimesField({ times, read, attempted, onChange }: { times: readonly stri
   return (
     <>
       <SectionHeader>{tr.doses.timesSection}</SectionHeader>
-      {times.map((time, at) => (
-        <View key={at} style={{ flexDirection: "row", alignItems: "flex-start", gap: spacing.sm, marginBottom: spacing.sm }}>
-          <View style={{ flex: 1 }}>
-            <TextField
-              label={tr.doses.timeLabel(at + 1)}
-              value={time}
-              onChangeText={(text) => onChange(times.map((each, which) => (which === at ? text : each)))}
-              keyboardType="numbers-and-punctuation"
-              maxLength={5}
-              error={attempted && read[at] == null ? tr.doses.timeInvalid : null}
-            />
+      <FieldCard>
+        {times.map((time, at) => (
+          <View key={at} style={{ flexDirection: "row", alignItems: "flex-start", gap: spacing.sm }}>
+            <View style={{ flex: 1 }}>
+              <TextField
+                label={tr.doses.timeLabel(at + 1)}
+                value={time}
+                onChangeText={(text) => onChange(times.map((each, which) => (which === at ? text : each)))}
+                keyboardType="numbers-and-punctuation"
+                maxLength={5}
+                error={attempted && read[at] == null ? tr.doses.timeInvalid : null}
+              />
+            </View>
+            {times.length > 1 ? <IconButton icon={X} field label={tr.doses.removeTime(time)} onPress={() => onChange(times.filter((_, which) => which !== at))} /> : null}
           </View>
-          {times.length > 1 ? <IconButton icon={X} label={tr.doses.removeTime(time)} onPress={() => onChange(times.filter((_, which) => which !== at))} /> : null}
-        </View>
-      ))}
-      {times.length < TIMES_MAX ? (
-        <View style={{ alignItems: "flex-start", marginBottom: spacing.md }}>
-          <Button label={tr.doses.addTime} icon={Plus} variant="ghost" size="sm" onPress={() => onChange([...times, ""])} />
-        </View>
-      ) : null}
+        ))}
+        {times.length < TIMES_MAX ? (
+          <View style={{ alignItems: "flex-start" }}>
+            <Button label={tr.doses.addTime} icon={Plus} variant="ghost" size="sm" onPress={() => onChange([...times, ""])} />
+          </View>
+        ) : null}
+      </FieldCard>
     </>
   );
 }
@@ -195,12 +193,28 @@ function DaysField({ weekdays, error, onChange }: { weekdays: number; error: str
   return (
     <>
       <SectionHeader>{tr.doses.daysSection}</SectionHeader>
-      <Card rows>
-        {WEEKDAYS.map((bit, at) => (
-          <ListRow key={bit} title={tr.doses.weekdayNames[at]!} selected={(weekdays & bit) !== 0} onPress={() => onChange(weekdays ^ bit)} />
-        ))}
+      <Card bleed>
+        <View style={{ paddingVertical: spacing.sm }}>
+          <WeekChips
+            label={tr.doses.daysSection}
+            days={tr.doses.weekdayNames.map((said, at) => ({ said, on: (weekdays & (1 << at)) !== 0, onPress: () => onChange(weekdays ^ (1 << at)) }))}
+          />
+        </View>
       </Card>
       {error ? <Notice tone="error" text={error} /> : null}
+    </>
+  );
+}
+
+/** From when to when; with no end the plan goes on. */
+function Period({ starts, ends, error, onStarts, onEnds }: { starts: string; ends: string | null; error: string | null; onStarts: (day: string) => void; onEnds: (day: string | null) => void }) {
+  return (
+    <>
+      <DateField label={tr.doses.startsOn} value={starts} onChange={onStarts} />
+      <View>
+        <DateField label={tr.doses.endsOn} value={ends} min={starts} onChange={onEnds} onClear={() => onEnds(null)} />
+        {error ? <FieldError text={error} /> : null}
+      </View>
     </>
   );
 }
@@ -236,8 +250,8 @@ function PlanPage({ plan, products }: { plan: CabinetDosePlan; products: readonl
   );
 }
 
-/** Pause or take up a plan again, or delete it, each undone. */
-function PlanActions({ plan, onDeleted }: { plan: CabinetDosePlan; onDeleted: () => void }) {
+/** Pause a plan or take it up again, undone. */
+function PausePlan({ plan }: { plan: CabinetDosePlan }) {
   const pause = async () => {
     try {
       const written = await editDosePlan(plan.id, { paused: !plan.paused });
@@ -246,22 +260,21 @@ function PlanActions({ plan, onDeleted }: { plan: CabinetDosePlan; onDeleted: ()
       await appError(tr.errors.saveFailed);
     }
   };
+  return <Button label={plan.paused ? tr.doses.resume : tr.doses.pause} icon={plan.paused ? Play : Pause} variant="secondary" onPress={() => void pause()} />;
+}
+
+/** Deletes at once: the undo brings the plan back whole. */
+function DeletePlan({ plan, onDeleted }: { plan: CabinetDosePlan; onDeleted: () => void }) {
   const remove = async () => {
-    if (!(await appConfirm(tr.doses.deleteTitle, tr.doses.deleteBody, tr.doses.delete))) return;
     try {
       const written = await deleteDosePlans([plan.id]);
       onDeleted();
-      if (written) showUndo(tr.doses.deleted, () => undoRows(written));
+      if (written) showUndo(tr.doses.deleted, () => undoRows(written), "success", { text: tr.doses.deletedDetail });
     } catch {
       await appError(tr.errors.deleteFailed);
     }
   };
-  return (
-    <>
-      <Button label={plan.paused ? tr.doses.resume : tr.doses.pause} icon={plan.paused ? Play : Pause} variant="secondary" onPress={() => void pause()} />
-      <Button label={tr.doses.delete} icon={Trash} variant="ghost" onPress={() => void remove()} />
-    </>
-  );
+  return <IconButton icon={Trash} tone="danger" label={tr.doses.delete} onPress={() => void remove()} />;
 }
 
 /**
@@ -280,7 +293,6 @@ function useBoxChoice(product: CabinetProduct | undefined, asked: string | null,
 function PlanForm({ title, plan, products, productId: given, packageId: givenBox }: { title: string; plan?: CabinetDosePlan; products: readonly CabinetProduct[]; productId: string | null; packageId: string | null }) {
   const router = useRouter();
   const { writes, shows } = useHouseholds();
-  const settings = useSettings();
   const offered = products.filter((each) => shows(each.cabinetId) && writes(each.cabinetId));
   const [productId, setProductId] = useState(given);
   const product = products.find((each) => each.id === productId);
@@ -294,35 +306,36 @@ function PlanForm({ title, plan, products, productId: given, packageId: givenBox
   const [failure, setFailure] = useState<string | null>(null);
   const { allowExit } = useDirtyExitGuard(changed(fields, initial) || productId !== given || changed(choice ?? givenBox, givenBox));
   const leave = () => allowExit(() => navigateBack(router, "/doses"));
-  const { amountMilli, times, startsOn, endsOn, errors } = readFields(fields);
+  const { amountMilli, times, errors } = readFields(fields);
+  // Said only once a save is tried.
+  const shown = attempted ? errors : NO_ERRORS;
 
   const save = async () => {
     setAttempted(true);
     setFailure(null);
     if (!product || times.some((time) => time == null) || Object.values(errors).some((error) => error != null)) return;
-    if (!hasHealthConsent(settings.data)) {
-      if (!(await appConfirm(tr.addBox.consentTitle, tr.addBox.consentBody, tr.addBox.consentConfirm))) return setFailure(tr.addBox.consentRequired);
-      await giveHealthConsent();
-    }
+    const written = { packageId, personId: fields.personId, amountMilli: amountMilli!, times: times as string[], weekdays: fields.weekdays, startsOn: fields.starts, endsOn: fields.ends, instructions: fields.instructions.trim() || null };
+    // Before the consent is read: a second press while it is would write the plan twice.
     setBusy(true);
-    const written = { packageId, personId: fields.personId, amountMilli: amountMilli!, times: times as string[], weekdays: fields.weekdays, startsOn: startsOn!, endsOn, instructions: fields.instructions.trim() || null };
     try {
-      if (plan) await editDosePlan(plan.id, written);
-      else await addDosePlan({ productId: product.id, ...written });
-      showNotice(tr.doses.saved);
-      leave();
+      if (await askHealthConsent()) {
+        if (plan) await editDosePlan(plan.id, written);
+        else await addDosePlan({ productId: product.id, ...written });
+        showNotice(tr.doses.saved);
+        leave();
+      } else setFailure(tr.addBox.consentRequired);
     } catch {
       setFailure(tr.doses.failed);
     }
     setBusy(false);
   };
 
-  const field = (key: "amount" | "starts" | "ends" | "instructions", label: string, error: string | null, props: Partial<Parameters<typeof TextField>[0]> = {}) => (
-    <TextField label={label} value={fields[key]} onChangeText={(text) => set(key, text)} error={attempted ? error : null} style={{ marginBottom: spacing.md }} {...props} />
+  const field = (key: "amount" | "instructions", label: string, error: string | null, props: Partial<Parameters<typeof TextField>[0]> = {}) => (
+    <TextField label={label} value={fields[key]} onChangeText={(text) => set(key, text)} error={error} {...props} />
   );
 
   return (
-    <Screen back="/doses" title={title} width="form">
+    <Screen back="/doses" title={title} width="form" actions={plan ? <DeletePlan plan={plan} onDeleted={leave} /> : null}>
       {plan ? <RingsHere plan={plan} /> : null}
       <MedicinePick
         fixed={given != null}
@@ -339,14 +352,15 @@ function PlanForm({ title, plan, products, productId: given, packageId: givenBox
 
       {product && home.length > 0 ? <BoxPick home={home} packageId={packageId} onPick={setChoice} /> : null}
 
-      {field("amount", tr.doses.amountLabel(box ? tr.units[box.unit] : null), errors.amount, { keyboardType: "decimal-pad", maxLength: 11 })}
+      <FieldCard>{field("amount", tr.doses.amountLabel(box ? tr.units[box.unit] : null), shown.amount, { keyboardType: "decimal-pad", maxLength: 11 })}</FieldCard>
 
       <TimesField times={fields.times} read={times} attempted={attempted} onChange={(each) => set("times", each)} />
-      <DaysField weekdays={fields.weekdays} error={attempted ? errors.days : null} onChange={(each) => set("weekdays", each)} />
+      <DaysField weekdays={fields.weekdays} error={shown.days} onChange={(each) => set("weekdays", each)} />
 
-      {field("starts", tr.doses.startsOn, errors.starts, { placeholder: tr.placeholders.opened, keyboardType: "numbers-and-punctuation", maxLength: 10 })}
-      {field("ends", tr.doses.endsOn, errors.ends, { placeholder: tr.placeholders.opened, keyboardType: "numbers-and-punctuation", maxLength: 10 })}
-      {field("instructions", tr.doses.instructions, null, { examples: tr.doses.instructionsExamples, multiline: true, maxLength: 500 })}
+      <FieldCard>
+        <Period starts={fields.starts} ends={fields.ends} error={shown.ends} onStarts={(day) => set("starts", day)} onEnds={(day) => set("ends", day)} />
+        {field("instructions", tr.doses.instructions, null, { examples: tr.doses.instructionsExamples, multiline: true, maxLength: 500 })}
+      </FieldCard>
 
       {product ? (
         <NamedChoices
@@ -360,9 +374,10 @@ function PlanForm({ title, plan, products, productId: given, packageId: givenBox
       ) : null}
 
       {failure ? <Notice tone="error" text={failure} /> : null}
-      <View style={{ gap: spacing.sm, marginTop: spacing.lg }}>
-        <Button label={busy ? tr.doses.saving : tr.doses.save} icon={Save} loading={busy} disabled={busy} onPress={() => void save()} />
-        {plan ? <PlanActions plan={plan} onDeleted={leave} /> : null}
+      <View style={{ alignItems: "flex-start", gap: spacing.sm }}>
+        <Button label={tr.legal.open} variant="ghost" size="sm" onPress={() => router.push("/privacy")} />
+        <Button label={tr.doses.save} icon={Save} loading={busy} disabled={busy} onPress={() => void save()} />
+        {plan ? <PausePlan plan={plan} /> : null}
       </View>
     </Screen>
   );

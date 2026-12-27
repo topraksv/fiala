@@ -4,17 +4,18 @@
 import { useCallback, useEffect, useState } from "react";
 import { View } from "react-native";
 import CloudCheck from "lucide-react-native/icons/cloud-check";
+import ListX from "lucide-react-native/icons/list-x";
 import RefreshCw from "lucide-react-native/icons/refresh-cw";
-import X from "lucide-react-native/icons/x";
 
 import { useSession } from "../kit/auth/session";
 import { tr } from "../i18n/tr";
 import { dismissDeadLetter, readDeadLetters, retryDeadLetter, type DeadLetter } from "../kit/sync/dead-letters";
 import { syncNow } from "../sync/engine";
 import { useSyncStatus } from "../kit/sync/status";
-import { Body, Button, Card, EmptyState, IconButton, Screen } from "../ui/components";
-import { appConfirm, appError } from "../kit/ui/dialog";
-import { spacing } from "../ui/theme";
+import { Body, Button, Card, EmptyState, Screen } from "../ui/components";
+import { appError } from "../kit/ui/dialog";
+import { HoldButton } from "../kit/ui/hold-button";
+import { spacing, type } from "../ui/theme";
 import { showNotice } from "../kit/ui/undo";
 
 export default function SyncIssuesScreen() {
@@ -52,15 +53,12 @@ export default function SyncIssuesScreen() {
     if (sent > 0) showNotice(tr.sync.retried(sent));
   });
 
-  const dismiss = (letter: DeadLetter, title: string) =>
-    act(async () => {
-      if (await appConfirm(title, tr.sync.dismissBody, tr.sync.dismiss)) await dismissDeadLetter(letter.id);
-    })();
+  const dismiss = (id: number) => act(async () => void (await dismissDeadLetter(id)))();
 
-  if (letters == null) return <Screen back="/settings" />;
+  if (letters == null) return <Screen title={tr.sync.issues} back="/settings" />;
   if (letters.length === 0) {
     return (
-      <Screen back="/settings">
+      <Screen title={tr.sync.issues} back="/settings">
         <EmptyState icon={CloudCheck} title={tr.sync.empty} hint={tr.sync.emptyHint} />
       </Screen>
     );
@@ -77,13 +75,20 @@ export default function SyncIssuesScreen() {
           const reason = tr.common.joined(tr.sync.reasons[letter.reason], tr.sync.setAside(letter.quarantinedAt));
           return (
             <Card key={letter.id}>
-              <View style={{ flexDirection: "row", alignItems: "flex-start", gap: spacing.sm }}>
-                <View style={{ flex: 1, minWidth: 0, gap: spacing.xs }}>
-                  <Body>{title}</Body>
-                  <Body muted>{missing.has(letter.id) ? tr.sync.missing : reason}</Body>
-                </View>
-                <IconButton icon={X} label={tr.common.joined(tr.sync.dismiss, title)} disabled={busy} onPress={() => void dismiss(letter, title)} />
+              <View style={{ gap: spacing.xs, marginBottom: spacing.md }}>
+                <Body>{title}</Body>
+                <Body muted>{missing.has(letter.id) ? tr.sync.missing : reason}</Body>
+                <Body muted style={type.small}>{tr.sync.dismissBody}</Body>
               </View>
+              <HoldButton
+                icon={ListX}
+                label={tr.sync.dismiss}
+                name={tr.common.joined(tr.sync.dismiss, title)}
+                hint={tr.sync.dismissHint}
+                asks={{ body: tr.sync.dismissBody, confirmLabel: tr.sync.dismiss }}
+                disabled={busy}
+                onDone={() => void dismiss(letter.id)}
+              />
             </Card>
           );
         })}

@@ -519,10 +519,12 @@ export function IconButton({
   expanded?: boolean;
 }) {
   const { palette } = useTheme();
+  // The button that adds what the field beside it holds is that row's main one, and filled.
+  const adds = field && tone === "primary";
   // Red reads 3:1 on this fill, enough for the icon and not for words: those stay in the text's own ink.
   const color = disabled
     ? palette.textMuted
-    : tone === "danger" ? palette.errorText : tone === "primary" || on ? palette.accentText : text ? palette.text : palette.textSecondary;
+    : tone === "danger" ? palette.errorText : adds ? palette.onPrimary : tone === "primary" || on ? palette.accentText : text ? palette.text : palette.textSecondary;
   return (
     <Press
       accessibilityRole="button"
@@ -547,7 +549,7 @@ export function IconButton({
             flexDirection: "row",
             gap: spacing.xs,
             borderRadius: field ? fieldSize.radius : radius.full,
-            ...interactionSurface(palette, state, { base: tone === "primary" || on ? palette.primarySoft : palette.surfaceAlt, enabled: !disabled }),
+            ...interactionSurface(palette, state, { base: adds && !disabled ? palette.primary : tone === "primary" || on ? palette.primarySoft : palette.surfaceAlt, enabled: !disabled }),
             alignItems: "center",
             justifyContent: "center",
             borderWidth: StyleSheet.hairlineWidth,

@@ -1,9 +1,10 @@
 /**
  * A household's people (`docs/TASKS.md` F2.3, F2.2): who is in it and as
- * what, its photo, and for its owner the invitations, a role changed and a
- * member removed; anyone else leaves from here. Gital's `src/ui/members-sheet.tsx`
- * as a pushed screen, since Fiala reaches it from Ayarlar and from "Hangi
- * Hane?" rather than from a list's header.
+ * what, for its owner the invitations, a role changed and a member removed,
+ * what changed lately, its photo, and last the way out: the owner deletes it,
+ * anyone else leaves. Gital's `src/ui/members-sheet.tsx` as a pushed screen,
+ * since Fiala reaches it from Ayarlar and from "Hangi Hane?" rather than from
+ * a list's header.
  */
 
 import { useCallback, useState } from "react";
@@ -14,8 +15,6 @@ import Link from "lucide-react-native/icons/link";
 import LogOut from "lucide-react-native/icons/log-out";
 import Pencil from "lucide-react-native/icons/pencil";
 import Share from "lucide-react-native/icons/share";
-import Trash from "lucide-react-native/icons/trash";
-import User from "lucide-react-native/icons/user";
 import UserMinus from "lucide-react-native/icons/user-minus";
 
 import { removeMember, renameNamed, setMemberRole, setPhoto, type Activity as Entry, type Household, type Member } from "../../data/cabinet";
@@ -26,13 +25,15 @@ import { shareText } from "../../kit/services/share";
 import { syncNow } from "../../sync/engine";
 import { cancelInvites, createInvite, inviteLink, listOffers, offerCabinet, type InviteRole } from "../../sync/sharing";
 import { Body, Button, Card, ChoiceTile, IconButton, ListRow, Notice, ReadFailed, Screen, SectionHeader, TextField } from "../../ui/components";
-import { appConfirm, appError, appPrompt } from "../../kit/ui/dialog";
+import { appError, appPrompt } from "../../kit/ui/dialog";
 import { selectionTap } from "../../kit/ui/haptics";
+import { HoldButton } from "../../kit/ui/hold-button";
 import { radioGroupKeys } from "../../kit/ui/keys";
+import { RowMotion } from "../../kit/ui/layout-motion";
 import { navigateBack } from "../../kit/ui/navigation";
-import { changeLines, useWriter } from "../../ui/named-choices";
+import { changeLines, PersonMark, useWriter } from "../../ui/named-choices";
 import { PhotoField } from "../../kit/ui/photo-field";
-import { controlSize, radius, spacing, type, useTheme } from "../../ui/theme";
+import { controlSize, personMark, radius, spacing, type, useTheme } from "../../ui/theme";
 import { showNotice, showUndo } from "../../kit/ui/undo";
 
 const ROLES: readonly InviteRole[] = ["editor", "viewer"];
@@ -52,6 +53,7 @@ export default function HouseholdScreen() {
     );
   }
   const owner = household.ownerId === me;
+  const mine = household.members.find((member) => member.userId === me);
 
   const rename = async () => {
     const name = (await appPrompt(tr.sharing.rename, "", { confirmLabel: tr.common.save, initialValue: household.name, maxLength: 60 }))?.trim();
@@ -59,18 +61,16 @@ export default function HouseholdScreen() {
   };
   // Its rows stay under the tombstone for a week, so the undo bar brings the household back whole.
   const remove = async () => {
-    if (!(await appConfirm(tr.sharing.deleteTitle(household.name), tr.sharing.deleteMessage, tr.sharing.deleteConfirm))) return;
     try {
       const written = await deleteRows("cabinets", [household.id]);
       navigateBack(router, "/households");
-      if (written) showUndo(tr.common.deleted(household.name), () => undoRows(written));
+      if (written) showUndo(tr.common.deleted(household.name), () => undoRows(written), "success", { text: tr.sharing.deleteMessage });
     } catch {
       await appError(tr.errors.deleteFailed);
     }
   };
   const leave = async () => {
-    const mine = household.members.find((member) => member.userId === me);
-    if (!mine || !(await appConfirm(tr.sharing.leaveTitle(household.name), tr.sharing.leaveMessage, tr.sharing.leaveConfirm))) return;
+    if (!mine) return;
     try {
       await removeMember(mine.id);
       showNotice(tr.sharing.left(household.name));
@@ -84,38 +84,65 @@ export default function HouseholdScreen() {
     <Screen
       back="/households"
       title={household.name}
-      actions={
-        owner ? (
-          <>
-            <IconButton icon={Pencil} label={tr.sharing.rename} onPress={() => void rename()} />
-            <IconButton icon={Trash} label={tr.sharing.deleteHousehold(household.name)} tone="danger" onPress={() => void remove()} />
-          </>
-        ) : null
-      }
+      actions={owner ? <IconButton icon={Pencil} label={tr.sharing.rename} onPress={() => void rename()} /> : null}
     >
-      <PhotoField name={household.name} photoId={household.photoId} thumb={household.thumb} onChange={owner ? (change) => void setPhoto("cabinets", household.id, change).catch(() => appError(tr.errors.saveFailed)) : undefined} />
-      <SectionHeader>{tr.sharing.members}</SectionHeader>
-      {household.members.length === 0 ? (
-        <Body muted style={{ marginBottom: spacing.md }}>{tr.households.people([])}</Body>
-      ) : (
-        <Card rows>
-          {household.members.map((member) => (
-            <MemberRow key={member.id} member={member} me={member.userId === me} manage={owner && member.role !== "owner"} />
-          ))}
-        </Card>
-      )}
-      <Activity cabinetId={household.id} />
+      <People household={household} me={me} owner={owner} />
       {owner ? (
         <>
           <Invite household={household} me={me} />
           <Offers household={household} me={me} others={households.data} />
         </>
-      ) : (
-        <View style={{ alignItems: "flex-start", marginTop: spacing.lg }}>
-          <Button label={tr.sharing.leave} icon={LogOut} variant="secondary" onPress={() => void leave()} />
-        </View>
-      )}
+      ) : null}
+      <Activity cabinetId={household.id} />
+      <PhotoField name={household.name} photoId={household.photoId} thumb={household.thumb} onChange={owner ? (change) => void setPhoto("cabinets", household.id, change).catch(() => appError(tr.errors.saveFailed)) : undefined} />
+      <WayOut name={household.name} onDelete={owner ? () => void remove() : null} onLeave={() => void leave()} />
     </Screen>
+  );
+}
+
+/** What the household is to the person, then who is in it: none until it is first shared. */
+function People({ household, me, owner }: { household: Household; me: string; owner: boolean }) {
+  const { members } = household;
+  const mine = members.find((member) => member.userId === me);
+  const manages = owner && members.some((member) => member.role !== "owner");
+  return (
+    <>
+      <Card rows>
+        <ListRow
+          leading={<PersonMark person={{ ...household, color: null }} size={personMark.large} />}
+          title={members.length > 1 ? tr.sharing.memberCount(members.length) : tr.households.people([])}
+          subtitle={owner ? tr.sharing.roles.owner : mine && tr.sharing.roles[mine.role]}
+        />
+      </Card>
+      {members.length > 0 ? (
+        <>
+          <SectionHeader description={manages ? tr.sharing.removeMessage : undefined}>{tr.sharing.members}</SectionHeader>
+          <Card rows>
+            {members.map((member) => (
+              <RowMotion key={member.id}>
+                <MemberRow member={member} me={member.userId === me} manage={owner && member.role !== "owner"} />
+              </RowMotion>
+            ))}
+          </Card>
+        </>
+      ) : null}
+    </>
+  );
+}
+
+/** Deleting is the owner's and has its undo; leaving has none, so what it costs is read before the hold. */
+function WayOut({ name, onDelete, onLeave }: { name: string; onDelete: (() => void) | null; onLeave: () => void }) {
+  return (
+    <Card style={{ marginTop: spacing.xl }}>
+      {onDelete ? (
+        <HoldButton label={tr.sharing.deleteConfirm} name={tr.common.joined(tr.sharing.deleteConfirm, name)} asks={{ body: tr.sharing.deleteMessage, confirmLabel: tr.sharing.deleteConfirm }} onDone={onDelete} />
+      ) : (
+        <>
+          <Body muted style={[type.small, { marginBottom: spacing.md }]}>{tr.sharing.leaveMessage}</Body>
+          <HoldButton icon={LogOut} label={tr.sharing.leave} name={tr.common.joined(tr.sharing.leave, name)} hint={tr.sharing.leaveHold} asks={{ body: tr.sharing.leaveMessage, confirmLabel: tr.sharing.leaveConfirm }} onDone={onLeave} />
+        </>
+      )}
+    </Card>
   );
 }
 
@@ -157,19 +184,23 @@ function MemberRow({ member, me, manage }: { member: Member; me: boolean; manage
   const name = nameOf(member);
   const viewer = member.role === "viewer";
   const act = (work: () => Promise<void>) => work().then(selectionTap, () => appError(tr.errors.saveFailed));
-  const remove = async () => {
-    if (await appConfirm(tr.sharing.removeTitle, tr.sharing.removeMessage(name), tr.sharing.removeConfirm)) await act(() => removeMember(member.id));
-  };
+  // The hold has been felt already, so no second touch follows it.
+  const remove = () => void removeMember(member.id).catch(() => appError(tr.errors.saveFailed));
   return (
     <ListRow
-      icon={User}
+      leading={<PersonMark person={{ id: member.userId, name, color: null, thumb: null }} />}
       title={me ? tr.sharing.you(name) : name}
       subtitle={tr.sharing.roles[member.role]}
       right={
         manage ? (
-          <View style={{ flexDirection: "row", gap: spacing.xs }}>
-            <IconButton icon={viewer ? Pencil : Eye} label={viewer ? tr.sharing.makeEditor(name) : tr.sharing.makeViewer(name)} onPress={() => void act(() => setMemberRole(member.id, viewer ? "editor" : "viewer"))} />
-            <IconButton icon={UserMinus} label={tr.sharing.remove(name)} tone="danger" onPress={() => void remove()} />
+          <IconButton icon={viewer ? Pencil : Eye} label={viewer ? tr.sharing.makeEditor(name) : tr.sharing.makeViewer(name)} onPress={() => void act(() => setMemberRole(member.id, viewer ? "editor" : "viewer"))} />
+        ) : undefined
+      }
+      // A line of its own: beside the role's button it would leave a name under 100 points on a narrow phone.
+      footer={
+        manage ? (
+          <View style={{ alignItems: "flex-start", marginTop: spacing.sm }}>
+            <HoldButton icon={UserMinus} label={tr.sharing.removeConfirm} name={tr.sharing.remove(name)} hint={tr.sharing.removeHold} asks={{ body: tr.sharing.removeMessage, confirmLabel: tr.sharing.removeConfirm }} onDone={remove} />
           </View>
         ) : undefined
       }
@@ -225,32 +256,33 @@ function Invite({ household, me }: { household: Household; me: string }) {
   };
 
   return (
-    <View style={{ gap: spacing.sm }}>
-      <SectionHeader>{tr.sharing.invite}</SectionHeader>
-      <View role="radiogroup" {...radioGroupKeys()} accessibilityLabel={tr.sharing.inviteRole} style={{ flexDirection: "row", gap: spacing.sm }}>
-        {ROLES.map((choice) => (
-          <ChoiceTile key={choice} label={tr.sharing.roles[choice]} selected={role === choice} minHeight={controlSize.minimumTarget} onPress={() => choose(choice)} />
-        ))}
-      </View>
-      <Body muted>{tr.sharing.inviteHint}</Body>
-      {known ? null : (
-        <TextField label={tr.sharing.nameTitle} value={typed} onChangeText={setTyped} maxLength={80} examples={tr.placeholders.person} error={attempted && name === "" ? tr.sharing.nameRequired : null} />
-      )}
-      {refused ? <Notice tone="error" text={refused} /> : null}
-      {link ? (
-        <>
-          <Text selectable numberOfLines={1} ellipsizeMode="middle" style={[type.small, { color: palette.textSecondary, backgroundColor: palette.surfaceAlt, borderRadius: radius.sm, padding: spacing.md }]}>
-            {link}
-          </Text>
-          <Button label={tr.sharing.inviteShare} icon={Share} onPress={() => void share(link)} />
-        </>
-      ) : (
-        <Button label={tr.sharing.inviteCreate} icon={Link} loading={busy} disabled={busy} onPress={() => void create()} />
-      )}
-      <View style={{ alignItems: "flex-start" }}>
-        <Button label={tr.sharing.cancelInvites} variant="ghost" size="sm" onPress={() => void cancel()} />
-      </View>
-    </View>
+    <>
+      <SectionHeader description={tr.sharing.inviteHint}>{tr.sharing.invite}</SectionHeader>
+      <Card>
+        <View role="radiogroup" {...radioGroupKeys()} accessibilityLabel={tr.sharing.inviteRole} style={{ flexDirection: "row", gap: spacing.sm, marginBottom: spacing.md }}>
+          {ROLES.map((choice) => (
+            <ChoiceTile key={choice} label={tr.sharing.roles[choice]} selected={role === choice} minHeight={controlSize.minimumTarget} onPress={() => choose(choice)} />
+          ))}
+        </View>
+        {known ? null : (
+          <TextField label={tr.sharing.nameTitle} value={typed} onChangeText={setTyped} maxLength={80} examples={tr.placeholders.person} error={attempted && name === "" ? tr.sharing.nameRequired : null} style={{ marginBottom: spacing.md }} />
+        )}
+        {refused ? <Notice tone="error" text={refused} /> : null}
+        {link ? (
+          <>
+            <Text selectable numberOfLines={1} ellipsizeMode="middle" style={[type.small, { color: palette.textSecondary, backgroundColor: palette.surfaceAlt, borderRadius: radius.sm, padding: spacing.md, marginBottom: spacing.md }]}>
+              {link}
+            </Text>
+            <Button label={tr.sharing.inviteShare} icon={Share} onPress={() => void share(link)} />
+          </>
+        ) : (
+          <Button label={tr.sharing.inviteCreate} icon={Link} loading={busy} disabled={busy} onPress={() => void create()} />
+        )}
+        <View style={{ alignItems: "flex-start", marginTop: spacing.sm }}>
+          <Button label={tr.sharing.cancelInvites} variant="ghost" size="sm" onPress={() => void cancel()} />
+        </View>
+      </Card>
+    </>
   );
 }
 
@@ -300,9 +332,8 @@ function Offers({ household, me, others }: { household: Household; me: string; o
   };
 
   return (
-    <View style={{ gap: spacing.sm }}>
-      <SectionHeader>{tr.sharing.offerSection}</SectionHeader>
-      <Body muted>{tr.sharing.offerHint}</Body>
+    <>
+      <SectionHeader description={tr.sharing.offerHint}>{tr.sharing.offerSection}</SectionHeader>
       {refused ? <Notice tone="error" text={refused} /> : null}
       <Card rows>
         {people.map((person) => {
@@ -311,7 +342,7 @@ function Offers({ household, me, others }: { household: Household; me: string; o
           return (
             <ListRow
               key={person.userId}
-              icon={User}
+              leading={<PersonMark person={{ id: person.userId, name, color: null, thumb: null }} />}
               title={name}
               subtitle={offered ? tr.sharing.offered : undefined}
               right={
@@ -326,6 +357,6 @@ function Offers({ household, me, others }: { household: Household; me: string; o
           );
         })}
       </Card>
-    </View>
+    </>
   );
 }

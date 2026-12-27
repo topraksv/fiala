@@ -6,7 +6,6 @@
  */
 
 import { useState } from "react";
-import { View } from "react-native";
 import { useRouter } from "expo-router";
 import * as DocumentPicker from "expo-document-picker";
 import FileUp from "lucide-react-native/icons/file-up";
@@ -14,8 +13,6 @@ import Package from "lucide-react-native/icons/package";
 import TriangleAlert from "lucide-react-native/icons/triangle-alert";
 
 import { hasBox, importBoxes } from "../data/cabinet";
-import { useSettings } from "../data/hooks";
-import { giveHealthConsent, hasHealthConsent } from "../data/settings";
 import { PACKAGE_UNITS } from "../parts/schema";
 import { undoRows } from "../kit/db/mutations";
 import { formatAmount, formatDay } from "../domain/boxes";
@@ -24,10 +21,11 @@ import { tr } from "../i18n/tr";
 import { UserFacingError } from "../kit/domain/user-error";
 import { readPickedText } from "../kit/services/picked-file";
 import { Body, Button, Card, ListRow, Notice, Screen, SectionHeader } from "../ui/components";
-import { appConfirm, appPrompt } from "../kit/ui/dialog";
-import { CabinetChoice, useCabinetChoice } from "../ui/named-choices";
+import { appPrompt } from "../kit/ui/dialog";
+import { askHealthConsent, CabinetChoice, useCabinetChoice } from "../ui/named-choices";
 import { navigateBack } from "../kit/ui/navigation";
-import { spacing } from "../ui/theme";
+import { Segmented } from "../kit/ui/segmented";
+import { spacing, type } from "../ui/theme";
 import { showUndo } from "../kit/ui/undo";
 
 const MAX_BYTES = 2_000_000;
@@ -52,13 +50,14 @@ async function heldRows(raws: readonly ImportRaw[]): Promise<Set<number>> {
 export default function ImportScreen() {
   const router = useRouter();
   const { open, own, setOwn, cabinetId } = useCabinetChoice();
-  const settings = useSettings();
   const [file, setFile] = useState<{ name: string; ignored: string[] } | null>(null);
   const [raws, setRaws] = useState<ImportRaw[]>([]);
   const [held, setHeld] = useState<ReadonlySet<number>>(new Set());
   const [withHeld, setWithHeld] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  // Said over the button that asked, which a long list puts a screen away from the file.
+  const [refused, setRefused] = useState<string | null>(null);
 
   const checks = raws.map(check);
   const repeated = repeatedInFile(checks.map((each) => each.box));
@@ -69,6 +68,7 @@ export default function ImportScreen() {
 
   const pick = async () => {
     setFailure(null);
+    setRefused(null);
     const picked = await DocumentPicker.getDocumentAsync({
       type: ["text/csv", "text/comma-separated-values", "text/tab-separated-values", "text/plain", "application/json"],
       copyToCacheDirectory: true,
@@ -101,41 +101,38 @@ export default function ImportScreen() {
 
   const save = async () => {
     if (!cabinetId || ready.length === 0) return;
-    setFailure(null);
-    if (!hasHealthConsent(settings.data)) {
-      if (!(await appConfirm(tr.addBox.consentTitle, tr.addBox.consentBody, tr.addBox.consentConfirm))) return setFailure(tr.addBox.consentRequired);
-      await giveHealthConsent();
-    }
+    setRefused(null);
+    // Before the consent is read: a second press while it is would add the boxes twice.
     setBusy(true);
     try {
-      const written = await importBoxes(cabinetId, ready.map((row) => row.box!));
-      navigateBack(router, "/cabinet");
-      if (written) showUndo(tr.importFile.done(ready.length), () => undoRows(written));
+      if (await askHealthConsent()) {
+        const written = await importBoxes(cabinetId, ready.map((row) => row.box!));
+        navigateBack(router, "/cabinet");
+        if (written) showUndo(tr.importFile.done(ready.length), () => undoRows(written));
+      } else setRefused(tr.addBox.consentRequired);
     } catch {
-      setFailure(tr.addBox.failed);
+      setRefused(tr.addBox.failed);
     }
     setBusy(false);
   };
 
   return (
     <Screen back="/cabinet" title={tr.importFile.title} width="form">
-      <Body muted style={{ marginBottom: spacing.md }}>{tr.importFile.hint}</Body>
+      <Body muted style={[type.small, { marginBottom: spacing.md }]}>{tr.importFile.hint}</Body>
       <CabinetChoice household={open} own={own} onChoose={setOwn} />
-      <View style={{ alignItems: "flex-start", marginBottom: spacing.md }}>
-        <Button label={file ? tr.importFile.pickAnother : tr.importFile.pick} icon={FileUp} variant={file ? "ghost" : "secondary"} onPress={() => void pick()} />
-      </View>
       {failure ? <Notice tone="error" text={failure} /> : null}
+      {file ? null : <Button label={tr.importFile.pick} icon={FileUp} onPress={() => void pick()} />}
       {file ? (
         <>
           <Card rows>
             <ListRow title={file.name} subtitle={tr.importFile.summary(ready.length, broken.length, doubled.length)} />
             {file.ignored.length > 0 ? <ListRow title={tr.importFile.ignored(file.ignored.join(", "))} /> : null}
+            <ListRow icon={FileUp} title={tr.importFile.pickAnother} onPress={busy ? undefined : () => void pick()} />
           </Card>
 
           {broken.length > 0 ? (
             <>
-              <SectionHeader>{tr.importFile.brokenSection(broken.length)}</SectionHeader>
-              <Body muted style={{ marginBottom: spacing.sm }}>{tr.importFile.brokenHint}</Body>
+              <SectionHeader description={tr.importFile.brokenHint}>{tr.importFile.brokenSection(broken.length)}</SectionHeader>
               <Card rows>
                 {broken.map((row) => (
                   <ListRow
@@ -160,33 +157,39 @@ export default function ImportScreen() {
                 ))}
               </Card>
               {doubled.some((row) => row.held && !row.repeated) ? (
-                <View style={{ alignItems: "flex-start", marginBottom: spacing.md }}>
-                  <Button label={withHeld ? tr.importFile.skipHeld : tr.importFile.addHeld} variant="ghost" size="sm" onPress={() => setWithHeld(!withHeld)} />
-                </View>
+                <Segmented
+                  label={tr.importFile.held}
+                  options={[{ id: "skip", name: tr.importFile.skipHeld }, { id: "add", name: tr.importFile.addHeld }]}
+                  chosen={withHeld ? "add" : "skip"}
+                  onChoose={(next) => setWithHeld(next === "add")}
+                />
               ) : null}
             </>
           ) : null}
 
-          <SectionHeader>{tr.importFile.readySection(ready.length)}</SectionHeader>
           {ready.length > 0 ? (
-            <Card rows>
-              {ready.slice(0, SHOWN).map(({ at, box }) => (
-                <ListRow
-                  key={at}
-                  icon={Package}
-                  title={tr.common.joined(box!.product.name, box!.product.strength ?? undefined)}
-                  subtitle={tr.common.joined(
-                    box!.box.expiresOn ? tr.cabinet.expires(formatDay(box!.box.expiresOn)) : tr.cabinet.noExpiry,
-                    box!.amountMilli > 0 ? tr.cabinet.remaining(formatAmount(box!.amountMilli), tr.units[box!.box.unit]) : tr.cabinet.uncounted,
-                    box!.person ?? undefined,
-                    box!.place ?? undefined,
-                  )}
-                />
-              ))}
-            </Card>
+            <>
+              <SectionHeader>{tr.importFile.readySection(ready.length)}</SectionHeader>
+              <Card rows>
+                {ready.slice(0, SHOWN).map(({ at, box }) => (
+                  <ListRow
+                    key={at}
+                    icon={Package}
+                    title={tr.common.joined(box!.product.name, box!.product.strength ?? undefined)}
+                    subtitle={tr.common.joined(
+                      box!.box.expiresOn ? tr.cabinet.expires(formatDay(box!.box.expiresOn)) : tr.cabinet.noExpiry,
+                      box!.amountMilli > 0 ? tr.cabinet.remaining(formatAmount(box!.amountMilli), tr.units[box!.box.unit]) : tr.cabinet.uncounted,
+                      box!.person ?? undefined,
+                      box!.place ?? undefined,
+                    )}
+                  />
+                ))}
+                {ready.length > SHOWN ? <ListRow title={tr.importFile.more(ready.length - SHOWN)} /> : null}
+              </Card>
+            </>
           ) : null}
-          {ready.length > SHOWN ? <Body muted style={{ marginBottom: spacing.md }}>{tr.importFile.more(ready.length - SHOWN)}</Body> : null}
-          <Button label={busy ? tr.importFile.saving : tr.importFile.add(ready.length)} loading={busy} disabled={busy || ready.length === 0} onPress={() => void save()} />
+          {refused ? <Notice tone="error" text={refused} /> : null}
+          {ready.length > 0 ? <Button label={tr.importFile.add(ready.length)} loading={busy} disabled={busy} onPress={() => void save()} /> : null}
         </>
       ) : null}
     </Screen>

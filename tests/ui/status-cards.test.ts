@@ -13,7 +13,7 @@ vi.mock("../../src/kit/services/kv", () => {
   return { kv: { get: async (key: string) => stored.get(key) ?? null, set: async (key: string, value: string) => void stored.set(key, value) } };
 });
 
-const { DEFAULT_HIDDEN, STATUS_CARDS, layoutFrom, moveCard, readCardLayout, saveCardLayout } = await import("../../src/ui/status-cards");
+const { DEFAULT_HIDDEN, STATUS_CARDS, layoutFrom, readCardLayout, saveCardLayout } = await import("../../src/ui/status-cards");
 const { openCabinet, takeCabinetFilter } = await import("../../src/ui/cabinet-link");
 
 describe("the card layout", () => {
@@ -30,14 +30,6 @@ describe("the card layout", () => {
     const layout = { order: [...STATUS_CARDS].reverse(), hidden: ["boxes" as const] };
     await saveCardLayout(layout);
     expect(await readCardLayout()).toEqual(layout);
-  });
-
-  it("moves a card one place, and leaves it at either end", () => {
-    const order = ["lists", "expired", "soon"] as const;
-    expect(moveCard(order, "expired", -1)).toEqual(["expired", "lists", "soon"]);
-    expect(moveCard(order, "expired", 1)).toEqual(["lists", "soon", "expired"]);
-    expect(moveCard(order, "lists", -1)).toEqual(order);
-    expect(moveCard(order, "soon", 1)).toEqual(order);
   });
 });
 

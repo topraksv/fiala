@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useState, type ReactNode } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import Archive from "lucide-react-native/icons/archive";
 import Bell from "lucide-react-native/icons/bell";
@@ -32,13 +32,14 @@ import { canScan } from "../../kit/services/barcode-scan";
 import { Attention } from "../../ui/attention";
 import { openCabinet } from "../../ui/cabinet-link";
 import { Body, Button, Card, EmptyState, IconButton, ListRow, Notice, ReadFailed, Screen, SectionHeader } from "../../ui/components";
+import { Figure } from "../../kit/ui/figure";
 import { ActionTile, CountTile, TileGrid } from "../../kit/ui/tiles";
 import { boxPill } from "../../ui/expiry-pill";
 import { PersonMark } from "../../ui/named-choices";
 import { answerWithUndo } from "../../ui/doses";
 import { useNotices } from "../../ui/notices";
 import { readCardLayout, layoutFrom, type CardLayout, type StatusCard } from "../../ui/status-cards";
-import { spacing, type, useTheme } from "../../ui/theme";
+import { spacing, type, useTheme, weight } from "../../ui/theme";
 import { FirstRunTour } from "../../kit/ui/tour";
 import { WorkspaceGrid } from "../../ui/workspace-layout";
 
@@ -83,10 +84,15 @@ function TakeNow({ dose, plans }: { dose: DayDose | undefined; plans: readonly C
 function Summary({ products, boxes, counts, onAdd }: { products: number; boxes: number; counts: ReactNode[]; onAdd: () => void }) {
   const router = useRouter();
   const { palette } = useTheme();
+  const total = { ...type.keypad, fontWeight: weight.semibold, color: palette.textStrong };
   return (
     <Card>
-      <Body muted>{tr.status.summaryHint}</Body>
-      <Text style={[type.title, { color: palette.text, marginBottom: spacing.md }]}>{tr.status.summary(products, boxes)}</Text>
+      <Body muted style={type.small}>{tr.status.summaryHint}</Body>
+      {/* Two figures: a roll pairs its columns from the right, so in one the boxes' tenth would move the medicines too. */}
+      <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: spacing.sm, marginBottom: spacing.md }}>
+        <Figure value={`${tr.status.medicines(products)},`} label={tr.status.medicines(products)} style={total} />
+        <Figure value={tr.status.boxes(boxes)} label={tr.status.boxes(boxes)} style={total} />
+      </View>
       {counts.length > 0 ? (
         <View style={{ marginBottom: spacing.md }}>
           <TileGrid wanted={3}>{counts}</TileGrid>

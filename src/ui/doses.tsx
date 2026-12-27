@@ -1,10 +1,10 @@
 /**
  * A dose plan as every list draws it (`docs/TASKS.md` F3.7, F3.9): the
- * calendar's, and a product's own, which adds one for that medicine; and
- * answering a dose, from the calendar or from Durum.
+ * calendar's, and a product's own, which adds one for that medicine; the
+ * seven days of a week; and answering a dose, from the calendar or from Durum.
  */
 
-import { View } from "react-native";
+import { Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import Pill from "lucide-react-native/icons/pill";
 import Plus from "lucide-react-native/icons/plus";
@@ -15,10 +15,67 @@ import { formatAmount, formatDay, localDay } from "../domain/boxes";
 import { EVERY_DAY, timesOf, type DoseStatus } from "../domain/doses";
 import { tr } from "../i18n/tr";
 import { undoRows } from "../kit/db/mutations";
-import { AddPrompt, Button, Card, ListRow, SectionHeader } from "./components";
+import { AddPrompt, Button, Card, chipPill, ListRow, radioChoice, rowsOf, SectionHeader, useTileColumns } from "./components";
 import { appError } from "../kit/ui/dialog";
+import { FOCUS_BOX } from "../kit/ui/focus-ring";
+import { selectionTap } from "../kit/ui/haptics";
+import { radioGroupKeys, webKeys } from "../kit/ui/keys";
+import { Press } from "../kit/ui/press";
+import { WEEKDAY_TILE_WIDTH } from "../kit/ui/responsive";
 import { showUndo } from "../kit/ui/undo";
-import { spacing } from "./theme";
+import { controlSize, offset, radius, spacing, type, useTheme } from "./theme";
+
+interface WeekDay {
+  /** What a screen reader hears, where the chip's name is short for the eye. */
+  said: string;
+  /** Under its name, the day of the month. */
+  date?: string;
+  on: boolean;
+  onPress: () => void;
+}
+
+/**
+ * The seven days, Monday first, in one row at 360 wide: the chips' boxes touch, so each is still a full target, and
+ * the air between them is inside. For a `Card bleed`, whose padding would take that width. A larger text size splits
+ * them four and three, never six and one. `one` is a day chosen of the week; without it each is on or off by itself.
+ */
+export function WeekChips({ label, days, one = false }: { label: string; days: readonly WeekDay[]; one?: boolean }) {
+  const { palette } = useTheme();
+  const columns = useTileColumns(days.length, WEEKDAY_TILE_WIDTH) < days.length ? 4 : days.length;
+  const control = ({ said, on, onPress }: WeekDay) => {
+    if (one) return radioChoice({ label: said, selected: on, onPress });
+    const flip = () => {
+      selectionTap();
+      onPress();
+    };
+    return { accessibilityRole: "checkbox", accessibilityLabel: said, "aria-checked": on, accessibilityState: { checked: on }, onPress: flip, ...webKeys({ " ": flip }, { repeats: false }) } as const;
+  };
+  return (
+    <View role={one ? "radiogroup" : "group"} accessibilityLabel={label} {...(one ? radioGroupKeys() : null)} style={{ paddingHorizontal: spacing.xs }}>
+      {rowsOf(days, columns).map((row, line) => (
+        <View key={line} style={{ flexDirection: "row" }}>
+          {row.map((day, at) => {
+            const color = day.on ? palette.onPrimary : palette.textSecondary;
+            return (
+              <Press key={at} {...control(day)} style={{ flex: 1, minWidth: 0, minHeight: controlSize.minimumTarget, justifyContent: "center", padding: offset.tight }}>
+                {(state) => (
+                  <View {...FOCUS_BOX} style={{ ...chipPill(palette, state, day.on), height: undefined, minHeight: controlSize.compact, paddingHorizontal: 0, paddingVertical: spacing.xs, flexDirection: "column", gap: 0, borderRadius: radius.lg }}>
+                    <Text style={[day.date ? type.small : type.button, { color }]}>{tr.doses.weekdays[line * columns + at]}</Text>
+                    {day.date ? <Text style={[type.button, { color }]}>{day.date}</Text> : null}
+                  </View>
+                )}
+              </Press>
+            );
+          })}
+          {/* An empty cell keeps the short row's days as wide as the long row's. */}
+          {Array.from({ length: columns - row.length }, (_, cell) => (
+            <View key={`empty${cell}`} style={{ flex: 1 }} />
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+}
 
 /** A plan's days as a reader says them: every day, or the days by name. */
 export const daysOf = (weekdays: number) => (weekdays === EVERY_DAY ? tr.doses.everyDay : tr.common.joined(...tr.doses.weekdays.filter((_, at) => (weekdays & (1 << at)) !== 0)));

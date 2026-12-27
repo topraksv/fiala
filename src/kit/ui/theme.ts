@@ -552,6 +552,8 @@ export const type = {
   caption: { fontSize: 11, fontWeight: weight.regular, lineHeight: 15 },
   /** The calculator: a key's glyph, sized to the pad rather than to prose, and the display's figure. */
   keypad: { fontSize: 24, fontWeight: weight.medium, lineHeight: 32, fontVariant: TABULAR },
+  /** A sum that heads a card without being the screen's one figure. */
+  figure: { fontSize: 24, fontWeight: weight.semibold, lineHeight: 32, fontVariant: TABULAR },
   amount: { fontSize: 34, fontWeight: weight.semibold, lineHeight: 38, fontVariant: TABULAR },
 } as const;
 
@@ -849,6 +851,9 @@ export const field = {
   float: { height: 56, padTop: 22, padBottom: 6, labelTop: 17, lift: 10, scale: 0.76, duration: 500, ease: SOFT_EASE },
 } as const;
 
+/** The calculator pad: a key's height and the display's, which three lines never resize. */
+export const calculatorPad = { keyHeight: 56, displayHeight: 128 } as const;
+
 /** The tick a field shows once what is in it is valid: it arrives from `from` of its size. */
 export const fieldTick = { size: 24, from: 0.4 } as const;
 
@@ -949,8 +954,8 @@ export const rowSwipe = { slop: 10, threshold: 88, iconLift: 1.25 } as const;
 /** A row lifted to be reordered grows to `scale` over `lift`, while the finger is still holding it in place, and rides above the others at `layer`. */
 export const drag = { scale: 1.03, layer: 10, lift: 300 } as const;
 
-/** A new row grows into its place from this share of its size. */
-export const rowBirth = { from: 0.2 } as const;
+/** A new row grows into its place from this share of its size, where it is drawn `within` this long of the press that added it. */
+export const rowBirth = { from: 0.2, within: 1000 } as const;
 
 /**
  * A figure whose digits roll (`motion.spring.digit`, `motion.digitStagger`). A column is `row` of the font size

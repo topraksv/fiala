@@ -13,6 +13,7 @@ import { alphaHex, interactionSurface } from "./interaction";
 import { useReducedMotion } from "./motion";
 import { Press } from "./press";
 import { tr } from "../../i18n/tr";
+import type { LucideIcon } from "lucide-react-native";
 import Trash2 from "lucide-react-native/icons/trash-2";
 
 const ON_UI = Platform.OS !== "web";
@@ -92,9 +93,9 @@ function useHold(onDone: () => void, disabled: boolean) {
  * `label` names what goes ("Listeyi sil"), and `hint` is the line under it, which says to hold. A screen reader
  * cannot hold, so its one activation asks in a dialog instead; so does a key that sends a click and no press. `asks`
  * is that dialog's own words where "it cannot be undone" and "Sil" are not true, and `name` tells one button of a
- * list from the next.
+ * list from the next. `icon` is the bin's place taken where nothing is deleted, only left.
  */
-export function HoldButton({ label, name = label, onDone, hint, asks, disabled = false }: { label: string; name?: string; onDone: () => void; hint?: string; asks?: { body: string; confirmLabel: string }; disabled?: boolean }) {
+export function HoldButton({ label, name = label, icon: Icon = Trash2, onDone, hint, asks, disabled = false }: { label: string; name?: string; icon?: LucideIcon; onDone: () => void; hint?: string; asks?: { body: string; confirmLabel: string }; disabled?: boolean }) {
   const { palette } = useTheme();
   const reducedMotion = useReducedMotion();
   const { fill, left, begin, end } = useHold(onDone, disabled);
@@ -161,7 +162,7 @@ export function HoldButton({ label, name = label, onDone, hint, asks, disabled =
             style={[StyleSheet.absoluteFill, { backgroundColor: palette.error + alphaHex(holdButton.fillAlpha), transformOrigin: "left", transform: [{ scaleX: fill }], pointerEvents: "none" }]}
           />
         )}
-        <Trash2 accessible={false} size={iconSize.control} color={color} strokeWidth={iconStroke.regular} />
+        <Icon accessible={false} size={iconSize.control} color={color} strokeWidth={iconStroke.regular} />
         <Text style={[type.button, { color, textAlign: "center", flexShrink: 1 }]}>{label}</Text>
       </Press>
       <Text style={[type.small, { color: palette.textSecondary, textAlign: "center", marginTop: spacing.xs }]}>

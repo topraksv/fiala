@@ -8,16 +8,15 @@ import { tr } from "../../i18n/tr";
 import { recentMedicines, recentPharmacies, starredMedicines, starredPharmacies } from "../../services/guide";
 import type { Remembered } from "../../kit/services/kv";
 import { CatalogueSearch } from "../../ui/catalogue";
-import { Body, Card, ListRow, Screen, SectionHeader } from "../../ui/components";
+import { Card, ListRow, Screen, SectionHeader } from "../../ui/components";
 import { openLink, useRemembered } from "../../ui/guide";
-import { spacing } from "../../ui/theme";
 
 /** TİTCK's own duty-pharmacy query on e-Devlet (F5.7 waits for a source the app may keep). */
 const ON_DUTY = "https://www.turkiye.gov.tr/saglik-titck-nobetci-eczane-sorgulama";
 
 /**
  * Rehber (`docs/TASKS.md` F5.1): the medicine list searched by name,
- * substance, holder or barcode, what was opened lately and what was starred,
+ * substance, holder or barcode, what was starred and what was opened lately,
  * and the pharmacies. What this device remembers stays on it.
  */
 export default function Guide() {
@@ -33,8 +32,6 @@ export default function Guide() {
 
   return (
     <Screen title={tr.tabs.guide}>
-      <SectionHeader flush>{tr.guide.medicinesSection}</SectionHeader>
-      <Body muted style={{ marginBottom: spacing.sm }}>{tr.guide.searchHint}</Body>
       <CatalogueSearch onPick={(entry) => medicine({ id: entry.id, title: entry.name })} none={tr.guide.searchNone} unreachable={tr.guide.searchUnreachable} />
 
       {medicines.length + pharmacies.length > 0 ? (

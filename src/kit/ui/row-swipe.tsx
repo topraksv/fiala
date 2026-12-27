@@ -6,7 +6,7 @@
  */
 import type { ReactNode } from "react";
 
-import { SwipeSides, type RowAction } from "./record-row";
+import { SwipeSides, type RowAction } from "./rows";
 
 /** Declared here and imported by the `.native` file, so callers are checked against the real contract. A side with no action does not travel. */
 export interface RowSwipeProps {

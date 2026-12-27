@@ -9,7 +9,7 @@
  */
 
 import { useEffect } from "react";
-import { View } from "react-native";
+import { Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import ArrowLeftRight from "lucide-react-native/icons/arrow-left-right";
 import FileText from "lucide-react-native/icons/file-text";
@@ -25,7 +25,7 @@ import { catalogueEntry, catalogueRelated, recentMedicines, starredMedicines, ty
 import { EntryRow } from "../../ui/catalogue";
 import { Body, Button, Card, IconButton, ListRow, Missing, Notice, ReadFailed, Screen, SectionHeader } from "../../ui/components";
 import { openLink, useAnswer, useRemembered } from "../../ui/guide";
-import { spacing } from "../../ui/theme";
+import { spacing, type, useTheme } from "../../ui/theme";
 
 const LEAFLETS = "https://www.titck.gov.tr/kubkt";
 
@@ -40,6 +40,7 @@ const remembered = (entry: CatalogueEntry) => {
 export default function MedicineScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const { palette } = useTheme();
   const answer = useAnswer(id ?? null, catalogueEntry);
   const starred = useRemembered(starredMedicines).some((item) => item.id === id);
   const entry = answer.data;
@@ -74,6 +75,14 @@ export default function MedicineScreen() {
       }
     >
       {entry.suspended ? <Notice tone="error" text={tr.medicine.suspended} /> : null}
+      <Card>
+        <Text style={[type.heading, { color: palette.textStrong }]}>{tr.common.joined(strength ?? undefined, form ?? undefined) || entry.name}</Text>
+        {entry.holder ? <Text style={[type.small, { color: palette.textSecondary }]}>{entry.holder}</Text> : null}
+        <View style={{ gap: spacing.sm, marginTop: spacing.md }}>
+          <Button label={tr.medicine.addToCabinet} icon={Plus} onPress={() => router.push({ pathname: "/add-box", params: { listed: entry.id } })} />
+          <Button label={tr.compare.open} icon={ArrowLeftRight} variant="secondary" onPress={() => router.push({ pathname: "/medicine/compare", params: { a: entry.id } })} />
+        </View>
+      </Card>
       <Card rows>
         {field(tr.medicine.strength, strength)}
         {field(tr.medicine.form, form)}
@@ -83,30 +92,19 @@ export default function MedicineScreen() {
         {field(tr.medicine.holder, entry.holder)}
         {entry.gtin ? field(tr.medicine.barcode, printedGtin(entry.gtin)) : null}
       </Card>
-      {group ? <Body muted style={{ marginBottom: spacing.md }}>{tr.medicine.atcExplain}</Body> : null}
+      {group ? <Body muted style={[type.small, { marginBottom: spacing.md }]}>{tr.medicine.atcExplain}</Body> : null}
 
       <Card rows>
         <ListRow icon={FileText} title={tr.medicine.leaflet} subtitle={tr.medicine.leafletHint} onPress={() => void openLink(`${LEAFLETS}?search=${encodeURIComponent(name)}`)} />
       </Card>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginBottom: spacing.md }}>
-        <Button label={tr.medicine.addToCabinet} icon={Plus} onPress={() => router.push({ pathname: "/add-box", params: { listed: entry.id } })} />
-        <Button label={tr.compare.open} icon={ArrowLeftRight} variant="secondary" onPress={() => router.push({ pathname: "/medicine/compare", params: { a: entry.id } })} />
-      </View>
 
       <AtHome entry={entry} />
       <Related entry={entry} />
 
-      <Body muted style={{ marginTop: spacing.md }}>{tr.catalogue.source(formatDay(entry.listedOn))}</Body>
-      <Body muted>{tr.medicine.informational}</Body>
-      <View style={{ alignItems: "flex-start", marginTop: spacing.md }}>
-        <Button
-          label={tr.medicine.report}
-          icon={Flag}
-          variant="ghost"
-          size="sm"
-          onPress={() => router.push({ pathname: "/feedback", params: { category: "data", message: tr.medicine.reportMessage(entry.name) } })}
-        />
-      </View>
+      <Body muted style={[type.small, { marginBottom: spacing.md }]}>{`${tr.catalogue.source(formatDay(entry.listedOn))} ${tr.medicine.informational}`}</Body>
+      <Card rows>
+        <ListRow icon={Flag} title={tr.medicine.report} chevron onPress={() => router.push({ pathname: "/feedback", params: { category: "data", message: tr.medicine.reportMessage(entry.name) } })} />
+      </Card>
     </Screen>
   );
 }

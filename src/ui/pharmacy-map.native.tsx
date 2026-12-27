@@ -28,7 +28,7 @@ export function PharmacyMap({ pharmacies, middle, onOpen, onSearch }: PharmacyMa
   const { palette } = useTheme();
   const [region, setRegion] = useState<Region | null>(null);
   return (
-    <View style={{ height: MAP_HEIGHT, borderRadius: radius.lg, overflow: "hidden", borderWidth: borderWidth.outline, borderColor: palette.border, marginBottom: spacing.md }}>
+    <View style={{ height: MAP_HEIGHT, borderRadius: radius.xl, overflow: "hidden", borderWidth: borderWidth.outline, borderColor: palette.border, marginBottom: spacing.md }}>
       <MapView
         style={{ flex: 1 }}
         initialRegion={{ latitude: middle.lat, longitude: middle.lon, latitudeDelta: OPENING_SPAN, longitudeDelta: OPENING_SPAN }}

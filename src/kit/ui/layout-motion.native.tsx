@@ -8,27 +8,21 @@
  * `useReducedMotion`, so without it these would be the motions that ignore the
  * setting. The `.native` split keeps Reanimated out of the web bundle.
  */
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { ViewInstance } from "react-native";
 import Animated, { FadeIn, FadeOut, LayoutAnimationConfig, LinearTransition, ReduceMotion, useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
 
 import { drag, motion, rowBirth } from "../../ui/theme";
+import { justUsed, type Birthplace } from "./row-birth";
 
 const slide = () => LinearTransition.duration(motion.standard).reduceMotion(ReduceMotion.System);
 
-/** The controls whose list has been drawn: a row that mounts with its screen is not born from one, a row that comes later is. */
-const drawn = new WeakSet<object>();
-
 /**
- * `bornFrom` is the control that adds rows. Every row of the list takes it, and one that arrives once the list has
- * been drawn grows into its place from that control's centre. The first row of an empty list has nothing drawn
- * before it and is simply there.
+ * `bornFrom` is the control that adds rows. Every row of the list takes it, and one that comes of its press
+ * (`bornHere`) grows into its place from that control's centre.
  */
-export function RowMotion({ children, bornFrom }: { children: ReactNode; bornFrom?: RefObject<ViewInstance | null> }) {
-  const [control] = useState(() => (bornFrom && drawn.has(bornFrom) ? bornFrom : null));
-  useEffect(() => {
-    if (bornFrom) drawn.add(bornFrom);
-  }, [bornFrom]);
+export function RowMotion({ children, bornFrom }: { children: ReactNode; bornFrom?: Birthplace }) {
+  const [control] = useState(() => (bornFrom && justUsed(bornFrom) ? bornFrom : null));
   return (
     <Animated.View layout={slide()} exiting={FadeOut.duration(motion.feedback).reduceMotion(ReduceMotion.System)} style={control ? { zIndex: drag.layer } : undefined}>
       {control ? <Born from={control}>{children}</Born> : children}
@@ -40,7 +34,7 @@ export function RowMotion({ children, bornFrom }: { children: ReactNode; bornFro
  * Its own view rather than an `entering` animation: Reanimated 4 hands one the row's place in its parent as the
  * global one, which says nothing of how far away the control is.
  */
-function Born({ from, children }: { from: RefObject<ViewInstance | null>; children: ReactNode }) {
+function Born({ from, children }: { from: Birthplace; children: ReactNode }) {
   const row = useRef<ViewInstance>(null);
   const grown = useSharedValue(0);
   const away = useSharedValue({ x: 0, y: 0 });

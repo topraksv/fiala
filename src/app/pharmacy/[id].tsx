@@ -19,7 +19,7 @@ import { tr } from "../../i18n/tr";
 import { hoursInTurkish, pharmaciesById, recentPharmacies, starredPharmacies, type Pharmacy } from "../../services/guide";
 import { Body, Card, IconButton, ListRow, Missing, Screen } from "../../ui/components";
 import { callLink, correctionLink, directionsLink, mapLink, openLink, pharmacyName, useAnswer, useRemembered } from "../../ui/guide";
-import { spacing } from "../../ui/theme";
+import { type } from "../../ui/theme";
 
 /** One pharmacy, `undefined` when the list no longer has it. */
 async function pharmacyOf(id: string): Promise<Pharmacy | null | undefined> {
@@ -75,7 +75,7 @@ export default function PharmacyScreen() {
         <ListRow icon={MapPin} title={tr.pharmacies.openMap} onPress={() => void openLink(mapLink(pharmacy))} />
         <ListRow icon={Pencil} title={tr.pharmacies.fix} subtitle={tr.pharmacies.fixHint} onPress={() => void openLink(correctionLink(pharmacy))} />
       </Card>
-      <Body muted style={{ marginTop: spacing.sm }}>{tr.pharmacies.source(formatDay(pharmacy.seenOn))}</Body>
+      <Body muted style={type.small}>{tr.pharmacies.source(formatDay(pharmacy.seenOn))}</Body>
     </Screen>
   );
 }

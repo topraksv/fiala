@@ -5,10 +5,11 @@
  * changing this box never changes another of the same product.
  */
 
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import Check from "lucide-react-native/icons/check";
 import Minus from "lucide-react-native/icons/minus";
+import Pill from "lucide-react-native/icons/pill";
 import Plus from "lucide-react-native/icons/plus";
 import Recycle from "lucide-react-native/icons/recycle";
 import Trash from "lucide-react-native/icons/trash";
@@ -23,13 +24,15 @@ import { boxExpiry, formatAmount, formatDay, lastOpenDay, localDay, parseAmount,
 import type { PACKAGE_DISPOSITIONS } from "../../parts/schema";
 import type { NewPhoto } from "../../kit/data/photos";
 import { tr } from "../../i18n/tr";
-import { Body, Button, Card, IconButton, ListRow, Missing, ReadFailed, Screen, SectionHeader } from "../../ui/components";
-import { appConfirm, appError, appPrompt } from "../../kit/ui/dialog";
+import { Body, Button, Card, IconButton, ListRow, Missing, ReadFailed, Screen, SectionHeader, StatusPill } from "../../ui/components";
+import { appError, appPrompt } from "../../kit/ui/dialog";
 import { LinkedDocuments } from "../../ui/documents";
+import { boxPill } from "../../ui/expiry-pill";
+import { HeroFigure } from "../../kit/ui/figure";
 import { CabinetChoice, changeLines, NamedChoices, useWriter, ViewOnly } from "../../ui/named-choices";
 import { navigateBack } from "../../kit/ui/navigation";
 import { PhotoField } from "../../kit/ui/photo-field";
-import { spacing, type, useTheme } from "../../ui/theme";
+import { spacing, type } from "../../ui/theme";
 import { showNotice, showUndo } from "../../kit/ui/undo";
 
 /** What each of a box's detail rows reads: its value, or that it was not given. */
@@ -149,11 +152,10 @@ export default function BoxScreen() {
   };
 
   const remove = async () => {
-    if (!(await appConfirm(tr.box.deleteTitle, tr.box.deleteBody, tr.box.delete))) return;
     try {
       const written = await deleteBoxes([box.id]);
       navigateBack(router, "/cabinet");
-      if (written) showUndo(tr.box.deleted(product.name), () => undoRows(written));
+      if (written) showUndo(tr.box.deleted(product.name), () => undoRows(written), "success", { text: tr.box.deletedDetail });
     } catch {
       await appError(tr.errors.deleteFailed);
     }
@@ -199,7 +201,7 @@ export default function BoxScreen() {
       actions={changing(<IconButton icon={Trash} label={tr.box.delete} tone="danger" onPress={() => void remove()} />)}
     >
       <ViewOnly cabinetId={box.cabinetId} />
-      {shown.subtitle ? <Body muted style={{ marginBottom: spacing.md }}>{shown.subtitle}</Body> : null}
+      <Summary product={product} box={box} subtitle={shown.subtitle} />
       {box.disposition ? <Left disposition={box.disposition} onBringBack={changing(() => void leave(null))} /> : null}
       <Remaining box={box} unit={unit} onMove={changing((kind: "use" | "add" | "count") => void move(kind))} />
 
@@ -216,8 +218,6 @@ export default function BoxScreen() {
 
       {editable ? (
         <>
-          <Placement box={box} />
-          <AskCheck box={box} />
           <NamedChoices table="people" named={people.data.filter((person) => person.cabinetId === box.cabinetId)} chosen={box.personId} onChoose={(personId) => void attempt(() => editBoxes([box.id], { personId }))} onAdd={(name) => addChoice("people", name)} />
           <NamedChoices
             table="locations"
@@ -226,6 +226,8 @@ export default function BoxScreen() {
             onChoose={(locationId) => void attempt(() => editBoxes([box.id], { locationId }))}
             onAdd={(name) => addChoice("locations", name)}
           />
+          <Placement box={box} />
+          <AskCheck box={box} />
         </>
       ) : null}
 
@@ -238,8 +240,27 @@ export default function BoxScreen() {
           <ListRow icon={Recycle} title={tr.toDispose.ask} chevron onPress={() => router.push("/to-dispose")} />
         </Card>
       ) : null}
-            {box.disposition || !editable ? null : <Leave onLeave={(each) => void leave(each)} />}
+      {box.disposition || !editable ? null : <Leave onLeave={(each) => void leave(each)} />}
     </Screen>
+  );
+}
+
+/** What it is a box of and how near its end is, over the way to its product. */
+function Summary({ product, box, subtitle }: { product: CabinetProduct; box: CabinetBox; subtitle: string }) {
+  const router = useRouter();
+  const pill = boxPill(box, localDay());
+  return (
+    <>
+      {subtitle || pill ? (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.sm, marginBottom: spacing.md }}>
+          {pill ? <StatusPill {...pill} /> : null}
+          {subtitle ? <Body muted style={[type.small, { flexShrink: 1 }]}>{subtitle}</Body> : null}
+        </View>
+      ) : null}
+      <Card rows>
+        <ListRow icon={Pill} title={product.name} subtitle={product.activeSubstance ?? undefined} chevron onPress={() => router.push({ pathname: "/product/[id]", params: { id: product.id } })} />
+      </Card>
+    </>
   );
 }
 
@@ -314,7 +335,7 @@ function CheckAsked({ box, editable }: { box: CabinetBox; editable: boolean }) {
   return (
     <Card>
       <Body>{box.checkOf === me ? tr.box.checkAskedOfYou : tr.box.checkAsked(writer(box.checkOf) ?? tr.sharing.unnamed)}</Body>
-      {box.checkAskedAt ? <Body muted>{tr.box.when(box.checkAskedAt)}</Body> : null}
+      {box.checkAskedAt ? <Body muted style={type.small}>{tr.box.when(box.checkAskedAt)}</Body> : null}
       {editable ? (
         <View style={{ alignItems: "flex-start", marginTop: spacing.sm }}>
           <Button label={tr.box.checked} icon={Check} variant="secondary" onPress={() => void done()} />
@@ -333,8 +354,7 @@ function AskCheck({ box }: { box: CabinetBox }) {
     editBoxes([box.id], { checkOf: member.userId, checkAskedAt: new Date().toISOString() }).then(() => showNotice(tr.box.checkSent(member.name || tr.sharing.unnamed)), () => appError(tr.errors.saveFailed));
   return (
     <>
-      <SectionHeader>{tr.box.askSection}</SectionHeader>
-      <Body muted style={{ marginBottom: spacing.sm }}>{tr.box.askHint}</Body>
+      <SectionHeader description={tr.box.askHint}>{tr.box.askSection}</SectionHeader>
       <Card rows>
         {others.map((member) => (
           <ListRow key={member.id} icon={UserCheck} title={member.name || tr.sharing.unnamed} chevron onPress={() => void ask(member)} />
@@ -360,24 +380,30 @@ function Left({ disposition, onBringBack }: { disposition: (typeof PACKAGE_DISPO
 
 /** What is left, and for whoever may change it a use, an addition or a count. */
 function Remaining({ box, unit, onMove }: { box: CabinetBox; unit: string; onMove?: (kind: "use" | "add" | "count") => void }) {
-  const { palette } = useTheme();
+  const actions = onMove ? (
+    <View style={{ gap: spacing.sm }}>
+      <Button label={tr.box.use} icon={Minus} onPress={() => onMove("use")} />
+      <View style={{ flexDirection: "row", gap: spacing.sm }}>
+        <View style={{ flex: 1 }}>
+          <Button label={tr.box.add} icon={Plus} variant="secondary" onPress={() => onMove("add")} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Button label={tr.box.count} icon={ListChecks} variant="secondary" onPress={() => onMove("count")} />
+        </View>
+      </View>
+    </View>
+  ) : null;
   return (
     <Card>
-      <Text style={[type.label, { color: palette.textMuted }]}>{tr.box.remaining}</Text>
-      <Text style={[type.amount, { color: palette.text }]}>{box.counted ? `${formatAmount(box.remainingMilli)} ${unit}` : tr.cabinet.uncounted}</Text>
-      {onMove ? (
-        <View style={{ flexDirection: "row", gap: spacing.sm, marginTop: spacing.md }}>
-          <View style={{ flex: 1 }}>
-            <Button label={tr.box.use} icon={Minus} onPress={() => onMove("use")} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Button label={tr.box.add} icon={Plus} variant="secondary" onPress={() => onMove("add")} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Button label={tr.box.count} icon={ListChecks} variant="secondary" onPress={() => onMove("count")} />
-          </View>
+      {box.counted ? (
+        <HeroFigure eyebrow={tr.box.remaining} value={`${formatAmount(box.remainingMilli)} ${unit}`} label={tr.cabinet.remaining(formatAmount(box.remainingMilli), unit)} action={actions} />
+      ) : (
+        // Words, not a figure: a figure's columns would break them mid-word on a narrow phone.
+        <View style={{ gap: spacing.md }}>
+          <Body style={type.sectionTitle}>{tr.cabinet.uncounted}</Body>
+          {actions}
         </View>
-      ) : null}
+      )}
     </Card>
   );
 }
@@ -385,8 +411,7 @@ function Remaining({ box, unit, onMove }: { box: CabinetBox; unit: string; onMov
 function Leave({ onLeave }: { onLeave: (disposition: (typeof PACKAGE_DISPOSITIONS)[number]) => void }) {
   return (
     <>
-      <SectionHeader>{tr.box.leaveSection}</SectionHeader>
-      <Body muted style={{ marginBottom: spacing.sm }}>{tr.box.leaveHint}</Body>
+      <SectionHeader description={tr.box.leaveHint}>{tr.box.leaveSection}</SectionHeader>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
         {(["archived", "lost", "disposed"] as const).map((each) => (
           <Button key={each} label={tr.box.leave[each]} variant="secondary" size="sm" onPress={() => onLeave(each)} />

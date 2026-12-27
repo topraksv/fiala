@@ -13,11 +13,12 @@ import { useRouter } from "expo-router";
 import { formatDay } from "../domain/boxes";
 import { tr } from "../i18n/tr";
 import { boxAround, pharmaciesIn, pharmaciesOf, pharmaciesShown, pharmacyPlaces, readLocationOn, readPlace, savePlace, type Box, type Pharmacy, type Point } from "../services/guide";
-import { Body, Button, Card, ChoiceTile, ListRow, Notice, ReadFailed, Screen, SectionHeader, TextField } from "../ui/components";
+import { Body, Button, Card, ListRow, Notice, ReadFailed, Screen, SearchField, SectionHeader } from "../ui/components";
 import { PharmacyRow, useAnswer } from "../ui/guide";
-import { radioGroupKeys } from "../kit/ui/keys";
+import { Segmented } from "../kit/ui/segmented";
+import { Chips } from "../kit/ui/tiles";
 import { HAS_MAP, PharmacyMap } from "../ui/pharmacy-map";
-import { controlSize, spacing } from "../ui/theme";
+import { spacing, type } from "../ui/theme";
 
 // Asked for only on a tap, so the web's first load does not carry it.
 const loadLocation = () => import("expo-location");
@@ -41,18 +42,8 @@ function askPharmacies(question: string): Promise<Pharmacy[] | null> {
 const middleOf = (box: Box): Point => ({ lat: (box.south + box.north) / 2, lon: (box.west + box.east) / 2 });
 const fold = (text: string) => text.trim().toLocaleLowerCase("tr-TR");
 
-function Tiles<T extends string | boolean>({ label, options, value, onChoose }: { label: string; options: readonly { value: T; label: string }[]; value: T | null; onChoose: (value: T) => void }) {
-  return (
-    <View role="radiogroup" {...radioGroupKeys()} accessibilityLabel={label} style={{ flexDirection: "row", gap: spacing.sm, marginBottom: spacing.md }}>
-      {options.map((option) => (
-        <ChoiceTile key={String(option.value)} label={option.label} selected={value === option.value} minHeight={controlSize.minimumTarget} onPress={() => onChoose(option.value)} />
-      ))}
-    </View>
-  );
-}
-
 /** What the screen asks before any map search: the map is drawn anew only when it changes, so a search keeps its view. */
-function questionOf(mode: "near" | "place" | null, from: Point | null, reach: number, chosen: Chosen | null) {
+function questionOf(mode: "near" | "place", from: Point | null, reach: number, chosen: Chosen | null) {
   const nearBox = mode === "near" && from ? boxAround(from, REACH_KM[reach]!) : null;
   if (nearBox) return { nearBox, chosenQuestion: boxQuestion(nearBox) };
   const placed = mode === "place" && chosen?.district !== undefined;
@@ -60,14 +51,15 @@ function questionOf(mode: "near" | "place" | null, from: Point | null, reach: nu
 }
 
 export default function PharmaciesScreen() {
-  const [mode, setMode] = useState<"near" | "place" | null>(null);
+  // On the place first, whose list asks nothing of the person: near asks for the location, so it waits for a tap.
+  const [mode, setMode] = useState<"near" | "place">("place");
   const [located, setLocated] = useState<Located>({ status: "idle" });
   const [reach, setReach] = useState(0);
   // What the map was asked to search; any other choice clears it.
   const [shownBox, setShownBox] = useState<Box | null>(null);
   const [chosen, setChosen] = useState<Chosen | null>(null);
 
-  // Off in Ayarlar, the screen never asks for the location and opens on the place.
+  // Off in Ayarlar, the screen never asks for the location.
   const [locationOn, setLocationOn] = useState(true);
 
   useEffect(() => {
@@ -76,9 +68,7 @@ export default function PharmaciesScreen() {
       if (!live) return;
       setLocationOn(on);
       if (!on) setMode("place");
-      if (!saved) return;
-      setChosen((current) => current ?? saved);
-      setMode((current) => current ?? "place");
+      if (saved) setChosen((current) => current ?? saved);
     });
     return () => {
       live = false;
@@ -115,20 +105,20 @@ export default function PharmaciesScreen() {
     <Screen back="/guide" title={tr.pharmacies.title}>
       {locationOn ? (
         <>
-          <Tiles
+          <Segmented
             label={tr.pharmacies.title}
             options={[
-              { value: "near", label: tr.pharmacies.nearMe },
-              { value: "place", label: tr.pharmacies.byPlace },
+              { id: "near", name: tr.pharmacies.nearMe },
+              { id: "place", name: tr.pharmacies.byPlace },
             ]}
-            value={mode}
+            chosen={mode}
             onChoose={(next) => {
               if (next === "near") return void locate();
               setShownBox(null);
               setMode(next);
             }}
           />
-          <Body muted style={{ marginBottom: spacing.md }}>{tr.pharmacies.locationNote}</Body>
+          <Body muted style={[type.small, { marginTop: spacing.xs, marginBottom: spacing.md }]}>{tr.pharmacies.locationNote}</Body>
         </>
       ) : null}
       {mode === "near" ? <Locating located={located} onRetry={() => void locate()} /> : null}
@@ -170,7 +160,7 @@ function PlacePicker({ chosen, onChoose }: { chosen: Chosen | null; onChoose: (c
     const provinces = [...new Set(all.map((place) => place.province))].filter((province) => fold(province).includes(fold(query)));
     return (
       <>
-        <TextField accessibilityLabel={tr.pharmacies.province} placeholder={tr.pharmacies.province} value={query} onChangeText={setQuery} autoCorrect={false} maxLength={40} style={{ marginBottom: spacing.sm }} />
+        <SearchField accessibilityLabel={tr.pharmacies.province} placeholder={tr.pharmacies.province} value={query} onChangeText={setQuery} autoCorrect={false} maxLength={40} />
         <Card rows>
           {provinces.map((province) => (
             <ListRow key={province} title={province} chevron onPress={() => onChoose({ province })} />
@@ -244,7 +234,7 @@ function Results({
     <>
       {found.length > 0 ? (
         <>
-          <TextField accessibilityLabel={tr.pharmacies.filter} placeholder={tr.pharmacies.filter} value={query} onChangeText={setQuery} autoCorrect={false} maxLength={80} style={{ marginBottom: spacing.sm }} />
+          <SearchField accessibilityLabel={tr.pharmacies.filter} placeholder={tr.pharmacies.filter} value={query} onChangeText={setQuery} autoCorrect={false} maxLength={80} />
           <Views sorted={from != null} byName={byName} onByName={setByName} onMap={onMap} onOnMap={setOnMap} />
         </>
       ) : (
@@ -268,9 +258,13 @@ function Views({ sorted, byName, onByName, onMap, onOnMap }: { sorted: boolean; 
   return (
     <>
       {sorted ? (
-        <Tiles label={tr.pharmacies.sort} options={[{ value: false, label: tr.pharmacies.sortDistance }, { value: true, label: tr.pharmacies.sortName }]} value={byName} onChoose={onByName} />
+        <Chips label={tr.pharmacies.sort} options={[{ id: "distance", name: tr.pharmacies.sortDistance }, { id: "name", name: tr.pharmacies.sortName }]} chosen={byName ? "name" : "distance"} onChoose={(next) => onByName(next === "name")} />
       ) : null}
-      {HAS_MAP ? <Tiles label={tr.pharmacies.view} options={[{ value: false, label: tr.pharmacies.list }, { value: true, label: tr.pharmacies.map }]} value={onMap} onChoose={onOnMap} /> : null}
+      {HAS_MAP ? (
+        <View style={{ marginBottom: spacing.md }}>
+          <Segmented label={tr.pharmacies.view} options={[{ id: "list", name: tr.pharmacies.list }, { id: "map", name: tr.pharmacies.map }]} chosen={onMap ? "map" : "list"} onChoose={(next) => onOnMap(next === "map")} />
+        </View>
+      ) : null}
     </>
   );
 }
@@ -292,5 +286,5 @@ function PharmacyList({ shown, from, onOpen }: { shown: readonly Pharmacy[]; fro
 /** OpenStreetMap's credit, which its licence asks for, with the day the newest of these was seen. */
 function Source({ found }: { found: readonly Pharmacy[] }) {
   const newest = found.reduce((day, pharmacy) => (pharmacy.seenOn > day ? pharmacy.seenOn : day), "");
-  return newest ? <Body muted>{tr.pharmacies.source(formatDay(newest))}</Body> : null;
+  return newest ? <Body muted style={type.small}>{tr.pharmacies.source(formatDay(newest))}</Body> : null;
 }

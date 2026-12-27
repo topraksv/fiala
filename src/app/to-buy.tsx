@@ -2,7 +2,7 @@
  * The cabinet's list of what to buy (`docs/TASKS.md` F1.23): the products
  * marked on their page, and those whose every box at home is running low,
  * offered to be marked. It leaves the app as text, never to Gital: the
- * family excluded that bridge.
+ * family excluded that bridge. A swipe ticks a row off, as its button does.
  */
 
 import { View } from "react-native";
@@ -13,14 +13,20 @@ import ShoppingBasket from "lucide-react-native/icons/shopping-basket";
 
 import { editProduct, type CabinetProduct } from "../data/cabinet";
 import { useHouseholds, useShownCabinet } from "../data/hooks";
-import { isEmpty, isLow } from "../domain/boxes";
+import { formatAmount, isEmpty, isLow } from "../domain/boxes";
 import { tr } from "../i18n/tr";
 import { shareText } from "../kit/services/share";
-import { Card, EmptyState, IconButton, ListRow, ReadFailed, Screen, SectionHeader } from "../ui/components";
+import { Card, EmptyState, FinishCard, IconButton, ListRow, ReadFailed, Screen, SectionHeader } from "../ui/components";
 import { appError } from "../kit/ui/dialog";
+import { density } from "../ui/theme";
 import { showNotice, showUndo } from "../kit/ui/undo";
 
 const titleOf = (product: CabinetProduct) => tr.common.joined(product.name, product.strength ?? undefined);
+/** Why a product is offered: what is left of each of its boxes at home. */
+const leftOf = (product: CabinetProduct) =>
+  tr.common.joined(
+    ...new Set(product.boxes.filter((box) => box.disposition == null).map((box) => (isEmpty(box) ? tr.status.usedUp : tr.cabinet.remaining(formatAmount(box.remainingMilli), tr.units[box.unit])))),
+  );
 
 export default function ToBuy() {
   const cabinet = useShownCabinet();
@@ -64,15 +70,16 @@ export default function ToBuy() {
       {cabinet.status === "loading" ? null : wanted.length === 0 ? (
         <EmptyState icon={ShoppingBasket} title={tr.toBuy.emptyTitle} hint={tr.toBuy.emptyHint} />
       ) : (
-        <Card rows>
+        <View style={{ gap: density.list.rowGap }}>
           {wanted.map((product) => (
-            <ListRow
+            <FinishCard
               key={product.id}
               title={titleOf(product)}
-              right={writes(product.cabinetId) ? <IconButton icon={Check} label={tr.toBuy.bought(titleOf(product))} tone="primary" onPress={() => void mark(product, false)} /> : undefined}
+              subtitle={tr.common.joined(product.pack ?? undefined, product.brand ?? undefined)}
+              finish={writes(product.cabinetId) ? { icon: Check, label: tr.toBuy.bought(titleOf(product)), run: () => void mark(product, false) } : undefined}
             />
           ))}
-        </Card>
+        </View>
       )}
       {running.length > 0 ? (
         <View>
@@ -82,6 +89,7 @@ export default function ToBuy() {
               <ListRow
                 key={product.id}
                 title={titleOf(product)}
+                subtitle={leftOf(product)}
                 right={writes(product.cabinetId) ? <IconButton icon={Plus} label={tr.toBuy.add(titleOf(product))} onPress={() => void mark(product, true)} /> : undefined}
               />
             ))}

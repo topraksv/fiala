@@ -23,8 +23,7 @@ import MapPin from "lucide-react-native/icons/map-pin";
 import Settings from "lucide-react-native/icons/settings";
 
 import { useSession } from "../kit/auth/session";
-import { useCabinet, useDocuments, useHouseholds, useLocations, usePeople, useSettings } from "../data/hooks";
-import { giveHealthConsent, hasHealthConsent } from "../data/settings";
+import { useCabinet, useDocuments, useHouseholds, useLocations, usePeople } from "../data/hooks";
 import { formatDay, localDay } from "../domain/boxes";
 import { tr } from "../i18n/tr";
 import { shareDocument, shareWritten } from "../services/document-file";
@@ -33,9 +32,9 @@ import { UserFacingError } from "../kit/domain/user-error";
 import { pickedChunks, readPickedText } from "../kit/services/picked-file";
 import { syncNow } from "../sync/engine";
 import { base64Of } from "../kit/sync/photos";
-import { Body, Button, Card, ListRow, Screen, SectionHeader, ToggleRow } from "../ui/components";
+import { Button, Card, ListRow, Screen, SectionHeader, ToggleRow } from "../ui/components";
 import { appConfirm, appError } from "../kit/ui/dialog";
-import { spacing } from "../ui/theme";
+import { askHealthConsent } from "../ui/named-choices";
 import { showNotice } from "../kit/ui/undo";
 
 /** A failure the person can act on says so; anything else is the generic one. */
@@ -47,7 +46,7 @@ export default function DataPrivacyScreen() {
       <Inventory />
       <Backup />
       <Documents />
-      {Platform.OS === "web" ? <Body muted style={{ marginBottom: spacing.md }}>{tr.dataPrivacy.webPermissions}</Body> : <Permissions />}
+      {Platform.OS === "web" ? <SectionHeader description={tr.dataPrivacy.webPermissions}>{tr.dataPrivacy.permissionsSection}</SectionHeader> : <Permissions />}
       <SectionHeader>{tr.dataPrivacy.resetSection}</SectionHeader>
       <Card rows>
         <ListRow icon={Eraser} title={tr.dataReset.title} subtitle={tr.dataReset.entryDescription} chevron onPress={() => router.push("/data-reset")} />
@@ -81,8 +80,7 @@ function Inventory() {
 
   return (
     <>
-      <SectionHeader>{tr.dataPrivacy.exportSection}</SectionHeader>
-      <Body muted style={{ marginBottom: spacing.sm }}>{tr.dataPrivacy.inventoryHint}</Body>
+      <SectionHeader flush description={tr.dataPrivacy.inventoryHint}>{tr.dataPrivacy.exportSection}</SectionHeader>
       <Card rows>
         {PERSONAL_COLUMNS.map((column) => (
           <ToggleRow
@@ -100,7 +98,6 @@ function Inventory() {
 
 function Backup() {
   const me = useSession((s) => s.userId);
-  const settings = useSettings();
   const [busy, setBusy] = useState<"backup" | "restore" | null>(null);
 
   const backup = async () => {
@@ -126,10 +123,7 @@ function Backup() {
   /** Confirmed and consented to; what a backup holds is health data, as a box added by hand is. */
   const accept = async (file: BackupFile) => {
     if (!(await appConfirm(tr.dataPrivacy.restoreTitle, tr.dataPrivacy.restoreBody(formatDay(localDay(new Date(file.exportedAt)))), tr.dataPrivacy.restoreConfirm))) return false;
-    if (hasHealthConsent(settings.data)) return true;
-    if (!(await appConfirm(tr.addBox.consentTitle, tr.addBox.consentBody, tr.addBox.consentConfirm))) return false;
-    await giveHealthConsent();
-    return true;
+    return askHealthConsent();
   };
 
   /** An archive with its files (F4.10), or a JSON backup an earlier version wrote; any refusal on the way is said by the caller. */
@@ -152,8 +146,7 @@ function Backup() {
 
   return (
     <>
-      <SectionHeader>{tr.dataPrivacy.backupSection}</SectionHeader>
-      <Body muted style={{ marginBottom: spacing.sm }}>{tr.dataPrivacy.backupHint}</Body>
+      <SectionHeader description={tr.dataPrivacy.backupHint}>{tr.dataPrivacy.backupSection}</SectionHeader>
       <Card rows>
         <ListRow icon={DatabaseBackup} title={tr.dataPrivacy.backup} chevron onPress={busy ? undefined : () => void backup()} />
         <ListRow icon={ArchiveRestore} title={tr.dataPrivacy.restore} subtitle={tr.dataPrivacy.restoreHint} chevron onPress={busy ? undefined : () => void restore()} />
@@ -171,14 +164,13 @@ function Documents() {
   const shared = households.data.filter((each) => count(each.id) > 0);
   return (
     <>
-      <SectionHeader>{tr.dataPrivacy.documentsSection}</SectionHeader>
+      <SectionHeader description={tr.dataPrivacy.documentsHint}>{tr.dataPrivacy.documentsSection}</SectionHeader>
       <Card rows>
         <ListRow icon={FileText} title={tr.dataPrivacy.documentsOwn(me ? count(me) : 0)} chevron onPress={() => router.push("/documents")} />
         {shared.map((household) => (
           <ListRow key={household.id} icon={FileText} title={tr.dataPrivacy.documentsIn(household.name, count(household.id))} chevron onPress={() => router.push("/documents")} />
         ))}
       </Card>
-      <Body muted style={{ marginBottom: spacing.md }}>{tr.dataPrivacy.documentsHint}</Body>
     </>
   );
 }

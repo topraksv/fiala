@@ -3,16 +3,19 @@
 import type { LucideIcon } from "lucide-react-native";
 import ChevronDown from "lucide-react-native/icons/chevron-down";
 import Plus from "lucide-react-native/icons/plus";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { Text, View, type ViewProps } from "react-native";
 
 import { tr } from "../i18n/tr";
-import { Body, Button, Card, cardEdge, chipPill } from "../kit/ui/components";
+import { Body, Button, Card, cardEdge, chipPill, IconButton, ListRow } from "../kit/ui/components";
 import { FOCUS_BOX } from "../kit/ui/focus-ring";
 import { pane } from "../kit/ui/glass";
 import { useReduceTransparency } from "../kit/ui/glass-state";
 import { interactionSurface } from "../kit/ui/interaction";
+import { RowMotion } from "../kit/ui/layout-motion";
 import { Press } from "../kit/ui/press";
+import type { RowAction } from "../kit/ui/rows";
+import { RowSwipe } from "../kit/ui/row-swipe";
 import { chip, controlSize, iconSize, iconStroke, offset, radius, spacing, type, useTheme, weight } from "./theme";
 
 export * from "../kit/ui/components";
@@ -46,6 +49,31 @@ export function ChipRow({ children, ...props }: ViewProps & { children: ReactNod
     <View {...props} style={{ flexDirection: "row", flexWrap: "wrap", columnGap: spacing.sm, marginBottom: spacing.sm }}>
       {children}
     </View>
+  );
+}
+
+/** A form's fields that belong together, on one pane: bare on the ground their edges and labels would not read. */
+export function FieldCard({ children }: { children: ReactNode }) {
+  return (
+    <Card>
+      <View style={{ gap: spacing.md }}>{children}</View>
+    </Card>
+  );
+}
+
+/**
+ * A record of a list that one act takes off it: a rightward swipe, and the same act on its button. Without `finish`,
+ * for whoever only reads it, neither is there. Its parent spaces the cards, so the ones left glide into the gap.
+ */
+export function FinishCard({ finish, ...row }: Omit<ComponentProps<typeof ListRow>, "right"> & { finish?: Omit<RowAction, "tone"> }) {
+  return (
+    <RowMotion>
+      <RowSwipe right={finish ? { ...finish, tone: "secondary" } : undefined}>
+        <Card rows style={{ marginBottom: 0 }}>
+          <ListRow {...row} right={finish ? <IconButton icon={finish.icon} label={finish.label} tone="primary" onPress={finish.run} /> : undefined} />
+        </Card>
+      </RowSwipe>
+    </RowMotion>
   );
 }
 

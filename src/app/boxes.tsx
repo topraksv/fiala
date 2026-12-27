@@ -14,7 +14,7 @@ import { Body, Screen } from "../ui/components";
 import { appError } from "../kit/ui/dialog";
 import { NamedChoices } from "../ui/named-choices";
 import { navigateBack } from "../kit/ui/navigation";
-import { spacing } from "../ui/theme";
+import { spacing, type } from "../ui/theme";
 import { showUndo } from "../kit/ui/undo";
 
 type Patch = { personId: string | null } | { locationId: string | null };
@@ -52,8 +52,8 @@ export default function BoxesScreen() {
   };
 
   return (
-    <Screen back="/cabinet" title={tr.selection.title(ids.length)}>
-      <Body muted style={{ marginBottom: spacing.md }}>{tr.selection.hint}</Body>
+    <Screen back="/cabinet" title={tr.cabinet.boxes(ids.length)}>
+      <Body muted style={[type.small, { marginBottom: spacing.md }]}>{tr.selection.hint}</Body>
       <NamedChoices table="people" title={tr.selection.whose} named={people.data.filter((person) => person.cabinetId === cabinetId)} chosen={shared("personId")} onChoose={(personId) => void change({ personId })} onAdd={(name) => addAndChoose("people", name)} />
       <NamedChoices
         table="locations"

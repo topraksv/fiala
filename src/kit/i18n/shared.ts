@@ -12,6 +12,12 @@ export function dateTimeLabel(iso: string): string {
   return Number.isNaN(value.getTime()) ? iso : DATE_TIME.format(value);
 }
 
+const DAY = new Intl.DateTimeFormat("tr-TR", { dateStyle: "long" });
+const MONTH = new Intl.DateTimeFormat("tr-TR", { month: "long", year: "numeric" });
+
+/** A calendar day at the device's own noon, so no zone moves it to a neighbour. */
+const localDay = (day: string) => new Date(`${day}T12:00:00`);
+
 export const shared = {
   placeholders: {
     email: "ornek@eposta.com",
@@ -81,6 +87,38 @@ export const shared = {
     enlarge: "Fotoğrafı büyüt",
     of: (name: string) => `${name} fotoğrafı`,
     failed: "Fotoğraf alınamadı. Lütfen tekrar dene.",
+  },
+  calc: {
+    title: "Hesap Makinesi",
+    open: (field: string) => `${field}: hesap makinesini aç`,
+    error: "Hata",
+    use: (amount: string) => `Sonucu Kullan · ${amount}`,
+    unusable: "Sonuç bir tutar olamaz",
+    display: (value: string, preview?: string) => `Hesap makinesi ekranı: ${value}${preview ? `. Önizleme: ${preview}` : ""}`,
+    key: (key: string) =>
+      ({
+        "⌫": "Son basamağı sil",
+        C: "Hesabı temizle",
+        "÷": "Böl",
+        "×": "Çarp",
+        "-": "Çıkar",
+        "+": "Topla",
+        "=": "Sonucu hesapla",
+        ",": "Ondalık ayırıcı",
+      })[key] ?? key,
+  },
+  calendar: {
+    pick: "Tarih seç",
+    previous: "Önceki ay",
+    next: "Sonraki ay",
+    weekdays: ["Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pz"],
+    month: (key: string) => MONTH.format(localDay(`${key}-01`)),
+    day: (day: string) => DAY.format(localDay(day)),
+    clear: (field: string) => `${field}: tarihi kaldır`,
+    /** A day outside the field's range, to a screen reader; pressed, it is answered by the range's own end. */
+    refused: (day: string) => `${DAY.format(localDay(day))}, seçilemez`,
+    earliest: (day: string) => `En erken ${DAY.format(localDay(day))} seçilebilir.`,
+    latest: (day: string) => `En geç ${DAY.format(localDay(day))} seçilebilir.`,
   },
   tour: {
     step: (step: number, total: number, title: string) => `${total} adımdan ${step}. ${title}`,
@@ -280,6 +318,7 @@ export const shared = {
     emptyHint: "Sunucunun geri çevirdiği bir kayıt olursa burada görünür.",
     dismiss: "Listeden Kaldır",
     dismissBody: "Bu satır listeden kalkar. Kaydın kendisi bu cihazda kalır, silinmez.",
+    dismissHint: "Kaldırmak için basılı tut",
     missing: "Bu kaydın cihazda karşılığı kalmamış; gönderilecek bir şey yok.",
     setAside: dateTimeLabel,
     reasons: { refused: "sunucu kabul etmedi", invalid_row: "geçersiz veri", malformed_payload: "bozuk veri" },

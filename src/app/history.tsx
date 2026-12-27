@@ -7,7 +7,7 @@
  */
 
 import { Fragment, useState, type ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import Archive from "lucide-react-native/icons/archive";
 import CircleHelp from "lucide-react-native/icons/circle-question-mark";
@@ -42,14 +42,16 @@ import {
 import { runsOn, timesOf } from "../domain/doses";
 import { tr } from "../i18n/tr";
 import { shareText } from "../kit/services/share";
-import { Body, Button, Card, ChipRow, ChoiceTile, DisclosureChip, EmptyState, ListRow, ReadFailed, rowsOf, Screen, SectionHeader, useTileColumns } from "../ui/components";
+import { Body, Button, Card, ChipRow, DisclosureChip, EmptyState, ListRow, ReadFailed, Screen, SectionHeader } from "../ui/components";
 import { Chips, TileGrid } from "../kit/ui/tiles";
 import { Segmented } from "../kit/ui/segmented";
 import { appError } from "../kit/ui/dialog";
+import { Tiles } from "../ui/documents";
 import { daysOf, doseAmount } from "../ui/doses";
-import { radioGroupKeys } from "../kit/ui/keys";
+import { pane } from "../kit/ui/glass";
+import { useReduceTransparency } from "../kit/ui/glass-state";
 import { changeLines, useWriter } from "../ui/named-choices";
-import { alpha, controlSize, radius, spacing, type, useTheme } from "../ui/theme";
+import { alpha, offset, optionTile, spacing, type, useTheme } from "../ui/theme";
 import { showNotice } from "../kit/ui/undo";
 
 /** All the thousand latest entries: a year of a household's use reads as one list, and the counts are of what was read. */
@@ -66,25 +68,6 @@ type Which = "product" | "person" | "place";
 interface Choice<T> {
   id: T;
   name: string;
-}
-
-/** One answer of a radio group among tiles, in rows of `wanted` at most; a short last row keeps the tiles' width. */
-function Choices<T extends string | number | null>({ label, options, chosen, wanted, onChoose }: { label: string; options: readonly Choice<T>[]; chosen: T; wanted: number; onChoose: (id: T) => void }) {
-  const columns = useTileColumns(wanted);
-  return (
-    <View role="radiogroup" {...radioGroupKeys()} accessibilityLabel={label} style={{ gap: spacing.sm, marginBottom: spacing.md }}>
-      {rowsOf(options, columns).map((row, at) => (
-        <View key={at} style={{ flexDirection: "row", gap: spacing.sm }}>
-          {row.map((option) => (
-            <ChoiceTile key={String(option.id)} label={option.name} selected={chosen === option.id} minHeight={controlSize.minimumTarget} onPress={() => onChoose(option.id)} />
-          ))}
-          {Array.from({ length: columns - row.length }, (_, spare) => (
-            <View key={`spare${spare}`} style={{ flex: 1 }} />
-          ))}
-        </View>
-      ))}
-    </View>
-  );
 }
 
 const nameOf = (product: CabinetProduct) => tr.common.joined(product.name, product.strength ?? undefined);
@@ -180,7 +163,7 @@ function HistoryTab({ entries, products }: { entries: readonly Activity[]; produ
       </ChipRow>
       {picks.map((pick) =>
         picking === pick.id && options[pick.id].length > 0 ? (
-          <Choices
+          <Tiles
             key={pick.id}
             label={pick.title}
             options={[{ id: null, name: tr.history.everything }, ...options[pick.id]]}
@@ -216,29 +199,31 @@ function HistoryTab({ entries, products }: { entries: readonly Activity[]; produ
   );
 }
 
-/** One count of the summary card: the figure, what it counts, and when there is more to say, that. */
-function Figure({ value, label, detail, tone }: { value: number; label: string; detail?: string; tone?: "error" | "warning" }) {
-  const { palette } = useTheme();
-  // A count that asks for a look is tinted as its status is; a quiet one is a plain card.
+/** One count of the summary, drawn as Durum's count tiles but opening nothing: the figure, what it counts, and when there is more to say, that. */
+function Count({ value, label, detail, tone }: { value: number; label: string; detail?: string; tone?: "error" | "warning" }) {
+  const { palette, scheme } = useTheme();
+  const glass = pane(scheme, "card", useReduceTransparency());
+  // A count that asks for a look is tinted as its status is; a quiet one is plain glass.
   const tinted = tone != null && value > 0;
-  const ink = tinted ? (tone === "error" ? palette.errorText : palette.warningText) : palette.text;
+  const ink = tone === "error" ? palette.errorText : palette.warningText;
+  const quiet = tinted ? ink : palette.textSecondary;
   return (
     <View
       style={{
+        ...glass,
+        ...(tinted ? { backgroundColor: palette[tone] + alpha.noticeTint } : null),
         flex: 1,
         flexBasis: 0,
         minWidth: 0,
+        gap: offset.tight,
         padding: spacing.md,
-        borderRadius: radius.lg,
+        borderRadius: optionTile.radius,
         borderCurve: "continuous",
-        borderWidth: tinted ? 0 : StyleSheet.hairlineWidth,
-        borderColor: palette.border,
-        backgroundColor: tinted ? palette[tone] + alpha.noticeTint : palette.surface,
       }}
     >
-      <Text style={[type.amount, { color: ink }]}>{value}</Text>
-      <Text style={[type.body, { color: ink }]}>{label}</Text>
-      {detail ? <Text style={[type.small, { color: tinted ? ink : palette.textSecondary }]}>{detail}</Text> : null}
+      <Text style={[type.sectionTitle, { color: tinted ? ink : palette.textStrong }]}>{value}</Text>
+      <Text style={[type.small, { color: quiet }]}>{label}</Text>
+      {detail ? <Text style={[type.small, { color: quiet }]}>{detail}</Text> : null}
     </View>
   );
 }
@@ -258,10 +243,10 @@ function ReportsTab({ entries, products }: { entries: readonly Activity[]; produ
   // As Durum counts them, so a figure here is the one on its card: the printed day alone, and nothing for a box with nothing left.
   const expiring = (state: "soon" | "expired") => boxes.filter((box) => box.disposition == null && !isEmpty(box) && expiryState(box.expiresOn, today, box.soonDays ?? SOON_DAYS) === state).length;
   const figures: ReactNode[] = [
-    <Figure key="soon" value={expiring("soon")} label={tr.history.tiles.soon} tone="warning" />,
-    <Figure key="expired" value={expiring("expired")} label={tr.history.tiles.expired} tone="error" />,
-    <Figure key="missing" value={missing.length} label={tr.history.tiles.missing} />,
-    <Figure key="left" value={left.archived + left.disposed + left.lost} label={tr.history.tiles.left} detail={tr.history.leftDetail(left.archived, left.disposed, left.lost)} />,
+    <Count key="soon" value={expiring("soon")} label={tr.history.tiles.soon} tone="warning" />,
+    <Count key="expired" value={expiring("expired")} label={tr.history.tiles.expired} tone="error" />,
+    <Count key="missing" value={missing.length} label={tr.history.tiles.missing} />,
+    <Count key="left" value={left.archived + left.disposed + left.lost} label={tr.history.tiles.left} detail={tr.history.leftDetail(left.archived, left.disposed, left.lost)} />,
   ];
 
   const remainingOf = (product: CabinetProduct) => {
@@ -312,8 +297,7 @@ function ReportsTab({ entries, products }: { entries: readonly Activity[]; produ
       )}
       {medicines.length === 0 ? null : (
         <>
-          <SectionHeader>{tr.history.doctorSection}</SectionHeader>
-          <Body muted style={{ marginBottom: spacing.sm }}>{tr.history.doctorHint}</Body>
+          <SectionHeader description={tr.history.doctorHint}>{tr.history.doctorSection}</SectionHeader>
           <Card rows>
             {medicines.map((product) => {
               const remaining = remainingOf(product);
@@ -332,7 +316,7 @@ function ReportsTab({ entries, products }: { entries: readonly Activity[]; produ
           {chosen.length === 0 ? null : (
             <>
               <Button label={tr.history.share(chosen.length)} icon={Share2} onPress={() => void share()} />
-              <Body muted style={{ marginTop: spacing.sm }}>{tr.history.shareCaption}</Body>
+              <Body muted style={[type.small, { marginTop: spacing.sm }]}>{tr.history.shareCaption}</Body>
             </>
           )}
         </>

@@ -1,19 +1,18 @@
 /**
  * Which of Durum's cards show, and in what order (`docs/TASKS.md` F1.26):
- * each moves a place at a time and hides with its own switch, saved as it
+ * each is dragged by its grip and hides with its own switch, saved as it
  * changes. Pushed from Durum's header.
  */
 
 import { useEffect, useState } from "react";
 import { View } from "react-native";
-import ArrowDown from "lucide-react-native/icons/arrow-down";
-import ArrowUp from "lucide-react-native/icons/arrow-up";
 
 import { tr } from "../i18n/tr";
-import { Body, Card, IconButton, ListRow, Screen, Toggle } from "../ui/components";
+import { Body, Card, Divider, ListRow, Screen, Toggle } from "../ui/components";
 import { appError } from "../kit/ui/dialog";
-import { layoutFrom, moveCard, readCardLayout, saveCardLayout, type CardLayout, type StatusCard } from "../ui/status-cards";
-import { spacing } from "../ui/theme";
+import { DraggableList, ReorderGrip } from "../kit/ui/drag-list";
+import { layoutFrom, readCardLayout, saveCardLayout, type CardLayout, type StatusCard } from "../ui/status-cards";
+import { spacing, type } from "../ui/theme";
 
 /** Each card by the title it has on Durum. */
 const NAMES: Record<StatusCard, string> = {
@@ -29,37 +28,42 @@ const NAMES: Record<StatusCard, string> = {
   recent: tr.status.recentSection,
 };
 
+const keyOf = (card: StatusCard) => card;
+
 export default function StatusCards() {
   const [layout, setLayout] = useState<CardLayout | null>(null);
+  const [dragging, setDragging] = useState(false);
   useEffect(() => void readCardLayout().then(setLayout, () => setLayout(layoutFrom(null))), []);
   if (!layout) return <Screen back="/" title={tr.statusCards.title} />;
 
   const change = (next: CardLayout) => {
     setLayout(next);
-    saveCardLayout(next).catch(() => appError(tr.errors.saveFailed));
+    return saveCardLayout(next);
   };
-  const shown = (card: StatusCard) => !layout.hidden.includes(card);
+  const show = (card: StatusCard, on: boolean) =>
+    void change({ ...layout, hidden: on ? layout.hidden.filter((each) => each !== card) : [...layout.hidden, card] }).catch(() => appError(tr.errors.saveFailed));
   return (
-    <Screen back="/" title={tr.statusCards.title}>
-      <Body muted style={{ marginBottom: spacing.md }}>{tr.statusCards.hint}</Body>
+    <Screen back="/" title={tr.statusCards.title} scrollEnabled={!dragging}>
+      <Body muted style={[type.small, { marginBottom: spacing.md }]}>{tr.statusCards.hint}</Body>
       <Card rows>
-        {layout.order.map((card, at) => (
-          <ListRow
-            key={card}
-            title={NAMES[card]}
-            right={
-              <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs }}>
-                <IconButton icon={ArrowUp} label={tr.statusCards.up(NAMES[card])} disabled={at === 0} onPress={() => change({ ...layout, order: moveCard(layout.order, card, -1) })} />
-                <IconButton icon={ArrowDown} label={tr.statusCards.down(NAMES[card])} disabled={at === layout.order.length - 1} onPress={() => change({ ...layout, order: moveCard(layout.order, card, 1) })} />
-                <Toggle
-                  label={tr.statusCards.show(NAMES[card])}
-                  value={shown(card)}
-                  onValueChange={(show) => change({ ...layout, hidden: show ? layout.hidden.filter((each) => each !== card) : [...layout.hidden, card] })}
-                />
-              </View>
-            }
-          />
-        ))}
+        <DraggableList
+          items={layout.order}
+          keyOf={keyOf}
+          gap={0}
+          // The list says a failed write itself.
+          onReorder={(order) => change({ ...layout, order: order as StatusCard[] })}
+          onDragging={setDragging}
+          renderRow={(card, handle, position) => (
+            <View>
+              <ListRow
+                leading={<ReorderGrip handle={handle} label={tr.statusCards.reorder(NAMES[card])} position={position + 1} count={layout.order.length} />}
+                title={NAMES[card]}
+                right={<Toggle label={tr.statusCards.show(NAMES[card])} value={!layout.hidden.includes(card)} onValueChange={(on) => show(card, on)} />}
+              />
+              {position < layout.order.length - 1 ? <Divider flush /> : null}
+            </View>
+          )}
+        />
       </Card>
     </Screen>
   );

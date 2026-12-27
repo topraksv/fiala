@@ -23,7 +23,7 @@ import Trash from "lucide-react-native/icons/trash";
 import Unlink from "lucide-react-native/icons/unlink";
 
 import { addNamed } from "../../data/cabinet";
-import { archiveDocuments, chosenFor, deleteDocuments, editDocument, linkDocument, movableBy, moveDocument, readersOf, type CabinetDocument, type DocumentFields } from "../../data/documents";
+import { chosenFor, deleteDocuments, editDocument, linkDocument, movableBy, moveDocument, readersOf, type CabinetDocument, type DocumentFields } from "../../data/documents";
 import { useCabinet, useDocuments, useHouseholds, usePeople } from "../../data/hooks";
 import { undoRows } from "../../kit/db/mutations";
 import { formatDay, matchesSearch, parseDay } from "../../domain/boxes";
@@ -32,15 +32,16 @@ import { tr } from "../../i18n/tr";
 import { openingTab, shareDocument, showPdf } from "../../services/document-file";
 import { fetchDocumentFile } from "../../sync/documents";
 import { bytesOf } from "../../kit/sync/photos";
-import { Body, Button, Card, IconButton, ListRow, Missing, Screen, SectionHeader, TextField } from "../../ui/components";
+import { Body, Button, Card, IconButton, ListRow, Missing, Screen, SearchField, SectionHeader } from "../../ui/components";
 import { appConfirm, appError, appPrompt } from "../../kit/ui/dialog";
-import { documentTitle, KINDS, LeafletSections, Tiles } from "../../ui/documents";
+import { archiveDocument, documentTitle, KINDS, LeafletSections, Tiles } from "../../ui/documents";
 import { NamedChoices, ViewOnly } from "../../ui/named-choices";
 import { navigateBack } from "../../kit/ui/navigation";
 import { RefusedFile } from "../../kit/ui/photo-field";
 import { PhotoViewer } from "../../kit/ui/photo-viewer";
 import { Press } from "../../kit/ui/press";
-import { photoPreview, radius, spacing, useTheme } from "../../ui/theme";
+import { Chips } from "../../kit/ui/tiles";
+import { photoPreview, radius, spacing, type, useTheme } from "../../ui/theme";
 import { showUndo } from "../../kit/ui/undo";
 
 /** A PDF's leaflet sections, or none. The reader and its inflater are loaded on the tap, out of every other page's bytes. */
@@ -79,18 +80,11 @@ export default function DocumentScreen() {
   const editable = writes(document.cabinetId) && chosenFor(document, me);
   const title = documentTitle(document);
 
-  const archive = () =>
-    attempt(async () => {
-      const written = await archiveDocuments([document.id], !document.archived);
-      if (!document.archived) showUndo(tr.documents.archived, () => undoRows(written));
-    });
-
   const remove = async () => {
-    if (!(await appConfirm(tr.documents.deleteTitle, tr.documents.deleteBody, tr.documents.delete))) return;
     try {
       const written = await deleteDocuments([document.id]);
       navigateBack(router, "/documents");
-      if (written) showUndo(tr.documents.deleted, () => undoRows(written));
+      if (written) showUndo(tr.documents.deleted, () => undoRows(written), "success", { text: tr.documents.deletedDetail });
     } catch {
       await appError(tr.errors.deleteFailed);
     }
@@ -99,7 +93,7 @@ export default function DocumentScreen() {
   return (
     <Screen back="/documents" title={title} actions={editable ? <IconButton icon={Trash} label={tr.documents.delete} tone="danger" onPress={() => void remove()} /> : undefined}>
       <ViewOnly cabinetId={document.cabinetId} />
-      {document.archived ? <Body muted style={{ marginBottom: spacing.md }}>{tr.documents.inArchive}</Body> : null}
+      {document.archived ? <Body muted style={[type.small, { marginBottom: spacing.md }]}>{tr.documents.inArchive}</Body> : null}
       <FileCard document={document} title={title} />
       <Details document={document} editable={editable} />
       <Links document={document} editable={editable} />
@@ -111,7 +105,7 @@ export default function DocumentScreen() {
               label={document.archived ? tr.documents.unarchive : tr.documents.archive}
               icon={document.archived ? ArchiveRestore : Archive}
               variant="secondary"
-              onPress={() => void archive()}
+              onPress={() => void archiveDocument(document)}
             />
           </View>
         </>
@@ -161,7 +155,7 @@ function Details({ document, editable }: { document: CabinetDocument; editable: 
   return (
     <>
       <SectionHeader>{tr.documents.kindSection}</SectionHeader>
-      <Tiles label={tr.documents.kindSection} options={KINDS} chosen={document.kind} onChoose={(kind) => void attempt(() => editDocument(document.id, { kind }))} />
+      <Chips label={tr.documents.kindSection} options={KINDS} chosen={document.kind} onChoose={(kind) => void attempt(() => editDocument(document.id, { kind }))} />
       <SectionHeader>{tr.product.detailsSection}</SectionHeader>
       <Card rows>
         {details.map(([label, value, onPress]) => (
@@ -238,30 +232,32 @@ function FileCard({ document, title }: { document: CabinetDocument; title: strin
   const web = Platform.OS === "web";
 
   return (
-    <View style={{ gap: spacing.sm, marginBottom: spacing.md }}>
+    <>
       <RefusedFile id={fileId} />
-      {shown ? (
-        <Press accessibilityRole="button" accessibilityLabel={tr.common.withDetail(tr.documents.open, title)} onPress={() => setEnlarged(true)}>
-          <Image
-            source={{ uri: `data:image/jpeg;base64,${shown}` }}
-            accessible={false}
-            resizeMode="contain"
-            style={{ width: "100%", height: photoPreview.height, borderRadius: radius.md, backgroundColor: palette.surfaceAlt }}
-          />
-        </Press>
-      ) : fileType === "pdf" ? (
-        <Card rows>
-          <ListRow icon={FileText} title={tr.documents.pdfOf(tr.documents.size(document.byteSize ?? 0))} />
-        </Card>
-      ) : null}
+      <Card>
+        <View style={{ gap: spacing.sm }}>
+          {shown ? (
+            <Press accessibilityRole="button" accessibilityLabel={tr.common.withDetail(tr.documents.open, title)} onPress={() => setEnlarged(true)}>
+              <Image
+                source={{ uri: `data:image/jpeg;base64,${shown}` }}
+                accessible={false}
+                resizeMode="contain"
+                style={{ width: "100%", height: photoPreview.height, borderRadius: radius.md, backgroundColor: palette.surfaceAlt }}
+              />
+            </Press>
+          ) : fileType === "pdf" ? (
+            <ListRow icon={FileText} title={tr.documents.pdfOf(tr.documents.size(document.byteSize ?? 0))} />
+          ) : null}
+          <Button label={tr.documents.open} icon={ExternalLink} onPress={() => void open()} />
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+            <Button label={web ? tr.documents.download : tr.documents.share} icon={web ? Download : Share} variant="secondary" onPress={() => void share()} />
+            {fileType === "pdf" ? <Button label={tr.documents.readLeaflet} icon={BookOpen} variant="secondary" onPress={() => void readLeaflet().catch(() => appError(tr.documents.fileFailed))} /> : null}
+          </View>
+        </View>
+      </Card>
       {enlarged && shown ? <PhotoViewer uri={`data:image/jpeg;base64,${shown}`} label={title} onClose={() => setEnlarged(false)} /> : null}
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-        <Button label={tr.documents.open} icon={ExternalLink} onPress={() => void open()} />
-        <Button label={web ? tr.documents.download : tr.documents.share} icon={web ? Download : Share} variant="secondary" onPress={() => void share()} />
-        {fileType === "pdf" ? <Button label={tr.documents.readLeaflet} icon={BookOpen} variant="secondary" onPress={() => void readLeaflet().catch(() => appError(tr.documents.fileFailed))} /> : null}
-      </View>
       {leaflet?.id === fileId ? <LeafletSections leaflet={leaflet.read} /> : null}
-    </View>
+    </>
   );
 }
 
@@ -317,7 +313,7 @@ function Links({ document, editable }: { document: CabinetDocument; editable: bo
       ) : null}
       {editable && linking ? (
         <>
-          <TextField accessibilityLabel={tr.documents.linkSearch} value={query} onChangeText={setQuery} examples={tr.cabinet.searchExamples} autoCapitalize="none" autoCorrect={false} maxLength={80} style={{ marginBottom: spacing.sm }} />
+          <SearchField accessibilityLabel={tr.documents.linkSearch} value={query} onChangeText={setQuery} examples={tr.cabinet.searchExamples} autoCapitalize="none" autoCorrect={false} maxLength={80} />
           <Card rows>
             {offers.flatMap((product) => [
               <ListRow
@@ -368,8 +364,8 @@ function SeenBy({ document, others, ownerId, ownerName, me }: { document: Cabine
   return (
     <>
       <SectionHeader>{tr.documents.seenBySection}</SectionHeader>
-      {document.readers ? <Body muted style={{ marginBottom: spacing.sm }}>{tr.documents.shownTo(shown.join(", "), owner)}</Body> : null}
-      <Body muted style={{ marginBottom: spacing.md }}>{tr.documents.onlyAdder}</Body>
+      {document.readers ? <Body muted style={[type.small, { marginBottom: spacing.sm }]}>{tr.documents.shownTo(shown.join(", "), owner)}</Body> : null}
+      <Body muted style={[type.small, { marginBottom: spacing.md }]}>{tr.documents.onlyAdder}</Body>
     </>
   );
 }
@@ -441,7 +437,7 @@ function Placement({ document }: { document: CabinetDocument }) {
       <Tiles label={tr.documents.seenBySection} options={options} chosen={audience} onChoose={(next) => void choose(next)} />
       {audience === "chosen" ? (
         <>
-          <Body muted style={{ marginBottom: spacing.sm }}>{hint}</Body>
+          <Body muted style={[type.small, { marginBottom: spacing.sm }]}>{hint}</Body>
           <Card rows>
             {choosable.map((member) => (
               <ListRow

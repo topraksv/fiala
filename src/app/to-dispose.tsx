@@ -5,6 +5,7 @@
  * Sıfır Atık guide's, in three lines and a link to it (F7.9).
  */
 
+import { View } from "react-native";
 import ExternalLink from "lucide-react-native/icons/external-link";
 import PackageCheck from "lucide-react-native/icons/package-check";
 import PackageX from "lucide-react-native/icons/package-x";
@@ -14,10 +15,10 @@ import { useHouseholds, useShownCabinet } from "../data/hooks";
 import { SOON_DAYS, expiryState, formatDay, isEmpty, localDay } from "../domain/boxes";
 import { undoRows } from "../kit/db/mutations";
 import { tr } from "../i18n/tr";
-import { Body, Button, Card, EmptyState, IconButton, ListRow, ReadFailed, Screen, SectionHeader } from "../ui/components";
+import { Body, Button, Card, EmptyState, FinishCard, ListRow, ReadFailed, Screen, SectionHeader } from "../ui/components";
 import { appError } from "../kit/ui/dialog";
 import { openLink } from "../ui/guide";
-import { spacing, useTheme } from "../ui/theme";
+import { density, spacing, type, useTheme } from "../ui/theme";
 import { showUndo } from "../kit/ui/undo";
 
 type Held = { product: CabinetProduct; box: CabinetBox };
@@ -76,19 +77,19 @@ export default function ToDispose() {
         <EmptyState icon={PackageCheck} title={tr.toDispose.emptyTitle} hint={tr.toDispose.emptyHint} />
       ) : (
         <>
-          <Body muted style={{ marginBottom: spacing.md }}>{tr.toDispose.hint}</Body>
-          <Card rows>
+          <Body muted style={[type.small, { marginBottom: spacing.md }]}>{tr.toDispose.hint}</Body>
+          <View style={{ gap: density.list.rowGap, marginBottom: spacing.md }}>
             {expired.map((held) => (
-              <ListRow
+              <FinishCard
                 key={held.box.id}
                 icon={PackageX}
                 iconColor={palette.error}
                 title={nameOf(held)}
                 subtitle={tr.cabinet.expires(formatDay(held.box.expiresOn!))}
-                right={theirs.includes(held) ? <IconButton icon={PackageCheck} label={tr.toDispose.done(nameOf(held))} onPress={() => void dispose([held])} /> : undefined}
+                finish={theirs.includes(held) ? { icon: PackageCheck, label: tr.toDispose.done(nameOf(held)), run: () => void dispose([held]) } : undefined}
               />
             ))}
-          </Card>
+          </View>
           {theirs.length > 0 ? <Button label={tr.toDispose.all} variant="secondary" onPress={() => void dispose(theirs)} /> : null}
         </>
       )}

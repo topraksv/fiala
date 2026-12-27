@@ -13,12 +13,14 @@ import { useHouseholds } from "../data/hooks";
 import { tr } from "../i18n/tr";
 import { followReminderTaps, remindersAvailable, replanReminders } from "../kit/services/reminders";
 import { useAppLock, useNavigationAcrossLock } from "../kit/ui/app-lock";
+import { GestureRoot } from "../kit/ui/row-swipe";
 import { Button, EmptyState } from "../ui/components";
 
 export { useNavigationAcrossLock };
 
+/** Rows are swiped, and Durum's cards dragged into order. */
 export function RootFrame({ children }: { children: ReactNode }) {
-  return children;
+  return <GestureRoot>{children}</GestureRoot>;
 }
 
 /** The app lock (`docs/TASKS.md` F1.30). */

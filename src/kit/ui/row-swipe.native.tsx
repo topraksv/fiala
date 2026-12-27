@@ -21,7 +21,7 @@ import { scheduleOnRN } from "react-native-worklets";
 
 import { iconSize, iconStroke, motion, radius, rowSwipe, spacing, useTheme } from "../../ui/theme";
 import { selectionTap } from "./haptics";
-import { SwipeSides, type RowAction } from "./record-row";
+import { SwipeSides, type RowAction } from "./rows";
 import type { RowSwipeProps } from "./row-swipe";
 
 /** Gesture-handler reads touches only under this root; mounted once, above the router. */

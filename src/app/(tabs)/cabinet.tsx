@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
-import { View } from "react-native";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { Text, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import BriefcaseMedical from "lucide-react-native/icons/briefcase-medical";
 import Archive from "lucide-react-native/icons/archive";
@@ -19,18 +19,19 @@ import { deleteBoxes, editBoxes, type CabinetBox, type CabinetProduct, type Hous
 import { useDocuments, useHouseholds, useLocations, usePeople, useShownCabinet, useTags } from "../../data/hooks";
 import { BOX_VIEWS, SOON_DAYS, boxExpiry, expiryState, formatAmount, formatDay, inView, lastOpenDay, localDay, matchesSearch, sortProducts, type BoxView } from "../../domain/boxes";
 import { tr } from "../../i18n/tr";
-import { Body, Button, Card, ChoiceTile, CompactCard, EmptyState, IconButton, ListRow, ReadFailed, rowsOf, useTileColumns, Screen, SearchField } from "../../ui/components";
+import { Body, Button, Card, CompactCard, EmptyState, IconButton, ListRow, ReadFailed, Screen, SearchField } from "../../ui/components";
 import { Chips } from "../../kit/ui/tiles";
 import { productPill } from "../../ui/expiry-pill";
 import { undoRows } from "../../kit/db/mutations";
 import { takeCabinetFilter } from "../../ui/cabinet-link";
 import { appError } from "../../kit/ui/dialog";
-import { radioGroupKeys } from "../../kit/ui/keys";
+import { RowMotion } from "../../kit/ui/layout-motion";
+import { RowSwipe } from "../../kit/ui/row-swipe";
 import { useSelection } from "../../kit/ui/selection";
 import { kv } from "../../kit/services/kv";
 import { StockBar } from "../../ui/stock-bar";
 import { showUndo } from "../../kit/ui/undo";
-import { controlSize, spacing, useTheme } from "../../ui/theme";
+import { spacing, type, useTheme } from "../../ui/theme";
 
 type Sort = keyof typeof tr.cabinet.sorts;
 const SORTS = Object.keys(tr.cabinet.sorts) as Sort[];
@@ -38,7 +39,7 @@ const SORTS = Object.keys(tr.cabinet.sorts) as Sort[];
 /** This device's choice of the short list: a view, not the cabinet's data. */
 const COMPACT_KEY = "cabinet_compact";
 
-/** The tag filter's tiles for starred products and those a document is linked to; a tag's id is a uuid, so these name none. */
+/** The tag filter's chips for starred products and those a document is linked to; a tag's id is a uuid, so these name none. */
 const STARRED = "starred";
 const LINKED = "linked";
 
@@ -73,7 +74,6 @@ function visible(products: readonly CabinetProduct[], { query, sort, view, perso
 
 /** Dolabım: the boxes at home, grouped under their product, soonest to expire first. */
 export default function Cabinet() {
-  const columns = useTileColumns(3);
   const router = useRouter();
   const { palette } = useTheme();
   const cabinet = useShownCabinet();
@@ -90,7 +90,7 @@ export default function Cabinet() {
   const [filed, setFiled] = useState<string | null>(null);
   const [view, setView] = useState<BoxView>("home");
   const [compact, setCompact] = useState(false);
-  // Sorting and the filters fold under one button, so the boxes start near the top; its label counts what is chosen.
+  // Sorting and the filters fold under one button, so the boxes start near the top; it counts what is chosen.
   const [sifting, setSifting] = useState(false);
   // A Durum card's list: its filter alone, nothing left over from the last look.
   useFocusEffect(
@@ -137,7 +137,7 @@ export default function Cabinet() {
   const anyStarred = cabinet.data.some((product) => product.starred);
   // A product only on the to-buy list has nothing to show here.
   const holding = cabinet.data.some((product) => product.boxes.length > 0);
-  // Each tile before the tags only while it would find something.
+  // Each chip before the tags only while it would find something.
   const first = [...(anyStarred ? [{ id: STARRED, name: tr.cabinet.starred }] : []), ...(linked.size > 0 ? [{ id: LINKED, name: tr.documents.linked }] : [])];
   const tag = [...first, ...tags].some((each) => each.id === filed) ? filed : null;
   const chosenCount = [sort !== "expiry", view !== "home", person, place, tag].filter(Boolean).length;
@@ -154,8 +154,7 @@ export default function Cabinet() {
   const chosenIds = () => selection.chosen.map((box) => box.id);
 
   // Both leave the boxes' rows to the undo bar: the selection ends as they go.
-  const archive = async () => {
-    const ids = chosenIds();
+  const archive = async (ids: readonly string[]) => {
     selection.clear();
     try {
       const written = await editBoxes(ids, { disposition: "archived" });
@@ -164,8 +163,7 @@ export default function Cabinet() {
       await appError(tr.errors.saveFailed);
     }
   };
-  const remove = async () => {
-    const ids = chosenIds();
+  const remove = async (ids: readonly string[]) => {
     selection.clear();
     try {
       const written = await deleteBoxes(ids);
@@ -180,8 +178,8 @@ export default function Cabinet() {
         actions: (
           <View style={{ flexDirection: "row", gap: spacing.xs }}>
             <IconButton icon={FolderInput} label={tr.selection.edit} onPress={() => router.push({ pathname: "/boxes", params: { ids: chosenIds().join(",") } })} />
-            <IconButton icon={Archive} label={tr.selection.archive} onPress={() => void archive()} />
-            <IconButton icon={Trash} label={tr.selection.delete} tone="danger" onPress={() => void remove()} />
+            <IconButton icon={Archive} label={tr.selection.archive} onPress={() => void archive(chosenIds())} />
+            <IconButton icon={Trash} label={tr.selection.delete} tone="danger" onPress={() => void remove(chosenIds())} />
             <IconButton icon={X} label={tr.selection.cancel} onPress={selection.clear} />
           </View>
         ),
@@ -241,69 +239,64 @@ export default function Cabinet() {
           />
           <ViewChips options={chips} chosen={view} onChoose={setView} />
           {sifting ? (
-            <>
-              <View role="radiogroup" {...radioGroupKeys()} accessibilityLabel={tr.cabinet.sortBy} style={{ gap: spacing.sm, marginBottom: spacing.md }}>
-                {rowsOf(SORTS, columns).map((row, at) => (
-                  <View key={at} style={{ flexDirection: "row", gap: spacing.sm }}>
-                    {row.map((value) => (
-                      <ChoiceTile key={value} label={tr.cabinet.sorts[value]} selected={sort === value} minHeight={controlSize.minimumTarget} onPress={() => setSort(value)} />
-                    ))}
-                  </View>
-                ))}
-              </View>
-              <View role="radiogroup" {...radioGroupKeys()} accessibilityLabel={tr.cabinet.viewBy} style={{ gap: spacing.sm, marginBottom: spacing.md }}>
-                {rowsOf(BOX_VIEWS, columns).map((row, at) => (
-                  <View key={at} style={{ flexDirection: "row", gap: spacing.sm }}>
-                    {row.map((value) => (
-                      <ChoiceTile key={value} label={tr.cabinet.views[value]} selected={view === value} minHeight={controlSize.minimumTarget} onPress={() => setView(value)} />
-                    ))}
-                  </View>
-                ))}
-              </View>
+            <Card>
+              <Sift label={tr.cabinet.sortBy} options={SORTS.map((id) => ({ id, name: tr.cabinet.sorts[id] }))} chosen={sort} onChoose={setSort} />
+              <Sift label={tr.cabinet.viewBy} options={BOX_VIEWS.map((id) => ({ id, name: tr.cabinet.views[id] }))} chosen={view} onChoose={setView} />
               <Filter table="people" named={people} chosen={person} onChoose={setWhose} />
               <Filter table="locations" named={locations} chosen={place} onChoose={setWhere} />
               <Filter table="tags" named={tags} first={first} chosen={tag} onChoose={setFiled} />
-            </>
+            </Card>
           ) : null}
           {pair}
           {shown.length === 0 ? <Body muted>{query.trim() ? tr.cabinet.noMatch(query.trim()) : tr.cabinet.noFiltered}</Body> : null}
           {shown.map((product) => (
-            <Card key={product.id} rows>
-              <ListRow
-                icon={Pill}
-                iconColor={warning(product.boxes)}
-                pill={productPill(product.boxes, today)}
-                title={tr.common.joined(product.name, product.strength ?? undefined)}
-                subtitle={tr.common.joined(
-                  // Whose cabinet, once there are two to tell apart.
-                  open ? (product.cabinetId === open.id ? open.name : tr.households.private) : undefined,
-                  tr.cabinet.boxes(product.boxes.length),
-                  // The short list keeps a product's soonest day, which its first box carries; the pill says how near it is.
-                  compact && product.boxes[0]?.expiresOn ? tr.cabinet.expires(formatDay(product.boxes[0].expiresOn)) : undefined,
-                  ...new Set(product.boxes.map((box) => nameOf(people, box.personId))),
-                  product.activeSubstance ?? undefined,
-                )}
-                chevron
-                onPress={() => router.push({ pathname: "/product/[id]", params: { id: product.id } })}
-              />
-              {compact ? null : product.boxes.map((box) => {
-                const choosable = writes(box.cabinetId);
-                return (
-                  <ListRow
-                    key={box.id}
-                    icon={Package}
-                    iconColor={warning([box])}
-                    title={box.expiresOn ? tr.common.joined(tr.cabinet.expires(formatDay(box.expiresOn)), tr.cabinet.expiryStates[expiryState(box.expiresOn, today, box.soonDays ?? SOON_DAYS)]) : tr.cabinet.noExpiry}
-                    subtitle={subtitle(box)}
-                    footer={box.disposition ? undefined : <StockBar box={box} />}
-                    chevron
-                    onPress={() => (selection.active && choosable ? selection.toggle(box.id) : router.push({ pathname: "/box/[id]", params: { id: box.id } }))}
-                    onLongPress={choosable ? () => selection.begin(box.id) : undefined}
-                    selected={selection.active && choosable ? selection.has(box.id) : undefined}
-                  />
-                );
-              })}
-            </Card>
+            <RowMotion key={product.id}>
+              <Card rows>
+                <ListRow
+                  icon={Pill}
+                  iconColor={warning(product.boxes)}
+                  pill={productPill(product.boxes, today)}
+                  title={tr.common.joined(product.name, product.strength ?? undefined)}
+                  subtitle={tr.common.joined(
+                    // Whose cabinet, once there are two to tell apart.
+                    open ? (product.cabinetId === open.id ? open.name : tr.households.private) : undefined,
+                    tr.cabinet.boxes(product.boxes.length),
+                    // The short list keeps a product's soonest day, which its first box carries; the pill says how near it is.
+                    compact && product.boxes[0]?.expiresOn ? tr.cabinet.expires(formatDay(product.boxes[0].expiresOn)) : undefined,
+                    ...new Set(product.boxes.map((box) => nameOf(people, box.personId))),
+                    product.activeSubstance ?? undefined,
+                  )}
+                  chevron
+                  onPress={() => router.push({ pathname: "/product/[id]", params: { id: product.id } })}
+                />
+                {compact ? null : product.boxes.map((box) => {
+                  const choosable = writes(box.cabinetId);
+                  // A swipe is one box's; while several are being chosen it is held still.
+                  const swipes = choosable && !selection.active;
+                  return (
+                    <RowMotion key={box.id}>
+                      <RowSwipe
+                        // One already out of the cabinet keeps the way it left.
+                        right={swipes && box.disposition == null ? { icon: Archive, tone: "secondary", label: tr.selection.archive, run: () => void archive([box.id]) } : undefined}
+                        left={swipes ? { icon: Trash, tone: "destructive", label: tr.selection.delete, run: () => void remove([box.id]) } : undefined}
+                      >
+                        <ListRow
+                          icon={Package}
+                          iconColor={warning([box])}
+                          title={box.expiresOn ? tr.common.joined(tr.cabinet.expires(formatDay(box.expiresOn)), tr.cabinet.expiryStates[expiryState(box.expiresOn, today, box.soonDays ?? SOON_DAYS)]) : tr.cabinet.noExpiry}
+                          subtitle={subtitle(box)}
+                          footer={box.disposition ? undefined : <StockBar box={box} />}
+                          chevron
+                          onPress={() => (selection.active && choosable ? selection.toggle(box.id) : router.push({ pathname: "/box/[id]", params: { id: box.id } }))}
+                          onLongPress={choosable ? () => selection.begin(box.id) : undefined}
+                          selected={selection.active && choosable ? selection.has(box.id) : undefined}
+                        />
+                      </RowSwipe>
+                    </RowMotion>
+                  );
+                })}
+              </Card>
+            </RowMotion>
           ))}
         </>
       )}
@@ -317,9 +310,9 @@ function ViewChips({ options, chosen, onChoose }: { options: readonly { id: BoxV
   return shown.length > 1 ? <Chips label={tr.cabinet.viewBy} options={shown} chosen={chosen} onChoose={onChoose} /> : null;
 }
 
-/** Sorting and the filters fold under this header button; its label counts what is chosen, and it says whether they are open. */
+/** Sorting and the filters fold under this header button; it counts what is chosen, and it says whether they are open. */
 function SiftButton({ chosen, open, onPress }: { chosen: number; open: boolean; onPress: () => void }) {
-  return <IconButton icon={SlidersHorizontal} label={chosen > 0 ? tr.cabinet.siftChosen(chosen) : tr.cabinet.sift} tone={chosen > 0 ? "primary" : "default"} expanded={open} onPress={onPress} />;
+  return <IconButton icon={SlidersHorizontal} text={chosen > 0 ? String(chosen) : undefined} label={chosen > 0 ? tr.cabinet.siftChosen(chosen) : tr.cabinet.sift} tone={chosen > 0 ? "primary" : "default"} expanded={open} onPress={onPress} />;
 }
 
 /** The household shown beside the person's own boxes and the way to another (F2.4), and the documents: two small cards, not two full rows. */
@@ -333,7 +326,21 @@ function Shelves({ household, documents }: { household: Household | null; docume
   );
 }
 
-/** Whose boxes, where, or which kind: "everyone" first, each name a tile, and the way to edit the names. Absent until there is a tile to choose. */
+/** One question of the sift panel: its name, a control beside it, and its answers. */
+function Sift<T extends string | null>({ label, action, options, chosen, onChoose }: { label: string; action?: ReactNode; options: readonly { id: T; name: string }[]; chosen: T; onChoose: (id: T) => void }) {
+  const { palette } = useTheme();
+  return (
+    <>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm }}>
+        <Text style={[type.label, { color: palette.textSecondary }]}>{label}</Text>
+        {action}
+      </View>
+      <Chips label={label} options={options} chosen={chosen} onChoose={onChoose} />
+    </>
+  );
+}
+
+/** Whose boxes, where, or which kind: "everyone" first, then each name, and the way to edit the names. Absent until there is a name to choose. */
 function Filter({
   table,
   named,
@@ -343,29 +350,20 @@ function Filter({
 }: {
   table: NamedTable;
   named: readonly Named[];
-  /** Tiles before the names, that no name edit reaches. */
+  /** Chips before the names, that no name edit reaches. */
   first?: readonly Pick<Named, "id" | "name">[];
   chosen: string | null;
   onChoose: (id: string | null) => void;
 }) {
-  const columns = useTileColumns(3);
   const router = useRouter();
   if (named.length + first.length === 0) return null;
-  const options: { id: string | null; name: string }[] = [{ id: null, name: tr.cabinet.everyone[table] }, ...first, ...named];
   return (
-    <View style={{ marginBottom: spacing.sm }}>
-      <View role="radiogroup" {...radioGroupKeys()} accessibilityLabel={tr.names.title[table]} style={{ gap: spacing.sm }}>
-        {rowsOf(options, columns).map((row, at) => (
-          <View key={at} style={{ flexDirection: "row", gap: spacing.sm }}>
-            {row.map((option) => (
-              <ChoiceTile key={option.id ?? "all"} label={option.name} selected={chosen === option.id} minHeight={controlSize.minimumTarget} onPress={() => onChoose(option.id)} />
-            ))}
-          </View>
-        ))}
-      </View>
-      <View style={{ alignItems: "flex-start" }}>
-        <Button label={tr.cabinet.editNames[table]} variant="ghost" size="sm" onPress={() => router.push({ pathname: "/names/[table]", params: { table } })} />
-      </View>
-    </View>
+    <Sift
+      label={tr.names.title[table]}
+      action={<Button label={tr.cabinet.editNames[table]} variant="ghost" size="sm" onPress={() => router.push({ pathname: "/names/[table]", params: { table } })} />}
+      options={[{ id: null, name: tr.cabinet.everyone[table] }, ...first, ...named]}
+      chosen={chosen}
+      onChoose={onChoose}
+    />
   );
 }

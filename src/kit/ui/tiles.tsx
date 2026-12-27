@@ -45,11 +45,12 @@ export function Chips<T extends string | number | null>({
           <Press
             key={String(option.id)}
             {...radioChoice({ label: tr.common.withDetail(option.name, option.count == null ? "" : String(option.count)), hint: disabled ? option.hint : undefined, selected, disabled, onPress: () => onChoose(option.id) })}
-            style={{ minHeight: chip.height, justifyContent: "center" }}
+            style={{ minHeight: chip.height, maxWidth: "100%", justifyContent: "center" }}
           >
             {(state) => (
               <View {...FOCUS_BOX} style={chipPill(palette, state, selected, disabled)}>
-                <Text style={[type.button, { color }]}>{option.name}</Text>
+                {/* A typed name may be longer than the row: the pill keeps one line, and the whole name is what a screen reader hears. */}
+                <Text numberOfLines={1} style={[type.button, { color, flexShrink: 1 }]}>{option.name}</Text>
                 {option.count == null ? null : <Text style={[type.button, { color, fontWeight: weight.regular }]}>{option.count}</Text>}
               </View>
             )}

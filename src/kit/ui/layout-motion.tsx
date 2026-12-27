@@ -4,11 +4,12 @@
  * `keyboard-safe.tsx` draws too. The browser's own animations move `transform` and `opacity` alone, off the main
  * thread. A panel still changes without motion here; the `.native` file moves both.
  */
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Animated, View, type ViewInstance } from "react-native";
 
 import { drag, motion, rowBirth } from "../../ui/theme";
 import { isReducedMotion, springTo } from "./motion";
+import { justUsed, type Birthplace } from "./row-birth";
 
 interface Place {
   top: number;
@@ -107,23 +108,16 @@ function join(row: HTMLElement): () => void {
   };
 }
 
-/** The controls whose list has been drawn: a row that mounts with its screen is not born from one, a row that comes later is. */
-const drawn = new WeakSet<object>();
-
 /**
  * A row of a list: the others glide into the gap it leaves or out of its way, and it fades as it goes.
  *
- * `bornFrom` is the control that adds rows. Every row of the list takes it, and one that arrives once the list has
- * been drawn grows into its place from that control's centre. The first row of an empty list has nothing drawn
- * before it and is simply there.
+ * `bornFrom` is the control that adds rows. Every row of the list takes it, and one that comes of its press
+ * (`bornHere`) grows into its place from that control's centre.
  */
-export function RowMotion({ children, bornFrom }: { children: ReactNode; bornFrom?: RefObject<ViewInstance | null> }) {
+export function RowMotion({ children, bornFrom }: { children: ReactNode; bornFrom?: Birthplace }) {
   const row = useRef<ViewInstance>(null);
-  const [control] = useState(() => (bornFrom && drawn.has(bornFrom) ? bornFrom : null));
+  const [control] = useState(() => (bornFrom && justUsed(bornFrom) ? bornFrom : null));
   useLayoutEffect(() => join(row.current as unknown as HTMLElement), []);
-  useEffect(() => {
-    if (bornFrom) drawn.add(bornFrom);
-  }, [bornFrom]);
   return (
     <View ref={row} style={control ? { zIndex: drag.layer } : undefined}>
       {control ? <Born from={control}>{children}</Born> : children}
@@ -131,7 +125,7 @@ export function RowMotion({ children, bornFrom }: { children: ReactNode; bornFro
   );
 }
 
-function Born({ from, children }: { from: RefObject<ViewInstance | null>; children: ReactNode }) {
+function Born({ from, children }: { from: Birthplace; children: ReactNode }) {
   const row = useRef<ViewInstance>(null);
   const [grown] = useState(() => new Animated.Value(0));
   const [away] = useState(() => new Animated.ValueXY());

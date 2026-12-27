@@ -50,13 +50,3 @@ export async function readCardLayout(): Promise<CardLayout> {
 export function saveCardLayout(layout: CardLayout): Promise<void> {
   return kv.set(CARDS_KEY, JSON.stringify(layout));
 }
-
-/** The order with `card` one place earlier or later; at either end it stays. */
-export function moveCard(order: readonly StatusCard[], card: StatusCard, by: -1 | 1): StatusCard[] {
-  const from = order.indexOf(card);
-  const to = from + by;
-  if (to < 0 || to >= order.length) return [...order];
-  const next = [...order];
-  [next[from], next[to]] = [next[to]!, next[from]!];
-  return next;
-}
