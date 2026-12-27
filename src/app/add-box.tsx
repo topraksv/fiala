@@ -282,6 +282,8 @@ export default function AddBoxScreen() {
         await addPackage(cabinetId, product(), box, amount);
         showNotice(tr.addBox.saved(name));
         leave(next);
+        // Still busy as the page leaves: pressed again, it would add the box twice.
+        if (!next) return;
       }
     } catch {
       setFailure(tr.addBox.failed);
@@ -364,8 +366,10 @@ export default function AddBoxScreen() {
 
       {alreadyThere ? <Notice tone="warning" text={tr.addBox.duplicate} /> : null}
       {failure ? <Notice tone="error" text={failure} /> : null}
-      <View style={{ alignItems: "flex-start", gap: spacing.sm }}>
-        <Button label={tr.legal.open} variant="ghost" size="sm" onPress={() => router.push("/privacy")} />
+      <View style={{ gap: spacing.sm }}>
+        <View style={{ alignItems: "flex-start" }}>
+          <Button label={tr.legal.open} variant="ghost" size="sm" onPress={() => router.push("/privacy")} />
+        </View>
         <Button label={tr.addBox.save} icon={Save} loading={busy} disabled={busy} onPress={() => void save(false)} />
         <Button label={tr.addBox.saveAndNext} variant="secondary" disabled={busy} onPress={() => void save(true)} />
       </View>

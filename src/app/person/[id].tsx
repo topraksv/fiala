@@ -84,8 +84,10 @@ export default function PersonScreen() {
   const remove = async () => {
     try {
       const written = await deleteRows("people", [person.id]);
+      // A second tap finds them gone, and must not go back once more.
+      if (!written) return;
       navigateBack(router, "/names/people");
-      if (written) showUndo(tr.common.deleted(person.name), () => undoRows(written), "success", { text: tr.names.removed.people });
+      showUndo(tr.common.deleted(person.name), () => undoRows(written), "success", { text: tr.names.removed.people });
     } catch {
       await appError(tr.errors.deleteFailed);
     }

@@ -5,10 +5,9 @@
  */
 
 import { useEffect, useState } from "react";
-import { View } from "react-native";
 
 import { tr } from "../i18n/tr";
-import { Body, Card, Divider, ListRow, Screen, Toggle } from "../ui/components";
+import { Body, Card, ListRow, Screen, Toggle } from "../ui/components";
 import { appError } from "../kit/ui/dialog";
 import { DraggableList, ReorderGrip } from "../kit/ui/drag-list";
 import { layoutFrom, readCardLayout, saveCardLayout, type CardLayout, type StatusCard } from "../ui/status-cards";
@@ -54,14 +53,11 @@ export default function StatusCards() {
           onReorder={(order) => change({ ...layout, order: order as StatusCard[] })}
           onDragging={setDragging}
           renderRow={(card, handle, position) => (
-            <View>
-              <ListRow
-                leading={<ReorderGrip handle={handle} label={tr.statusCards.reorder(NAMES[card])} position={position + 1} count={layout.order.length} />}
-                title={NAMES[card]}
-                right={<Toggle label={tr.statusCards.show(NAMES[card])} value={!layout.hidden.includes(card)} onValueChange={(on) => show(card, on)} />}
-              />
-              {position < layout.order.length - 1 ? <Divider flush /> : null}
-            </View>
+            <ListRow
+              leading={<ReorderGrip handle={handle} label={tr.statusCards.reorder(NAMES[card])} position={position + 1} count={layout.order.length} />}
+              title={NAMES[card]}
+              right={<Toggle label={tr.statusCards.show(NAMES[card])} value={!layout.hidden.includes(card)} onValueChange={(on) => show(card, on)} />}
+            />
           )}
         />
       </Card>

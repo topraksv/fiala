@@ -3,7 +3,7 @@
  * Apart from `components.tsx`, which re-exports it, so the screen frame and the controls change separately.
  */
 
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { Animated, Easing, Platform, type PressableStateCallbackType, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import { useReducedMotion, useSpringTo } from "./motion";
 import { alpha, borderWidth, buttonWork, checkMark, chip, circle, controlSize, disabledPrimary, field as fieldSize, iconSize, iconStroke, maxFontScale, motion, offset, type Palette, pillButton, progressBar, radius, spacing, themeShadow, toggleSize, type, useTheme, weight } from "../../ui/theme";
@@ -487,6 +487,15 @@ export function Button({
   );
 }
 
+function iconFill(palette: Palette, { adds, tinted, inBar }: { adds: boolean; tinted: boolean; inBar: boolean }): string | undefined {
+  if (adds) return palette.primary;
+  if (tinted) return palette.primarySoft;
+  return inBar ? undefined : palette.surfaceAlt;
+}
+
+/** Set by the pane a page's controls share: an `IconButton` in it draws neither a fill nor an edge of its own. */
+export const InBar = createContext(false);
+
 /**
  * The pressable box is the 44-point minimum, the chip
  * painted inside it the compact one. Its label is required, because an icon
@@ -519,8 +528,10 @@ export function IconButton({
   expanded?: boolean;
 }) {
   const { palette } = useTheme();
+  const inBar = useContext(InBar);
   // The button that adds what the field beside it holds is that row's main one, and filled.
   const adds = field && tone === "primary";
+  const fill = iconFill(palette, { adds: adds && !disabled, tinted: on || (tone === "primary" && !inBar), inBar });
   // Red reads 3:1 on this fill, enough for the icon and not for words: those stay in the text's own ink.
   const color = disabled
     ? palette.textMuted
@@ -549,10 +560,10 @@ export function IconButton({
             flexDirection: "row",
             gap: spacing.xs,
             borderRadius: field ? fieldSize.radius : radius.full,
-            ...interactionSurface(palette, state, { base: adds && !disabled ? palette.primary : tone === "primary" || on ? palette.primarySoft : palette.surfaceAlt, enabled: !disabled }),
+            ...interactionSurface(palette, state, { base: fill, enabled: !disabled }),
             alignItems: "center",
             justifyContent: "center",
-            borderWidth: StyleSheet.hairlineWidth,
+            borderWidth: inBar ? 0 : StyleSheet.hairlineWidth,
             borderColor: palette.controlBorder,
           }}
         >

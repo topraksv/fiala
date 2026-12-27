@@ -1,7 +1,6 @@
 /**
- * Whose a box is, or where it is kept: the cabinet's names as tiles, with
- * "Atanmamış" first, and a way to add a name without leaving the screen. A
- * person's tile carries their mark, so their boxes are told apart at a glance.
+ * Whose a box is, or where it is kept: the cabinet's names as pills, with
+ * "Atanmamış" first, and a way to add a name without leaving the screen.
  * Which cabinet a new box goes to comes before them, since the names are that cabinet's.
  */
 
@@ -17,9 +16,10 @@ import { giveHealthConsent, hasHealthConsent, readSettings } from "../data/setti
 import { PERSON_COLORS, type PACKAGE_DISPOSITIONS } from "../parts/schema";
 import { formatAmount, formatDay } from "../domain/boxes";
 import { tr } from "../i18n/tr";
-import { Body, Button, Card, ChoiceTile, SectionHeader, rowsOf, useTileColumns } from "./components";
+import { Body, Button, Card, ChoiceTile, SectionHeader } from "./components";
 import { appConfirm, appError, appPrompt } from "../kit/ui/dialog";
 import { radioGroupKeys } from "../kit/ui/keys";
+import { Chips } from "../kit/ui/tiles";
 import { circle, controlSize, personColors, personMark, spacing, type, useTheme, weight } from "./theme";
 
 /** The colour of a person given none: the one their id falls on, so it is the same on every device. */
@@ -118,15 +118,13 @@ export function NamedChoices({
 }: {
   table: "people" | "locations";
   title?: string;
-  /** People with their mark; places as names alone. */
   named: readonly (Named | Person)[];
-  /** Absent while boxes that differ are chosen together: no tile is theirs. */
+  /** Absent while boxes that differ are chosen together: no name is theirs. */
   chosen?: string | null;
   onChoose: (id: string | null) => void;
   /** Writes the name typed; the screen chooses it, since what choosing writes is the screen's. */
   onAdd: (name: string) => Promise<unknown>;
 }) {
-  const columns = useTileColumns(2);
   const person = table === "people";
   const heading = title ?? (person ? tr.addBox.whoseSection : tr.addBox.whereSection);
   const add = async () => {
@@ -149,26 +147,9 @@ export function NamedChoices({
     <>
       <SectionHeader>{heading}</SectionHeader>
       <Card>
-        <View role="radiogroup" {...radioGroupKeys()} accessibilityLabel={heading} style={{ gap: spacing.sm, marginBottom: spacing.sm }}>
-          {rowsOf(options, columns).map((row, at) => (
-            <View key={at} style={{ flexDirection: "row", gap: spacing.sm }}>
-              {row.map((option) => (
-                <ChoiceTile
-                  key={option.id ?? "none"}
-                  label={option.name}
-                  selected={chosen === option.id}
-                  minHeight={controlSize.minimumTarget}
-                  layout={person ? "row" : "stack"}
-                  onPress={() => onChoose(option.id)}
-                >
-                  {"color" in option ? <PersonMark person={option} /> : null}
-                </ChoiceTile>
-              ))}
-            </View>
-          ))}
-        </View>
+        <Chips label={heading} options={options} chosen={chosen} onChoose={onChoose} />
         <View style={{ alignItems: "flex-start" }}>
-          <Button label={person ? tr.addBox.addPerson : tr.addBox.addLocation} icon={person ? UserPlus : MapPinPlus} variant="ghost" size="sm" onPress={() => void add()} />
+          <Button label={person ? tr.addBox.addPerson : tr.addBox.addLocation} icon={person ? UserPlus : MapPinPlus} variant="secondary" size="sm" onPress={() => void add()} />
         </View>
       </Card>
     </>
@@ -184,6 +165,18 @@ export async function askHealthConsent(): Promise<boolean> {
   if (!(await appConfirm(tr.addBox.consentTitle, tr.addBox.consentBody, tr.addBox.consentConfirm))) return false;
   await giveHealthConsent();
   return true;
+}
+
+/**
+ * A change to a box, a document or a medicine: the consent first, since a member let into a household may never have
+ * given it, then the write, whose failure is said rather than leaving the screen as if it took.
+ */
+export async function record(write: () => Promise<unknown>): Promise<void> {
+  try {
+    if (await askHealthConsent()) await write();
+  } catch {
+    await appError(tr.errors.saveFailed);
+  }
 }
 
 /** What each edited field is called in the history. */

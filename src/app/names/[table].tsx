@@ -7,7 +7,7 @@
  * person's own.
  */
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { View, type ViewInstance } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import MapPinPlus from "lucide-react-native/icons/map-pin-plus";
@@ -24,7 +24,7 @@ import { appError, appPrompt } from "../../kit/ui/dialog";
 import { PersonMark } from "../../ui/named-choices";
 import { RowMotion } from "../../kit/ui/layout-motion";
 import { bornHere } from "../../kit/ui/row-birth";
-import { spacing, type } from "../../ui/theme";
+import { motion, spacing, type } from "../../ui/theme";
 import { showUndo } from "../../kit/ui/undo";
 
 const TABLES: readonly NamedTable[] = ["people", "locations", "tags"];
@@ -77,11 +77,17 @@ function Names({ table, cabinetId }: { table: NamedTable; cabinetId: string }) {
     if (name && name !== current) await write(() => renameNamed(table, id, name), tr.errors.saveFailed);
   };
 
-  const remove = (id: string, name: string) =>
-    write(async () => {
+  const [deleting, setDeleting] = useState(false);
+  const remove = (id: string, name: string) => {
+    // The next row slides under the finger as this one goes: a double tap would take it too.
+    if (deleting) return;
+    setDeleting(true);
+    setTimeout(() => setDeleting(false), motion.settle);
+    return write(async () => {
       const written = await deleteRows(table, [id]);
       if (written) showUndo(tr.common.deleted(name), () => undoRows(written), "success", { text: tr.names.removed[table] });
     }, tr.errors.deleteFailed);
+  };
 
   const rows =
     table === "people"

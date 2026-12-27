@@ -387,6 +387,9 @@ async function onLiveBoxes(packageIds: readonly string[], edit: (box: RowSnapsho
 export const deleteBoxes = (packageIds: readonly string[]) =>
   onLiveBoxes(packageIds, async (box) => [{ table: "packages", row: { ...fromDbShape("packages", box), deletedAt: nowIso() } }, ...(await historyGone(String(box.id)))]);
 
+/** How many boxes a write changed: each goes with its history's rows. */
+export const boxesIn = (written: RowsWritten) => written.writes.filter((write) => write.table === "packages").length;
+
 /** The tombstones of a box's live change rows. */
 async function historyGone(packageId: string): Promise<RowWrite[]> {
   const sqlite = await getSqliteAsync();

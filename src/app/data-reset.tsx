@@ -9,7 +9,7 @@ import { useSession } from "../kit/auth/session";
 import { countDataReset, resetData } from "../kit/data/reset";
 import { HELD_HINT, heldScopes, RESET_SCOPES, type ResetScope } from "../parts/reset-parts";
 import { tr } from "../i18n/tr";
-import { Body, Button, Card, Divider, Screen, ToggleRow } from "../ui/components";
+import { Body, Button, Card, Screen, ToggleRow } from "../ui/components";
 import { appError, appPrompt } from "../kit/ui/dialog";
 import { spacing } from "../ui/theme";
 import { showNotice } from "../kit/ui/undo";
@@ -60,18 +60,16 @@ export default function DataResetScreen() {
       <View style={{ gap: spacing.md }}>
         <Body muted>{tr.dataReset.intro}</Body>
         <Card rows>
-          {RESET_SCOPES.map((scope, at) => (
-            <View key={scope}>
-              {at > 0 ? <Divider /> : null}
-              <ToggleRow
-                value={chosen.includes(scope)}
-                onValueChange={(on) => choose(scope, on)}
-                title={tr.dataReset.scope[scope]}
-                subtitle={(held?.includes(scope) && HELD_HINT[scope]) || tr.dataReset.scopeHint[scope]}
-                // Until it is known, a part that may be another's waits.
-                disabled={scope in HELD_HINT && (held === null || held.includes(scope))}
-              />
-            </View>
+          {RESET_SCOPES.map((scope) => (
+            <ToggleRow
+              key={scope}
+              value={chosen.includes(scope)}
+              onValueChange={(on) => choose(scope, on)}
+              title={tr.dataReset.scope[scope]}
+              subtitle={(held?.includes(scope) && HELD_HINT[scope]) || tr.dataReset.scopeHint[scope]}
+              // Until it is known, a part that may be another's waits.
+              disabled={scope in HELD_HINT && (held === null || held.includes(scope))}
+            />
           ))}
         </Card>
         <View accessibilityLiveRegion="polite">{count == null ? null : <Body>{tr.dataReset.count(count)}</Body>}</View>

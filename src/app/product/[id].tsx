@@ -34,7 +34,7 @@ import { Figure } from "../../kit/ui/figure";
 import { RowMotion } from "../../kit/ui/layout-motion";
 import { bornHere } from "../../kit/ui/row-birth";
 import { productPill } from "../../ui/expiry-pill";
-import { ViewOnly } from "../../ui/named-choices";
+import { record, ViewOnly } from "../../ui/named-choices";
 import { PhotoField } from "../../kit/ui/photo-field";
 import { StockBar } from "../../ui/stock-bar";
 import { spacing, type, useTheme } from "../../ui/theme";
@@ -88,13 +88,6 @@ export default function ProductScreen() {
   const editable = writes(product.cabinetId);
   // What only someone who may change the product is given.
   const changing = <T,>(control: T) => (editable ? control : undefined);
-  const attempt = async (write: () => Promise<unknown>) => {
-    try {
-      await write();
-    } catch {
-      await appError(tr.errors.saveFailed);
-    }
-  };
   const change = async (field: Editable | "note", label: string, maxLength: number) => {
     const typed = await appPrompt(label, field === "note" ? tr.product.noteMessage : "", {
       confirmLabel: tr.common.save,
@@ -106,14 +99,14 @@ export default function ProductScreen() {
     });
     // The prompt never confirms an empty name (not clearable); any other field emptied is no longer known.
     if (typed == null) return;
-    await attempt(() => editProduct(product.id, { [field]: typed.trim() || null }));
+    await record(() => editProduct(product.id, { [field]: typed.trim() || null }));
   };
 
   const addTag = async () => {
     const name = (await appPrompt(tr.names.add.tags, tr.names.hint.tags, { confirmLabel: tr.addBox.add, examples: tr.placeholders.tag, maxLength: 80 }))?.trim();
     if (!name) return;
     bornHere(newTag);
-    await attempt(async () => tagProduct(product.id, await addNamed("tags", product.cabinetId, name), true));
+    await record(async () => tagProduct(product.id, await addNamed("tags", product.cabinetId, name), true));
   };
 
   // What is left is what is at home: a box lost, thrown away or archived keeps its record, not its count.
@@ -130,13 +123,13 @@ export default function ProductScreen() {
       title={product.name}
       actions={
         <>
-          {changing(<IconButton icon={Star} label={tr.product.star} on={product.starred} onPress={() => void attempt(() => editProduct(product.id, { starred: !product.starred }))} />)}
+          {changing(<IconButton icon={Star} label={tr.product.star} on={product.starred} onPress={() => void record(() => editProduct(product.id, { starred: !product.starred }))} />)}
           {details}
         </>
       }
     >
       <ViewOnly cabinetId={product.cabinetId} />
-      <Summary boxes={home} wanted={editable ? product.wanted : null} onWanted={(wanted) => void attempt(() => editProduct(product.id, { wanted }))} />
+      <Summary boxes={home} wanted={editable ? product.wanted : null} onWanted={(wanted) => void record(() => editProduct(product.id, { wanted }))} />
 
       {more ? (
         <>
@@ -149,7 +142,7 @@ export default function ProductScreen() {
                     const on = product.tagIds.includes(tag.id);
                     return (
                       <RowMotion key={tag.id} bornFrom={newTag}>
-                        <ListRow icon={Tag} title={tag.name} selected={on} onPress={() => void attempt(() => tagProduct(product.id, tag.id, !on))} />
+                        <ListRow icon={Tag} title={tag.name} selected={on} onPress={() => void record(() => tagProduct(product.id, tag.id, !on))} />
                       </RowMotion>
                     );
                   })}
@@ -163,7 +156,7 @@ export default function ProductScreen() {
             <ReadTags tags={tags.filter((tag) => product.tagIds.includes(tag.id))} />
           )}
 
-          <PhotoField name={product.name} photoId={product.photoId} thumb={product.thumb} onChange={changing((photo: NewPhoto | null) => void attempt(() => setPhoto("products", product.id, photo)))} />
+          <PhotoField name={product.name} photoId={product.photoId} thumb={product.thumb} onChange={changing((photo: NewPhoto | null) => void record(() => setPhoto("products", product.id, photo)))} />
 
           <SectionHeader>{tr.product.detailsSection}</SectionHeader>
           <Card rows>

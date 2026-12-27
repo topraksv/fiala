@@ -31,7 +31,8 @@ export function Chips<T extends string | number | null>({
   label: string;
   /** `hint` says why a `disabled` option is refused, and is heard only then. */
   options: readonly { id: T; name: string; count?: number; disabled?: boolean; hint?: string }[];
-  chosen: T;
+  /** Absent where things that differ are chosen for together: no pill is theirs. */
+  chosen: T | undefined;
   onChoose: (id: T) => void;
 }) {
   const { palette } = useTheme();

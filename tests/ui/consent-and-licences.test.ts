@@ -18,6 +18,9 @@ describe("health consent", () => {
       expect(source.indexOf("await askHealthConsent()"), form).toBeGreaterThan(-1);
       expect(source.indexOf("await askHealthConsent()"), form).toBeLessThan(source.indexOf(write));
     }
+    // A member let into a household changes its records without having added one.
+    expect(read("src/ui/named-choices.tsx")).toMatch(/function record\([^\n]*\n\s*try \{\n\s*if \(await askHealthConsent\(\)\) await write\(\);/);
+    for (const screen of ["box/[id]", "document/[id]", "product/[id]"]) expect(read(`src/app/${screen}.tsx`), screen).toMatch(/await record\(\(?async |await record\(\(\) =>/);
     expect(read("src/ui/named-choices.tsx")).toMatch(/if \(!\(await appConfirm\(tr\.addBox\.consentTitle[^\n]*return false;\n\s*await giveHealthConsent\(\);/);
     expect(tr.legal.purposes.find((purpose) => /sağlık verisi/.test(purpose))).toMatch(/KVKK m\. 6/);
     expect(tr.legal.selfService.join(" ")).toMatch(/rızayı geri almak[\s\S]*Verileri Sıfırla → Dolap/);

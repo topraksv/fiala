@@ -1,9 +1,9 @@
 /** The family's components, the same in every app; an app's own are in `src/ui/components.tsx`, which re-exports these. */
 
-import { type ReactNode, type RefObject, useCallback, useMemo, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useCallback, useContext, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Animated, type NativeScrollEvent, type NativeSyntheticEvent, Platform, RefreshControl, type ScrollViewInstance, type ScrollViewProps, type StyleProp, StyleSheet, Text, useWindowDimensions, View, type ViewStyle } from "react-native";
 import { shouldUseWideGutter, tileColumns } from "./responsive";
-import { circle, contentWidth, type ContentWidth, controlSize, density, dialog, header, iconSize, iconStroke, maxFontScale, navigationInset, offset, pull, radius, sectionMark, spacing, type, useTheme } from "../../ui/theme";
+import { circle, contentWidth, type ContentWidth, controlSize, density, dialog, header, iconSize, iconStroke, maxFontScale, navigationInset, offset, pull, radius, spacing, type, useTheme } from "../../ui/theme";
 import { type Href, useRouter, useScrollToTop, useSegments } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardSafeScrollView, type KeyboardSafeScrollViewProps } from "./keyboard-safe";
@@ -13,7 +13,8 @@ import { tr } from "../../i18n/tr";
 import DatabaseZap from "lucide-react-native/icons/database-zap";
 import { navigateBack } from "./navigation";
 import ChevronLeft from "lucide-react-native/icons/chevron-left";
-import { Button } from "./controls";
+import { Button, InBar } from "./controls";
+import { InCard } from "./rows";
 import { announce, cardEdge, EmptyState, Notice } from "./states";
 import { pane } from "./glass";
 import { useReduceTransparency } from "./glass-state";
@@ -310,7 +311,7 @@ function PageHead({ heading, back, actions }: { heading: ReactNode; back?: Href;
       {back != null ? (
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: spacing.sm }}>
           <BackButton fallback={back} />
-          <View style={{ flexDirection: "row", gap: spacing.sm }}>{actions}</View>
+          <HeaderBar>{actions}</HeaderBar>
         </View>
       ) : null}
       {/* No title yet — a pushed screen before its record has loaded — is
@@ -320,10 +321,22 @@ function PageHead({ heading, back, actions }: { heading: ReactNode; back?: Href;
       {heading != null ? (
         <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm, marginBottom: spacing.lg, minHeight: controlSize.minimumTarget }}>
           {heading}
-          {back == null ? actions : null}
+          {back == null ? <HeaderBar>{actions}</HeaderBar> : null}
         </View>
       ) : null}
     </>
+  );
+}
+
+/** A page's controls as one pane of glass, as wide as they are: a border round each drew six boxes over a title. */
+function HeaderBar({ children }: { children: ReactNode }) {
+  const { scheme } = useTheme();
+  const flat = useReduceTransparency();
+  if (children == null) return null;
+  return (
+    <InBar value={true}>
+      <View style={{ ...pane(scheme, "card", flat), flexDirection: "row", alignItems: "center", borderRadius: radius.full }}>{children}</View>
+    </InBar>
   );
 }
 
@@ -358,7 +371,7 @@ export function Card({ children, rows = false, bleed = false, style, testID }: {
         style,
       ]}
     >
-      {children}
+      <InCard value={rows ? "rows" : "padded"}>{children}</InCard>
     </View>
   );
 }
@@ -372,19 +385,17 @@ export function Divider({ flush = false }: { flush?: boolean }) {
 /**
  * A section owns both sides of itself, because it separates two groups; `flush` drops the gap above, for a header
  * that opens a card rather than follows rows. `trailing` is what the section comes to, on the name's own line.
+ * Over cards its words start where theirs do; the cards are what the eye should meet first, so it is small and quiet.
  */
 export function SectionHeader({ children, description, trailing, flush = false }: { children: ReactNode; description?: string; trailing?: ReactNode; flush?: boolean }) {
   const { palette } = useTheme();
+  const inset = useContext(InCard) ? 0 : density.list.cardPadding;
   const name = (
-    <View style={{ marginTop: flush ? 0 : density.list.sectionGap, marginBottom: description ? offset.tight : spacing.sm, flexDirection: "row", alignItems: "center", gap: spacing.md }}>
-      <View
-        accessible={false}
-        style={{ width: sectionMark.width, height: sectionMark.height, borderRadius: sectionMark.radius, backgroundColor: palette.primary }}
-      />
+    <View style={{ marginTop: flush ? 0 : density.list.sectionGap, marginBottom: description ? offset.tight : spacing.sm, paddingHorizontal: inset, flexDirection: "row", alignItems: "center", gap: spacing.md }}>
       <Text
         accessibilityRole="header"
         aria-level={2}
-        style={[type.sectionTitle, { color: palette.textStrong, flex: 1, minWidth: 0 }]}
+        style={[type.label, { color: palette.textSecondary, flex: 1, minWidth: 0 }]}
       >
         {children}
       </Text>
@@ -395,7 +406,7 @@ export function SectionHeader({ children, description, trailing, flush = false }
   return (
     <View>
       {name}
-      <Text style={[type.small, { color: palette.textSecondary, marginBottom: spacing.sm }]}>{description}</Text>
+      <Text style={[type.small, { color: palette.textSecondary, marginBottom: spacing.sm, paddingHorizontal: inset }]}>{description}</Text>
     </View>
   );
 }
@@ -405,30 +416,28 @@ export function rowsOf<T>(items: readonly T[], columns: number): T[][] {
   return Array.from({ length: Math.ceil(items.length / columns) }, (_, row) => items.slice(row * columns, (row + 1) * columns));
 }
 
-/**
- * The back control. A pushed screen has no native header here, so the
- * control sits in the title row; its chevron is pulled out to the gutter, or
- * the title would start a chevron's padding to the right of every other one.
- */
+/** The back control: a pushed screen has no native header here. */
 function BackButton({ fallback }: { fallback: Href }) {
   const router = useRouter();
-  const { palette } = useTheme();
+  const { palette, scheme } = useTheme();
+  const glass = pane(scheme, "card", useReduceTransparency());
   return (
     <Press
+      round
       accessibilityRole="button"
       accessibilityLabel={tr.common.back}
       onPress={() => navigateBack(router, fallback)}
       style={(state) => ({
         width: controlSize.minimumTarget,
         height: controlSize.minimumTarget,
-        marginLeft: -(controlSize.minimumTarget - iconSize.headerBack) / 2,
         borderRadius: radius.full,
-        ...interactionSurface(palette, state),
+        ...glass,
+        ...interactionSurface(palette, state, { base: glass.backgroundColor as string }),
         alignItems: "center",
         justifyContent: "center",
       })}
     >
-      <ChevronLeft accessible={false} size={iconSize.headerBack} color={palette.accentText} strokeWidth={iconStroke.regular} />
+      <ChevronLeft accessible={false} size={iconSize.headerBack} color={palette.text} strokeWidth={iconStroke.regular} />
     </Press>
   );
 }

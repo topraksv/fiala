@@ -29,7 +29,7 @@ import { appError, appPrompt } from "../../kit/ui/dialog";
 import { LinkedDocuments } from "../../ui/documents";
 import { boxPill } from "../../ui/expiry-pill";
 import { HeroFigure } from "../../kit/ui/figure";
-import { CabinetChoice, changeLines, NamedChoices, useWriter, ViewOnly } from "../../ui/named-choices";
+import { askHealthConsent, CabinetChoice, changeLines, NamedChoices, record, useWriter, ViewOnly } from "../../ui/named-choices";
 import { navigateBack } from "../../kit/ui/navigation";
 import { PhotoField } from "../../kit/ui/photo-field";
 import { spacing, type } from "../../ui/theme";
@@ -85,15 +85,6 @@ export default function BoxScreen() {
   const changing = <T,>(control: T) => (editable ? control : undefined);
   const name = box.nickname ?? product.name;
 
-  // Every write here is one tap; a failure says so rather than leaving the screen as if it took.
-  const attempt = async (write: () => Promise<unknown>) => {
-    try {
-      await write();
-    } catch {
-      await appError(tr.errors.saveFailed);
-    }
-  };
-
   const move = async (kind: "use" | "add" | "count") => {
     const title = kind === "use" ? tr.box.useTitle : kind === "add" ? tr.box.addTitle : tr.box.countTitle;
     const typed = await appPrompt(title, kind === "count" ? tr.box.countMessage(unit) : tr.box.inUnit(unit), {
@@ -106,7 +97,7 @@ export default function BoxScreen() {
     if (typed == null) return;
     const milli = parseAmount(typed);
     if (milli == null || (milli === 0 && kind !== "count")) return void appError(tr.addBox.amountInvalid);
-    await attempt(async () => {
+    await record(async () => {
       if (kind === "use") await takeFrom(box.id, milli);
       else if (kind === "add") await addTo(box.id, milli);
       else await correctTo(box.id, milli);
@@ -130,7 +121,7 @@ export default function BoxScreen() {
     if (typed == null) return;
     const value = typed ? read(typed) : null;
     if (typed && value == null) return void appError(invalid);
-    await attempt(() => editBoxes([box.id], { [field]: value }));
+    await record(() => editBoxes([box.id], { [field]: value }));
   };
 
   const changeDay = (field: "expiresOn" | "openedOn" | "acquiredOn", label: string, placeholder?: string) =>
@@ -140,13 +131,16 @@ export default function BoxScreen() {
     change(field, label, "", { examples, initialValue: box[field] ?? "", multiline: field === "note", maxLength }, (typed) => typed);
 
   const leave = async (disposition: (typeof PACKAGE_DISPOSITIONS)[number] | null) => {
-    await attempt(async () => {
+    try {
       const written = await editBoxes([box.id], { disposition });
       if (disposition && written) showUndo(tr.box.leftNotice(tr.cabinet.dispositions[disposition]), () => undoRows(written));
-    });
+    } catch {
+      await appError(tr.errors.saveFailed);
+    }
   };
 
   const addChoice = async (table: "people" | "locations", name: string) => {
+    if (!(await askHealthConsent())) return;
     const named = await addNamed(table, box.cabinetId, name);
     await editBoxes([box.id], table === "people" ? { personId: named } : { locationId: named });
   };
@@ -154,8 +148,10 @@ export default function BoxScreen() {
   const remove = async () => {
     try {
       const written = await deleteBoxes([box.id]);
+      // A second tap finds it gone, and must not go back once more.
+      if (!written) return;
       navigateBack(router, "/cabinet");
-      if (written) showUndo(tr.box.deleted(product.name), () => undoRows(written), "success", { text: tr.box.deletedDetail });
+      showUndo(tr.box.deleted(product.name), () => undoRows(written), "success", { text: tr.box.deletedDetail });
     } catch {
       await appError(tr.errors.deleteFailed);
     }
@@ -207,7 +203,7 @@ export default function BoxScreen() {
 
       <CheckAsked box={box} editable={editable} />
 
-      <PhotoField name={name} photoId={box.photoId} thumb={box.thumb} onChange={changing((photo: NewPhoto | null) => void attempt(() => setPhoto("packages", box.id, photo)))} />
+      <PhotoField name={name} photoId={box.photoId} thumb={box.thumb} onChange={changing((photo: NewPhoto | null) => void record(() => setPhoto("packages", box.id, photo)))} />
 
       <SectionHeader>{tr.box.detailsSection}</SectionHeader>
       <Card rows>
@@ -218,12 +214,12 @@ export default function BoxScreen() {
 
       {editable ? (
         <>
-          <NamedChoices table="people" named={people.data.filter((person) => person.cabinetId === box.cabinetId)} chosen={box.personId} onChoose={(personId) => void attempt(() => editBoxes([box.id], { personId }))} onAdd={(name) => addChoice("people", name)} />
+          <NamedChoices table="people" named={people.data.filter((person) => person.cabinetId === box.cabinetId)} chosen={box.personId} onChoose={(personId) => void record(() => editBoxes([box.id], { personId }))} onAdd={(name) => addChoice("people", name)} />
           <NamedChoices
             table="locations"
             named={locations.data.filter((place) => place.cabinetId === box.cabinetId)}
             chosen={box.locationId}
-            onChoose={(locationId) => void attempt(() => editBoxes([box.id], { locationId }))}
+            onChoose={(locationId) => void record(() => editBoxes([box.id], { locationId }))}
             onAdd={(name) => addChoice("locations", name)}
           />
           <Placement box={box} />

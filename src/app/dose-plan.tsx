@@ -29,7 +29,7 @@ import { tr } from "../i18n/tr";
 import { readDoseRinging, ringsHere, saveDoseRinging } from "../services/reminder-preferences";
 import { AddPrompt, Button, Card, FieldCard, FieldError, IconButton, ListRow, Missing, Notice, Screen, SectionHeader, TextField, ToggleRow } from "../ui/components";
 import { appError } from "../kit/ui/dialog";
-import { useDirtyExitGuard } from "../kit/ui/dirty-exit";
+import { confirmDiscard, useDirtyExitGuard } from "../kit/ui/dirty-exit";
 import { daysOf, doseAmount, WeekChips } from "../ui/doses";
 import { askHealthConsent, NamedChoices, ViewOnly } from "../ui/named-choices";
 import { navigateBack } from "../kit/ui/navigation";
@@ -263,8 +263,8 @@ function PausePlan({ plan }: { plan: CabinetDosePlan }) {
   return <Button label={plan.paused ? tr.doses.resume : tr.doses.pause} icon={plan.paused ? Play : Pause} variant="secondary" onPress={() => void pause()} />;
 }
 
-/** Deletes at once: the undo brings the plan back whole. */
-function DeletePlan({ plan, onDeleted }: { plan: CabinetDosePlan; onDeleted: () => void }) {
+/** Deletes at once: the undo brings the plan back whole, but not what was typed and never saved, so that is asked about. */
+function DeletePlan({ plan, dirty, onDeleted }: { plan: CabinetDosePlan; dirty: boolean; onDeleted: () => void }) {
   const remove = async () => {
     try {
       const written = await deleteDosePlans([plan.id]);
@@ -274,7 +274,7 @@ function DeletePlan({ plan, onDeleted }: { plan: CabinetDosePlan; onDeleted: () 
       await appError(tr.errors.deleteFailed);
     }
   };
-  return <IconButton icon={Trash} tone="danger" label={tr.doses.delete} onPress={() => void remove()} />;
+  return <IconButton icon={Trash} tone="danger" label={tr.doses.delete} onPress={() => confirmDiscard(dirty, () => void remove())} />;
 }
 
 /**
@@ -304,7 +304,8 @@ function PlanForm({ title, plan, products, productId: given, packageId: givenBox
   const [attempted, setAttempted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  const { allowExit } = useDirtyExitGuard(changed(fields, initial) || productId !== given || changed(choice ?? givenBox, givenBox));
+  const dirty = changed(fields, initial) || productId !== given || changed(choice ?? givenBox, givenBox);
+  const { allowExit } = useDirtyExitGuard(dirty);
   const leave = () => allowExit(() => navigateBack(router, "/doses"));
   const { amountMilli, times, errors } = readFields(fields);
   // Said only once a save is tried.
@@ -322,7 +323,8 @@ function PlanForm({ title, plan, products, productId: given, packageId: givenBox
         if (plan) await editDosePlan(plan.id, written);
         else await addDosePlan({ productId: product.id, ...written });
         showNotice(tr.doses.saved);
-        leave();
+        // Still busy as the page leaves: pressed again, it would write the plan twice.
+        return leave();
       } else setFailure(tr.addBox.consentRequired);
     } catch {
       setFailure(tr.doses.failed);
@@ -335,7 +337,7 @@ function PlanForm({ title, plan, products, productId: given, packageId: givenBox
   );
 
   return (
-    <Screen back="/doses" title={title} width="form" actions={plan ? <DeletePlan plan={plan} onDeleted={leave} /> : null}>
+    <Screen back="/doses" title={title} width="form" actions={plan ? <DeletePlan plan={plan} dirty={dirty} onDeleted={leave} /> : null}>
       {plan ? <RingsHere plan={plan} /> : null}
       <MedicinePick
         fixed={given != null}
@@ -374,8 +376,10 @@ function PlanForm({ title, plan, products, productId: given, packageId: givenBox
       ) : null}
 
       {failure ? <Notice tone="error" text={failure} /> : null}
-      <View style={{ alignItems: "flex-start", gap: spacing.sm }}>
-        <Button label={tr.legal.open} variant="ghost" size="sm" onPress={() => router.push("/privacy")} />
+      <View style={{ gap: spacing.sm }}>
+        <View style={{ alignItems: "flex-start" }}>
+          <Button label={tr.legal.open} variant="ghost" size="sm" onPress={() => router.push("/privacy")} />
+        </View>
         <Button label={tr.doses.save} icon={Save} loading={busy} disabled={busy} onPress={() => void save()} />
         {plan ? <PausePlan plan={plan} /> : null}
       </View>

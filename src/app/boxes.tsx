@@ -6,13 +6,13 @@
 
 import { useLocalSearchParams, useRouter } from "expo-router";
 
-import { addNamed, editBoxes } from "../data/cabinet";
+import { addNamed, boxesIn, editBoxes } from "../data/cabinet";
 import { useCabinet, useLocations, usePeople } from "../data/hooks";
 import { undoRows } from "../kit/db/mutations";
 import { tr } from "../i18n/tr";
 import { Body, Screen } from "../ui/components";
 import { appError } from "../kit/ui/dialog";
-import { NamedChoices } from "../ui/named-choices";
+import { askHealthConsent, NamedChoices } from "../ui/named-choices";
 import { navigateBack } from "../kit/ui/navigation";
 import { spacing, type } from "../ui/theme";
 import { showUndo } from "../kit/ui/undo";
@@ -37,9 +37,10 @@ export default function BoxesScreen() {
 
   const change = async (patch: Patch) => {
     try {
+      if (!(await askHealthConsent())) return;
       const written = await editBoxes(ids, patch);
       navigateBack(router, "/cabinet");
-      if (written) showUndo(tr.selection.moved(written.writes.length), () => undoRows(written));
+      if (written) showUndo(tr.selection.moved(boxesIn(written)), () => undoRows(written));
     } catch {
       await appError(tr.errors.saveFailed);
     }

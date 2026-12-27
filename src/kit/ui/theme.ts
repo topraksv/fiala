@@ -620,8 +620,6 @@ export function navigationMaterial(surface: string, { glass, isWeb, compact = fa
   return surface + (isWeb ? compact ? NAV_GLASS.mobileWebAlpha : NAV_GLASS.webAlpha : NAV_GLASS.nativeAlpha);
 }
 
-export const sectionMark = { width: 3, height: 18, radius: 2 } as const;
-
 /**
  * The switch, drawn the same on every platform, so its geometry is one contract. The thumb is wider than it is
  * tall, crosses `travel` and grows to `held` under a finger.

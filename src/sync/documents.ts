@@ -86,14 +86,19 @@ const swept = new WeakSet<AbortSignal>();
  * On the device, every sync, a file no live row names goes at once when
  * Storage has it — a household left, a document deleted, moved away or no
  * longer shown to this person (migration 25) — and one never sent waits the
- * month, so an undo finds it. Once a sync session, the files no live row
+ * month. One whose document was deleted within the minute stays, so an undo finds it. Once a sync session, the files no live row
  * names leave this person's Storage a month on, as photos do.
  */
 export async function sweepUnnamedDocuments(supabase: SupabaseClient, signal: AbortSignal): Promise<void> {
   const sqlite = await getSqliteAsync();
   // A month, as a photo's: a device may hold the row naming a file unsent. Inside the function, not a module constant, so its mutant is mapped to the test that kills it.
   const before = new Date(Date.now() - 30 * 86_400_000).toISOString();
-  await sqlite.runAsync(`DELETE FROM document_files WHERE id NOT IN (${NAMED}) AND (uploaded_at IS NOT NULL OR created_at < ?)`, [before]);
+  const undoable = new Date(Date.now() - 60_000).toISOString();
+  await sqlite.runAsync(
+    `DELETE FROM document_files WHERE id NOT IN (${NAMED}) AND (uploaded_at IS NOT NULL OR created_at < ?)
+      AND id NOT IN (SELECT file_id FROM documents WHERE deleted_at > ? AND file_id IS NOT NULL)`,
+    [before, undoable],
+  );
   if (swept.has(signal)) return;
   swept.add(signal);
   const { data, error } = await supabase.rpc("unnamed_documents");

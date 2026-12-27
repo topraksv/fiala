@@ -16,6 +16,7 @@ import { EVERY_DAY, timesOf, type DoseStatus } from "../domain/doses";
 import { tr } from "../i18n/tr";
 import { undoRows } from "../kit/db/mutations";
 import { AddPrompt, Button, Card, chipPill, ListRow, radioChoice, rowsOf, SectionHeader, useTileColumns } from "./components";
+import { askHealthConsent } from "./named-choices";
 import { appError } from "../kit/ui/dialog";
 import { FOCUS_BOX } from "../kit/ui/focus-ring";
 import { selectionTap } from "../kit/ui/haptics";
@@ -138,6 +139,7 @@ export function ProductPlans({ productId, editable }: { productId: string; edita
 /** Answer a dose, or take its answer back, saying so with an undo. */
 export async function answerWithUndo(dose: { planId: string; dueOn: string; dueTime: string }, status: DoseStatus | null, writes: Writes): Promise<void> {
   try {
+    if (status && !(await askHealthConsent())) return;
     const written = await answerDose(dose.planId, dose, status, { writes });
     if (written.writes.length > 0) showUndo(status ? tr.doses.answered(tr.doses.states[status]) : tr.doses.cleared, () => undoRows(written));
   } catch {

@@ -261,7 +261,7 @@ function Invite({ household, me }: { household: Household; me: string }) {
       <Card>
         <View role="radiogroup" {...radioGroupKeys()} accessibilityLabel={tr.sharing.inviteRole} style={{ flexDirection: "row", gap: spacing.sm, marginBottom: spacing.md }}>
           {ROLES.map((choice) => (
-            <ChoiceTile key={choice} label={tr.sharing.roles[choice]} selected={role === choice} minHeight={controlSize.minimumTarget} onPress={() => choose(choice)} />
+            <ChoiceTile key={choice} label={tr.sharing.roles[choice]} selected={role === choice} disabled={busy} minHeight={controlSize.minimumTarget} onPress={() => choose(choice)} />
           ))}
         </View>
         {known ? null : (

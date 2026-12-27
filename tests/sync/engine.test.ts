@@ -901,7 +901,7 @@ describe("documents", () => {
 
   it("passes over a file Storage refuses for good, and asks no more until it is retried", async () => {
     cloud.failOn.set("upload ", { message: "Payload too large", status: 413 });
-    const { fileId } = await shared();
+    const { id, fileId } = await shared();
     await on("C", async () => {
       const before = cloud.requests.length;
       expect(await sync()).toBe(true);
@@ -911,6 +911,11 @@ describe("documents", () => {
       await dismissDeadLetter(letter!.id);
       expect((await pendingOutboxCount()) + (await unsentDocumentCount()), "given up, nothing waits, so a freeze may go").toBe(0);
       expect(devices.C.prepare("SELECT 1 AS kept FROM document_files WHERE id = ?").get(fileId), "kept on the device").toEqual({ kept: 1 });
+      // Deleted and taken back, with a sync in between: the one copy is still here.
+      const written = await deleteRows("documents", [id]);
+      expect(await sync()).toBe(true);
+      await undoRows(written!);
+      expect(await fetchDocumentFile(fileId, "pdf"), "found again by an undo").toBe(PDF);
     });
     expect(cloud.documentObjects.has(`${fileId}/file.pdf`)).toBe(false);
   });
@@ -941,6 +946,8 @@ describe("documents", () => {
     for (let at = 1; at < 200; at += 1) cloud.documentObjects.set(`0190d000-0000-7000-8000-${String(at).padStart(12, "0")}/file.pdf`, { ...unnamed });
     for (const object of cloud.documentObjects.values()) object.at -= 31 * 86_400_000;
     devices.C.prepare("INSERT INTO document_files (id, data, created_at) VALUES ('unsent', ?, ?)").run(PDF, new Date(Date.now() - 29 * 86_400_000).toISOString());
+    // Past the minute an undo may still ask for its file.
+    devices.C.prepare("UPDATE documents SET deleted_at = ? WHERE id = ?").run(new Date(Date.now() - 61_000).toISOString(), id);
     const before = cloud.requests.length;
     await on("C", () => sync());
     expect(asked(before, "remove"), "a hundred at a time").toEqual(["remove 100", "remove 100"]);

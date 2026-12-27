@@ -128,7 +128,8 @@ export default function AddDocumentScreen() {
       else if (await sharingAccepted()) {
         await addDocument(cabinetId, document, file, link);
         showNotice(tr.documents.saved);
-        allowExit(() => navigateBack(router, "/documents"));
+        // Still busy as the page leaves: pressed again, it would write the document twice.
+        return allowExit(() => navigateBack(router, "/documents"));
       }
     } catch {
       setFailure(tr.documents.failed);
@@ -203,8 +204,10 @@ export default function AddDocumentScreen() {
       />
 
       {failure ? <Notice tone="error" text={failure} /> : null}
-      <View style={{ alignItems: "flex-start", gap: spacing.sm }}>
-        <Button label={tr.legal.open} variant="ghost" size="sm" onPress={() => router.push("/privacy")} />
+      <View style={{ gap: spacing.sm }}>
+        <View style={{ alignItems: "flex-start" }}>
+          <Button label={tr.legal.open} variant="ghost" size="sm" onPress={() => router.push("/privacy")} />
+        </View>
         <Button label={tr.documents.save} icon={Save} loading={busy} disabled={busy} onPress={() => void save()} />
       </View>
     </Screen>

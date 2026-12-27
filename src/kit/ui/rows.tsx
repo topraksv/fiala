@@ -140,27 +140,7 @@ export function useRowPress(onLongPress: (() => void) | undefined): object {
 /** The web hears a pressed button; a phone has no such state and says selected. */
 const rowSelected = (selected: boolean | undefined) => (Platform.OS === "web" ? { "aria-pressed": selected } : { accessibilityState: { selected } });
 
-/**
- * A mark, a name, one line under it, and what it does at the trailing edge — a chevron to open, a switch, a button.
- * Inside a `rows` card the pressed fill bleeds to the card's sides. Under a pointer the row rises over a wash of
- * the accent, and a row whose value ends it makes room there for a chevron.
- */
-export function ListRow({
-  icon: Icon,
-  iconColor,
-  leading,
-  title,
-  subtitle,
-  pill,
-  value,
-  says,
-  footer,
-  right,
-  chevron = false,
-  onPress,
-  onLongPress,
-  selected,
-}: {
+interface ListRowProps {
   icon?: LucideIcon;
   iconColor?: string;
   /** Drawn where the icon is, for a row whose mark is not an icon: a person's. */
@@ -180,7 +160,45 @@ export function ListRow({
   onLongPress?: () => void;
   /** Defined while a selection is under way: the chevron gives way to the circle that says whether this row is in it. */
   selected?: boolean;
-}) {
+}
+
+/** What a line sits in: a card lends its rows their hairlines, and a header inside one starts at its padding. */
+export const InCard = createContext<"rows" | "padded" | null>(null);
+
+/**
+ * A mark, a name, one line under it, and what it does at the trailing edge — a chevron to open, a switch, a button.
+ * Inside a `rows` card the pressed fill bleeds to the card's sides. Under a pointer the row rises over a wash of
+ * the accent, and a row whose value ends it makes room there for a chevron.
+ */
+export function ListRow(props: ListRowProps) {
+  const { palette } = useTheme();
+  const row = <Row {...props} />;
+  if (useContext(InCard) !== "rows") return row;
+  // Above the row, and out of the card on the first, which clips it: a row that draws nothing leaves no stray line.
+  return (
+    <View>
+      <View style={{ position: "absolute", top: -StyleSheet.hairlineWidth, left: 0, right: 0, height: StyleSheet.hairlineWidth, backgroundColor: palette.border, pointerEvents: "none" }} />
+      {row}
+    </View>
+  );
+}
+
+function Row({
+  icon: Icon,
+  iconColor,
+  leading,
+  title,
+  subtitle,
+  pill,
+  value,
+  says,
+  footer,
+  right,
+  chevron = false,
+  onPress,
+  onLongPress,
+  selected,
+}: ListRowProps) {
   const { palette } = useTheme();
   const press = useRowPress(onLongPress);
   // A row that opens something holds its own control beside it, not inside:
@@ -192,11 +210,17 @@ export function ListRow({
   const end = pill ? <StatusPill {...pill} /> : value;
   // A chevron or a circle at rest already ends the row: nothing arrives there.
   const makesRoom = moves && end != null && !chevron && selected === undefined;
-  const footerInset = Icon ? iconSize.control + spacing.md : leading ? controlSize.compact + spacing.md : 0;
+  const footerInset = Icon || leading ? controlSize.compact + spacing.md : 0;
   const content = (hovered: boolean) => (
     <View style={{ paddingVertical: spacing.md - offset.tight }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
-        {Icon ? <Icon accessible={false} size={iconSize.control} color={iconColor ?? palette.accentText} strokeWidth={iconStroke.regular} /> : leading}
+        {Icon ? (
+          <View accessible={false} style={{ width: controlSize.compact, height: controlSize.compact, borderRadius: radius.md, alignItems: "center", justifyContent: "center", backgroundColor: palette.surfaceAlt }}>
+            <Icon accessible={false} size={iconSize.control} color={iconColor ?? palette.textSecondary} strokeWidth={iconStroke.regular} />
+          </View>
+        ) : (
+          leading
+        )}
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={[type.body, { color: palette.text, fontWeight: weight.medium }]}>{title}</Text>
           {subtitle ? <Text style={[type.small, { color: palette.textSecondary, marginTop: offset.hair }]}>{subtitle}</Text> : null}

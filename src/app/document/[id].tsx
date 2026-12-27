@@ -35,7 +35,7 @@ import { bytesOf } from "../../kit/sync/photos";
 import { Body, Button, Card, IconButton, ListRow, Missing, Screen, SearchField, SectionHeader } from "../../ui/components";
 import { appConfirm, appError, appPrompt } from "../../kit/ui/dialog";
 import { archiveDocument, documentTitle, KINDS, LeafletSections, Tiles } from "../../ui/documents";
-import { NamedChoices, ViewOnly } from "../../ui/named-choices";
+import { askHealthConsent, NamedChoices, record, ViewOnly } from "../../ui/named-choices";
 import { navigateBack } from "../../kit/ui/navigation";
 import { RefusedFile } from "../../kit/ui/photo-field";
 import { PhotoViewer } from "../../kit/ui/photo-viewer";
@@ -55,14 +55,6 @@ async function leafletIn(base64: string): Promise<Leaflet | null> {
 const LINK_OFFERS = 8;
 
 /** Every write here is one tap; a failure says so rather than leaving the page as if it took. */
-async function attempt(write: () => Promise<unknown>) {
-  try {
-    await write();
-  } catch {
-    await appError(tr.errors.saveFailed);
-  }
-}
-
 export default function DocumentScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
@@ -83,8 +75,10 @@ export default function DocumentScreen() {
   const remove = async () => {
     try {
       const written = await deleteDocuments([document.id]);
+      // A second tap finds it gone, and must not go back once more.
+      if (!written) return;
       navigateBack(router, "/documents");
-      if (written) showUndo(tr.documents.deleted, () => undoRows(written), "success", { text: tr.documents.deletedDetail });
+      showUndo(tr.documents.deleted, () => undoRows(written), "success", { text: tr.documents.deletedDetail });
     } catch {
       await appError(tr.errors.deleteFailed);
     }
@@ -124,7 +118,7 @@ function Details({ document, editable }: { document: CabinetDocument; editable: 
     if (typed == null) return;
     const value = field === "issuedOn" && typed ? parseDay(typed) : typed || null;
     if (typed && value == null) return void appError(tr.addBox.dayInvalid);
-    await attempt(() => editDocument(document.id, { [field]: value } as Partial<DocumentFields>));
+    await record(() => editDocument(document.id, { [field]: value } as Partial<DocumentFields>));
   };
 
   const details: [string, string, () => void][] = [
@@ -155,7 +149,7 @@ function Details({ document, editable }: { document: CabinetDocument; editable: 
   return (
     <>
       <SectionHeader>{tr.documents.kindSection}</SectionHeader>
-      <Chips label={tr.documents.kindSection} options={KINDS} chosen={document.kind} onChoose={(kind) => void attempt(() => editDocument(document.id, { kind }))} />
+      <Chips label={tr.documents.kindSection} options={KINDS} chosen={document.kind} onChoose={(kind) => void record(() => editDocument(document.id, { kind }))} />
       <SectionHeader>{tr.product.detailsSection}</SectionHeader>
       <Card rows>
         {details.map(([label, value, onPress]) => (
@@ -167,8 +161,8 @@ function Details({ document, editable }: { document: CabinetDocument; editable: 
         title={tr.documents.whoseSection}
         named={people.filter((person) => person.cabinetId === document.cabinetId)}
         chosen={document.personId}
-        onChoose={(personId) => void attempt(() => editDocument(document.id, { personId }))}
-        onAdd={async (name) => editDocument(document.id, { personId: await addNamed("people", document.cabinetId, name) })}
+        onChoose={(personId) => void record(() => editDocument(document.id, { personId }))}
+        onAdd={async (name) => (await askHealthConsent()) && editDocument(document.id, { personId: await addNamed("people", document.cabinetId, name) })}
       />
     </>
   );
