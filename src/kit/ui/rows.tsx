@@ -162,7 +162,7 @@ interface ListRowProps {
   selected?: boolean;
 }
 
-/** What a line sits in: a card lends its rows their hairlines, and a header inside one starts at its padding. */
+/** What a line sits in: a card lends its rows their hairlines, and a header inside one, or in a sheet, starts at its padding. */
 export const InCard = createContext<"rows" | "padded" | null>(null);
 
 /**

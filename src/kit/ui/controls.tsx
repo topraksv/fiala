@@ -567,7 +567,7 @@ export function IconButton({
             borderColor: palette.controlBorder,
           }}
         >
-          <Icon accessible={false} size={text ? iconSize.compact : iconSize.control} color={color} fill={on ? color : "none"} strokeWidth={iconStroke.regular} />
+          <Icon accessible={false} size={iconSize[text ? (inBar ? "control" : "compact") : inBar ? "tile" : "control"]} color={color} fill={on ? color : "none"} strokeWidth={iconStroke.regular} />
           {text ? (
             <Text maxFontSizeMultiplier={maxFontScale.measuredBox} style={[type.buttonCompact, { color: tone === "danger" && !disabled ? palette.text : color }]}>
               {text}

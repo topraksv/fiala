@@ -40,6 +40,7 @@ import { PanelMotion } from "./layout-motion";
 import { isReducedMotion, springTo, useReducedMotion } from "./motion";
 import { closeRequest, emptyRequestQueue, enqueueRequest, presenterOf, type OpenModal, type RequestQueue } from "./request-queue";
 import { shouldPresentOptionsAsSheet } from "./responsive";
+import { InCard } from "./rows";
 import { pickDetent } from "./sheet-rules";
 import { Body } from "./states";
 import { alertBox, circle, controlSize, dialog, motion, sheet, sheetDrag, spacing, type, useTheme, weight } from "../../ui/theme";
@@ -493,7 +494,7 @@ export function DialogShell({
   const body = (
     <>
       {message ? <Body id={messageId} muted style={alert && ALERT_TEXT}>{message}</Body> : null}
-      {children}
+      <InCard value="padded">{children}</InCard>
     </>
   );
   return (

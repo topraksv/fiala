@@ -15,7 +15,7 @@ import type { LucideIcon } from "lucide-react-native";
 import { readPhoto, type NewPhoto, type PhotoChange } from "../data/photos";
 import { tr } from "../../i18n/tr";
 import { refusedFiles } from "../sync/photos";
-import { Body, IconButton, Notice } from "../../ui/components";
+import { IconButton, Notice, SectionHeader } from "../../ui/components";
 import { appError } from "./dialog";
 import { interactionSurface } from "./interaction";
 import { PhotoViewer } from "./photo-viewer";
@@ -91,41 +91,43 @@ export function PhotoField({
       : [[Camera, tr.photos.camera, "camera"], [ImagePlus, tr.photos.library, "library"]];
   if (!onChange && !shown) return null;
   return (
-    <View style={{ marginTop: spacing.lg, gap: spacing.sm }}>
-      <Body>{title}</Body>
-      <RefusedFile id={photoId} />
-      {shown ? (
-        <View>
-          <Press accessibilityRole="button" accessibilityLabel={tr.common.withDetail(enlargeLabel, tr.photos.of(name))} onPress={() => setEnlarged(true)}>
-            <Image
-              source={{ uri: shown }}
-              accessible={false}
-              resizeMode="contain"
-              style={{ width: "100%", height: photoPreview.height, borderRadius: radius.md, backgroundColor: palette.surfaceAlt }}
-            />
-          </Press>
-          {enlarged ? <PhotoViewer uri={shown} label={tr.photos.of(name)} onClose={() => setEnlarged(false)} /> : null}
-          {/* On the photo's own corners: what is drawn is what they act on. */}
-          {onChange ? (
-            <>
-              <View style={{ position: "absolute", top: spacing.xs, right: spacing.xs }}>
-                <IconButton icon={X} label={tr.photos.remove} onPress={() => onChange(null)} />
-              </View>
-              <View style={{ position: "absolute", bottom: spacing.xs, right: spacing.xs, flexDirection: "row" }}>
-                {sources.map(([icon, label, from]) => (
-                  <IconButton key={from} icon={icon} label={label} onPress={() => void take(from)} />
-                ))}
-              </View>
-            </>
-          ) : null}
-        </View>
-      ) : (
-        <View style={{ flexDirection: "row", gap: spacing.sm }}>
-          {sources.map(([icon, label, from]) => (
-            <Source key={from} icon={icon} label={label} onPress={() => void take(from)} />
-          ))}
-        </View>
-      )}
+    <View>
+      <SectionHeader>{title}</SectionHeader>
+      <View style={{ gap: spacing.sm }}>
+        <RefusedFile id={photoId} />
+        {shown ? (
+          <View>
+            <Press accessibilityRole="button" accessibilityLabel={tr.common.withDetail(enlargeLabel, tr.photos.of(name))} onPress={() => setEnlarged(true)}>
+              <Image
+                source={{ uri: shown }}
+                accessible={false}
+                resizeMode="contain"
+                style={{ width: "100%", height: photoPreview.height, borderRadius: radius.md, backgroundColor: palette.surfaceAlt }}
+              />
+            </Press>
+            {enlarged ? <PhotoViewer uri={shown} label={tr.photos.of(name)} onClose={() => setEnlarged(false)} /> : null}
+            {/* On the photo's own corners: what is drawn is what they act on. */}
+            {onChange ? (
+              <>
+                <View style={{ position: "absolute", top: spacing.xs, right: spacing.xs }}>
+                  <IconButton icon={X} label={tr.photos.remove} onPress={() => onChange(null)} />
+                </View>
+                <View style={{ position: "absolute", bottom: spacing.xs, right: spacing.xs, flexDirection: "row" }}>
+                  {sources.map(([icon, label, from]) => (
+                    <IconButton key={from} icon={icon} label={label} onPress={() => void take(from)} />
+                  ))}
+                </View>
+              </>
+            ) : null}
+          </View>
+        ) : (
+          <View style={{ flexDirection: "row", gap: spacing.sm }}>
+            {sources.map(([icon, label, from]) => (
+              <Source key={from} icon={icon} label={label} onPress={() => void take(from)} />
+            ))}
+          </View>
+        )}
+      </View>
     </View>
   );
 }
