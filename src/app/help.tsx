@@ -11,7 +11,7 @@ import Info from "lucide-react-native/icons/info";
 import { tr } from "../i18n/tr";
 import { Body, Card, PanelHeader, Screen, SectionHeader } from "../ui/components";
 import { OPEN_SOURCE } from "../ui/open-source";
-import { font, spacing, type, useTheme } from "../ui/theme";
+import { spacing, type, useTheme, weight } from "../ui/theme";
 
 export default function Help() {
   const { palette } = useTheme();
@@ -27,7 +27,7 @@ export default function Help() {
       <Card>
         {tr.help.faq.map(([question, answer], at) => (
           <View key={question} style={at > 0 ? { marginTop: spacing.md } : undefined}>
-            <Text accessibilityRole="header" aria-level={3} style={[type.body, { color: palette.textStrong, fontFamily: font.semibold }]}>
+            <Text accessibilityRole="header" aria-level={3} style={[type.body, { color: palette.textStrong, fontWeight: weight.semibold }]}>
               {question}
             </Text>
             <Body muted>{answer}</Body>

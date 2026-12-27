@@ -19,7 +19,8 @@ import { deleteBoxes, editBoxes, type CabinetBox, type CabinetProduct, type Hous
 import { useDocuments, useHouseholds, useLocations, usePeople, useShownCabinet, useTags } from "../../data/hooks";
 import { BOX_VIEWS, SOON_DAYS, boxExpiry, expiryState, formatAmount, formatDay, inView, lastOpenDay, localDay, matchesSearch, sortProducts, type BoxView } from "../../domain/boxes";
 import { tr } from "../../i18n/tr";
-import { Body, Button, Card, Chips, ChoiceTile, CompactCard, EmptyState, IconButton, ListRow, ReadFailed, rowsOf, useTileColumns, Screen, SearchField } from "../../ui/components";
+import { Body, Button, Card, ChoiceTile, CompactCard, EmptyState, IconButton, ListRow, ReadFailed, rowsOf, useTileColumns, Screen, SearchField } from "../../ui/components";
+import { Chips } from "../../kit/ui/tiles";
 import { productPill } from "../../ui/expiry-pill";
 import { undoRows } from "../../kit/db/mutations";
 import { takeCabinetFilter } from "../../ui/cabinet-link";

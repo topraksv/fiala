@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { AccessibilityInfo, Animated, Easing, PanResponder, Platform, type EmitterSubscription, type GestureResponderHandlers } from "react-native";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { AccessibilityInfo, Animated, Easing, Platform, type EmitterSubscription } from "react-native";
 import { motion } from "../../ui/theme";
 
 let reducedMotion = false;
@@ -63,6 +63,12 @@ export function isReducedMotion(): boolean {
   return reducedMotion;
 }
 
+/** A token holds CSS's `cubic-bezier(…)` and `Animated.timing` takes a function: the curve is read from it, never retyped. */
+export function curve(css: string): (t: number) => number {
+  const [x1 = 0, y1 = 0, x2 = 1, y2 = 1] = (css.match(/[\d.]+/g) ?? []).map(Number);
+  return Easing.bezier(x1, y1, x2, y2);
+}
+
 /**
  * The spring every moving part shares, so a gesture's settle and a mount's
  * arrival feel alike. `native: false` is for geometry the native driver cannot
@@ -96,11 +102,26 @@ function updateReduceTransparency(next: boolean) {
   for (const listener of transparencyListeners) listener();
 }
 
+let transparencyQuery: MediaQueryList | null = null;
+
+/**
+ * react-native-web's AccessibilityInfo has no transparency query; the browser's media query answers, and its
+ * `matches` is live, so a first render already reads the truth. `null` on the server and without `matchMedia`.
+ */
+function webTransparency(): MediaQueryList | null {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return null;
+  return (transparencyQuery ??= window.matchMedia("(prefers-reduced-transparency: reduce)"));
+}
+
 function subscribeTransparency(listener: () => void) {
+  if (Platform.OS === "web") {
+    const query = webTransparency();
+    query?.addEventListener("change", listener);
+    return () => query?.removeEventListener("change", listener);
+  }
   transparencyListeners.add(listener);
-  // react-native-web ships no transparency query, and calling it unguarded
-  // throws at first render. The setting is iOS-only; absent means false.
-  if (transparencyListeners.size === 1 && typeof AccessibilityInfo.isReduceTransparencyEnabled === "function") {
+  // Android has no such setting: its query always answers false and it sends no change.
+  if (transparencyListeners.size === 1 && Platform.OS === "ios") {
     void AccessibilityInfo.isReduceTransparencyEnabled().then(updateReduceTransparency).catch(() => {});
     transparencySubscription = AccessibilityInfo.addEventListener("reduceTransparencyChanged", updateReduceTransparency);
   }
@@ -113,49 +134,15 @@ function subscribeTransparency(listener: () => void) {
   };
 }
 
-/** iOS "Reduce Transparency". Android and web blur nothing unasked, so false is correct there. */
-export function useReduceTransparency(): boolean {
-  return useSyncExternalStore(subscribeTransparency, () => reduceTransparency, () => false);
+function systemReduceTransparency(): boolean {
+  return Platform.OS === "web" ? webTransparency()?.matches === true : reduceTransparency;
 }
 
-/** A flick counts even when it barely travelled. */
-const FLICK_VELOCITY = 0.6;
-/** Movement before a drag claims the gesture, so a tap still reaches a control inside. */
-const DRAG_CLAIM = 6;
-
 /**
- * A surface pushed down and away: the undo bar, and a sheet by its handle.
- * Past `distance`, or on a flick, it leaves by `travel` and `onGone` runs; short
- * of it, it springs home. Downward only, since up is where it came from.
+ * What the system asks: iOS "Reduce Transparency", or a browser's `prefers-reduced-transparency`. Android cannot
+ * report it, so it is false there. What a pane obeys is `useReduceTransparency` in `glass-state.ts`, which adds
+ * the person's own switch.
  */
-/** `held`: a surface that asks before it goes (a dirty draft) springs home and asks, rather than leaving off-screen. */
-export function useDragAway(distance: number, travel: number, onGone: () => void, held = false): { dragY: Animated.Value; panHandlers: GestureResponderHandlers } {
-  const [dragY] = useState(() => new Animated.Value(0));
-  // A new responder drops the gesture in flight, so it is rebuilt only when
-  // an argument changes. A drag re-renders nothing, so a caller's inline
-  // `onGone` rebuilds it between gestures, never during one.
-  const { panHandlers } = useMemo(() => {
-    const springHome = () => springTo(dragY, 0).start();
-    return PanResponder.create({
-      // Claimed on touch-down too, or a surface that is itself the responder,
-      // a sheet's, is never asked on the move. A control inside still gets the
-      // press, since the deepest view is asked first; its drag is taken on the move.
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: (_event, gesture) => gesture.dy > DRAG_CLAIM && Math.abs(gesture.dy) > Math.abs(gesture.dx),
-      onPanResponderMove: (_event, gesture) => dragY.setValue(Math.max(0, gesture.dy)),
-      // Held once claimed: the sheet's scroll view asks for a long move.
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderRelease: (_event, gesture) => {
-        if (gesture.dy <= distance && gesture.vy <= FLICK_VELOCITY) return springHome();
-        if (held) {
-          springHome();
-          return onGone();
-        }
-        if (isReducedMotion()) return onGone();
-        Animated.timing(dragY, { toValue: travel, duration: motion.feedback, useNativeDriver: Platform.OS !== "web" }).start(onGone);
-      },
-      onPanResponderTerminate: springHome,
-    });
-  }, [dragY, distance, travel, onGone, held]);
-  return { dragY, panHandlers };
+export function useSystemReduceTransparency(): boolean {
+  return useSyncExternalStore(subscribeTransparency, systemReduceTransparency, () => false);
 }

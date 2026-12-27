@@ -36,7 +36,7 @@ const CATEGORIES: Record<string, { label: string; bg: string; fg: string; mark: 
   performance: { label: "Yavaşlık", bg: "#EDDFC5", fg: "#775624", mark: "⏱️" },
   data: { label: "Yanlış veri", bg: "#F6D5D1", fg: "#8A2A22", mark: "📊" },
   suggestion: { label: "Öneri", bg: "#E2E1C9", fg: "#555937", mark: "💡" },
-  other: { label: "Diğer", bg: "#E7DFD7", fg: "#3A3028", mark: "💬" },
+  other: { label: "Diğer", bg: "#E5E7E8", fg: "#1B1F24", mark: "💬" },
 };
 
 const CORS = {
@@ -157,54 +157,53 @@ Deno.serve(async (request: Request): Promise<Response> => {
   const sentAt = new Intl.DateTimeFormat("tr-TR", {
     dateStyle: "long", timeStyle: "short", timeZone: "Europe/Istanbul",
   }).format(new Date());
-  const font = "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
-  const serif = "'IBM Plex Serif', Georgia, 'Times New Roman', serif";
+  const font = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
   const metaRow = (label: string, value: string) => `
     <tr>
-      <td style="padding:7px 0; font-family:${font}; font-size:13px; color:#6D6157; width:96px; vertical-align:top;">${label}</td>
-      <td style="padding:7px 0; font-family:${font}; font-size:14px; color:#2A211B; vertical-align:top;">${value}</td>
+      <td style="padding:7px 0; font-family:${font}; font-size:13px; color:#3D4550; width:96px; vertical-align:top;">${label}</td>
+      <td style="padding:7px 0; font-family:${font}; font-size:14px; color:#1B1F24; vertical-align:top;">${value}</td>
     </tr>`;
   const reporter = escapeHtml(replyTo ?? user!.id);
 
   const html = `<!DOCTYPE html>
 <html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"></head>
-<body style="margin:0; padding:0; background-color:#F1EDE8;">
-  <div style="display:none; max-height:0; overflow:hidden; font-size:1px; color:#F1EDE8;">${escapeHtml(message.slice(0, 120))}</div>
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#F1EDE8;">
+<body style="margin:0; padding:0; background-color:#EEF0EE;">
+  <div style="display:none; max-height:0; overflow:hidden; font-size:1px; color:#EEF0EE;">${escapeHtml(message.slice(0, 120))}</div>
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#EEF0EE;">
     <tr><td align="center" style="padding:28px 12px;">
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:600px;">
         <tr><td align="center" style="padding:0 0 18px 0;">
           <table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr>
             <td width="36" height="36" valign="middle" style="width:36px; height:36px;"><img src="https://topraksv.github.io/fiala/icons/email-mark.png" width="36" height="36" alt="" style="display:block; width:36px; height:36px; border:0; border-radius:10px;"></td>
-            <td style="padding-left:10px; font-family:${serif}; font-size:20px; font-weight:600; color:#2A211B;">Fiala <span style="font-family:${font}; font-size:13px; font-weight:500; color:#6D6157;">· Geri bildirim</span></td>
+            <td style="padding-left:10px; font-family:${font}; font-size:20px; font-weight:600; color:#1B1F24;">Fiala <span style="font-family:${font}; font-size:13px; font-weight:500; color:#3D4550;">· Geri bildirim</span></td>
           </tr></table>
         </td></tr>
-        <tr><td style="background-color:#FFFDFB; border:1px solid #E7DFD7; border-radius:18px;">
+        <tr><td style="background-color:#FFFFFD; border:1px solid #E5E7E8; border-radius:18px;">
           <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
             <tr><td style="height:6px; line-height:6px; font-size:0; background-color:#A55335; border-radius:18px 18px 0 0;">&nbsp;</td></tr>
             <tr><td style="padding:28px 32px 0 32px;">
               <span style="display:inline-block; padding:6px 12px; border-radius:999px; background-color:${tone.bg}; color:${tone.fg}; font-family:${font}; font-size:13px; font-weight:600;">${tone.mark}&nbsp; ${escapeHtml(tone.label)}</span>
-              <h1 style="margin:16px 0 0 0; font-family:${serif}; font-size:24px; line-height:30px; font-weight:600; color:#2A211B;">Yeni bir geri bildirim geldi</h1>
+              <h1 style="margin:16px 0 0 0; font-family:${font}; font-size:24px; line-height:30px; font-weight:600; color:#1B1F24;">Yeni bir geri bildirim geldi</h1>
             </td></tr>
             <tr><td style="padding:20px 32px 0 32px;">
-              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#F7F3EF; border-left:4px solid #A55335; border-radius:10px;">
-                <tr><td style="padding:18px 20px; font-family:${font}; font-size:16px; line-height:26px; color:#2A211B; white-space:pre-wrap;">${escapeHtml(message)}</td></tr>
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#EEF0EE; border-left:4px solid #A55335; border-radius:10px;">
+                <tr><td style="padding:18px 20px; font-family:${font}; font-size:16px; line-height:26px; color:#1B1F24; white-space:pre-wrap;">${escapeHtml(message)}</td></tr>
               </table>
             </td></tr>
             <tr><td style="padding:22px 32px 0 32px;">
-              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-top:1px solid #E7DFD7;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-top:1px solid #E5E7E8;">
                 ${metaRow("Gönderen", `<a href="mailto:${reporter}" style="color:#A55335; text-decoration:none;">${reporter}</a>${user ? "" : " · giriş yapmadan"}`)}
                 ${metaRow("Tarih", escapeHtml(sentAt))}
                 ${metaRow("Cihaz", `${escapeHtml(platform)} · sürüm ${escapeHtml(appVersion)}`)}
                 ${metaRow("Ekler", attachments.length === 0 ? "Ekran görüntüsü yok" : `📎 ${attachments.length} ekran görüntüsü`)}
               </table>
             </td></tr>
-            <tr><td style="padding:22px 32px 30px 32px; font-family:${font}; font-size:13px; line-height:20px; color:#62564C;">
-              ↩️ Bu maili yanıtladığında cevabın doğrudan <strong style="color:#3A3028;">${reporter}</strong> adresine gider.
+            <tr><td style="padding:22px 32px 30px 32px; font-family:${font}; font-size:13px; line-height:20px; color:#3D4550;">
+              ↩️ Bu maili yanıtladığında cevabın doğrudan <strong style="color:#1B1F24;">${reporter}</strong> adresine gider.
             </td></tr>
           </table>
         </td></tr>
-        <tr><td align="center" style="padding:18px 16px 4px 16px; font-family:${font}; font-size:12px; color:#6D6157;">Fiala uygulamasındaki Geri Bildirim ekranından gönderildi.</td></tr>
+        <tr><td align="center" style="padding:18px 16px 4px 16px; font-family:${font}; font-size:12px; color:#3D4550;">Fiala uygulamasındaki Geri Bildirim ekranından gönderildi.</td></tr>
       </table>
     </td></tr>
   </table>

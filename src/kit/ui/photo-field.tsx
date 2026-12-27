@@ -20,7 +20,7 @@ import { appError } from "./dialog";
 import { interactionSurface } from "./interaction";
 import { PhotoViewer } from "./photo-viewer";
 import { Press } from "./press";
-import { borderWidth, circle, font, iconStroke, photoPreview, radius, spacing, type, useTheme } from "../../ui/theme";
+import { borderWidth, circle, iconStroke, photoPreview, radius, spacing, type, useTheme, weight } from "../../ui/theme";
 
 /** Said on the row of a photo or a document file Storage refused for good (F7.10): it is on this device alone. */
 export function RefusedFile({ id }: { id: string | null | undefined }) {
@@ -164,7 +164,7 @@ export function Source({ icon: Icon, label, onPress }: { icon: LucideIcon; label
       >
         <Icon accessible={false} size={photoPreview.icon} color={palette.accentText} strokeWidth={iconStroke.quiet} />
       </View>
-      <Text style={[type.small, { color: palette.text, fontFamily: font.medium, textAlign: "center" }]}>{label}</Text>
+      <Text style={[type.small, { color: palette.text, fontWeight: weight.medium, textAlign: "center" }]}>{label}</Text>
     </Press>
   );
 }

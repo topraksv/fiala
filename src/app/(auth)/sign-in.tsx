@@ -1,22 +1,18 @@
-import { Fragment, memo, useEffect, useRef, useState, type ReactNode, type Ref } from "react";
-import { StyleSheet, Text, View, useWindowDimensions, type TextInputInstance } from "react-native";
+import { Fragment, memo, useEffect, useRef, useState, type Ref } from "react";
+import { StyleSheet, Text, View, type TextInputInstance } from "react-native";
 import CloudOff from "lucide-react-native/icons/cloud-off";
-import type { LucideIcon } from "lucide-react-native";
 import { useRouter } from "expo-router";
 
 import { isValidNewPassword, useSession } from "../../kit/auth/session";
 import { isEmail } from "../../kit/domain/names";
 import { tr } from "../../i18n/tr";
 import { heldInvite } from "../../sync/sharing";
-import { Body, Button, Card, CODE_FIELD, CODE_LENGTH, EMAIL_FIELD, Notice, Screen, TextField } from "../../ui/components";
+import { Body, Button, Card, CODE_LENGTH, CodeField, EMAIL_FIELD, Notice, Screen, TextField } from "../../ui/components";
 import { appConfirm } from "../../kit/ui/dialog";
-import { interactionSurface } from "../../kit/ui/interaction";
-import { Press } from "../../kit/ui/press";
 import { LegalConsentControl, LegalNoticeSheet } from "../../kit/ui/legal-notice";
 import { BrandMark } from "../../ui/brand";
 import { JOURNEY } from "../../parts/screen-parts";
-import { shouldSplitAuthHero } from "../../kit/ui/responsive";
-import { alpha, authHero, contentWidth, controlSize, font, maxFontScale, radius, spacing, type, useTheme } from "../../ui/theme";
+import { authHero, controlSize, iconSize, iconStroke, maxFontScale, motion, radius, spacing, type, useTheme, weight } from "../../ui/theme";
 
 /** `confirm` and `reset` take the code the e-mail of `signUp` and `forgot` carries. */
 type Mode = "signIn" | "signUp" | "forgot" | "confirm" | "reset";
@@ -36,119 +32,28 @@ const MODE: Record<
 const passwordReady = (kind: "current" | "new" | null, password: string) => (kind === "new" ? isValidNewPassword(password) : kind === null || password !== "");
 const codeReady = (code: string) => new RegExp(`^\\d{${CODE_LENGTH}}$`).test(code);
 
-function JourneyNode({ icon: Icon, label, active = false }: { icon: LucideIcon; label: string; active?: boolean }) {
+/** The app's three steps (`JOURNEY`), the first one lit. Its words are capped: under a tile that does not scale, the largest text size breaks them mid-way. */
+function Journey() {
   const { palette } = useTheme();
-  return (
-    <View style={{ flex: 1, alignItems: "center", minWidth: 0 }}>
-      <View
-        style={{
-          width: authHero.node,
-          height: authHero.node,
-          borderRadius: radius.xl,
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: active ? palette.primary : palette.surfaceAlt,
-          borderWidth: StyleSheet.hairlineWidth,
-          borderColor: active ? palette.primaryStrong : palette.border,
-        }}
-      >
-        <Icon accessible={false} size={authHero.nodeIcon} strokeWidth={authHero.nodeStroke} color={active ? palette.onPrimary : palette.textSecondary} />
-      </View>
-      {/* Capped: beside a disc that does not scale, the largest text size breaks words mid-way. */}
-      <Text
-        maxFontSizeMultiplier={maxFontScale.measuredBox}
-        style={[type.small, { color: active ? palette.accentText : palette.textSecondary, fontFamily: font.semibold, textAlign: "center", marginTop: spacing.xs }]}
-      >
-        {label}
-      </Text>
-    </View>
-  );
-}
-
-/** The picture under the greeting: the app's three steps (`JOURNEY`). */
-function AuthJourneyArtwork({ compact }: { compact: boolean }) {
-  const { palette } = useTheme();
-  const { bigBlob, smallBlob, link, bar } = authHero;
-  const tones = [palette.primary, palette.secondary, palette.tertiary];
-  const joint = <View style={{ flex: link.flex, height: StyleSheet.hairlineWidth, backgroundColor: palette.border, marginTop: link.top }} />;
   return (
     <View
       accessible
       accessibilityRole="image"
       accessibilityLabel={JOURNEY.map((step) => step.label).join(", ")}
-      style={{
-        minHeight: compact ? authHero.art.height : authHero.art.heightWide,
-        borderRadius: radius.lg,
-        backgroundColor: palette.surfaceAlt,
-        borderWidth: StyleSheet.hairlineWidth,
-        borderColor: palette.border + alpha.controlEdge,
-        overflow: "hidden",
-        justifyContent: "center",
-        padding: compact ? spacing.md : spacing.xl,
-      }}
+      style={{ flexDirection: "row", alignItems: "flex-start", gap: spacing.sm, marginTop: spacing.lg }}
     >
-      <View
-        style={{
-          position: "absolute",
-          ...(compact ? bigBlob.compact : bigBlob.wide),
-          borderRadius: radius.full,
-          backgroundColor: palette.primarySoft,
-          opacity: bigBlob.opacity,
-        }}
-      />
-      <View
-        style={{
-          position: "absolute",
-          ...(compact ? smallBlob.compact : smallBlob.wide),
-          borderRadius: radius.full,
-          backgroundColor: palette.secondarySoft,
-          opacity: smallBlob.opacity,
-        }}
-      />
-      <View style={{ flexDirection: "row", alignItems: "flex-start", width: "100%" }}>
-        {JOURNEY.map(({ Icon, label }, at) => (
-          <Fragment key={label}>
-            {at > 0 ? joint : null}
-            <JourneyNode icon={Icon} label={label} active={at === 0} />
-          </Fragment>
-        ))}
-      </View>
-      {compact ? null : (
-        <View style={{ marginTop: spacing.xl, gap: spacing.sm }}>
-          {authHero.bars.map((share, at) => (
-            <View key={share} style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
-              <View style={{ width: bar.dot, height: bar.dot, borderRadius: radius.full, backgroundColor: tones[at] }} />
-              <View style={{ flex: 1, height: bar.height, borderRadius: radius.full, backgroundColor: palette.surfaceStrong + alpha.tileEdge }}>
-                <View style={{ width: `${share * 100}%`, height: bar.height, borderRadius: radius.full, backgroundColor: tones[at] }} />
-              </View>
+      {JOURNEY.map(({ Icon, label }, at) => (
+        <Fragment key={label}>
+          {at > 0 ? <View style={{ flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: palette.controlBorder, marginTop: controlSize.compact / 2 }} /> : null}
+          <View style={{ alignItems: "center", gap: spacing.xs }}>
+            <View style={{ width: controlSize.compact, height: controlSize.compact, borderRadius: radius.md, alignItems: "center", justifyContent: "center", backgroundColor: at === 0 ? palette.primary : palette.surfaceAlt }}>
+              <Icon accessible={false} size={iconSize.control} strokeWidth={iconStroke.regular} color={at === 0 ? palette.onPrimary : palette.textSecondary} />
             </View>
-          ))}
-        </View>
-      )}
+            <Text maxFontSizeMultiplier={maxFontScale.measuredBox} style={[type.small, { color: at === 0 ? palette.text : palette.textSecondary, fontWeight: at === 0 ? weight.semibold : weight.regular }]}>{label}</Text>
+          </View>
+        </Fragment>
+      ))}
     </View>
-  );
-}
-
-/** Inline links rather than stacked ghost buttons, which pushed the form past a phone's fold; each
- *  keeps the 44-point target. */
-function AuthLink({ label, onPress, disabled = false }: { label: string; onPress: () => void; disabled?: boolean }) {
-  const { palette } = useTheme();
-  return (
-    <Press
-      accessibilityRole="button"
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={(state) => ({
-        minHeight: controlSize.minimumTarget,
-        justifyContent: "center",
-        paddingHorizontal: spacing.xs,
-        borderRadius: radius.sm,
-        ...interactionSurface(palette, state, { enabled: !disabled }),
-      })}
-    >
-      <Text style={[type.small, { color: disabled ? palette.textSecondary : palette.accentText, fontFamily: font.semibold }]}>{label}</Text>
-    </Press>
   );
 }
 
@@ -193,48 +98,22 @@ async function attempt(mode: Mode, email: string, password: string, code: string
   return result.status === "confirmation-required" ? { outcome: null, next: "confirm" } : { outcome: null };
 }
 
-/** Greeting beside the form when there is room for both, above it when not. */
-function AuthSplit({ wide, children }: { wide: boolean; children: ReactNode }) {
-  return (
-    <View style={{ flexDirection: wide ? "row" : "column", alignItems: "flex-start", gap: wide ? spacing.xxl : spacing.lg, paddingVertical: wide ? spacing.xl : spacing.lg }}>
-      {children}
-    </View>
-  );
-}
-
-function AuthColumn({ wide, share, children }: { wide: boolean; share: number; children: ReactNode }) {
-  return <View style={{ flex: wide ? share : undefined, alignSelf: wide ? "flex-start" : "stretch", minWidth: 0 }}>{children}</View>;
-}
-
-/** The greeting beside the form, or above it on a phone; memoised, since every keystroke re-renders its parent. */
-const AuthGreeting = memo(function AuthGreeting({ wide, artwork }: { wide: boolean; artwork: boolean }) {
+/** Memoised, since every keystroke re-renders its parent. */
+const Greeting = memo(function Greeting({ journey }: { journey: boolean }) {
   const { palette } = useTheme();
   return (
-    <AuthColumn wide={wide} share={1.08}>
+    <View style={{ paddingTop: spacing.xl, marginBottom: spacing.lg }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md, marginBottom: spacing.sm }}>
-        <BrandMark height={wide ? authHero.markWide : authHero.mark} />
-        <Text
-          accessibilityRole="header"
-          aria-level={1}
-          style={[
-            type.display,
-            {
-              flex: 1,
-              minWidth: 0,
-              color: palette.textStrong,
-              lineHeight: wide ? authHero.titleLineWide : authHero.titleLine,
-              fontSize: wide ? type.display.fontSize : Math.round(type.sectionTitle.fontSize * authHero.titleScale),
-            },
-          ]}
-        >
+        <BrandMark height={authHero.mark} />
+        <Text accessibilityRole="header" aria-level={1} style={[type.display, { flex: 1, minWidth: 0, color: palette.textStrong }]}>
           {tr.auth.welcomeTitle}
         </Text>
       </View>
-      <Body muted style={{ marginBottom: spacing.lg, maxWidth: authHero.bodyMaxWidth, lineHeight: authHero.bodyLine }}>{tr.auth.welcomeBody}</Body>
+      <Body muted>{tr.auth.welcomeBody}</Body>
       {/* Decoration, and the first thing to go when the form grows: a phone
           has to reach the button without scrolling. */}
-      {artwork ? <AuthJourneyArtwork compact={!wide} /> : null}
-    </AuthColumn>
+      {journey ? <Journey /> : null}
+    </View>
   );
 });
 
@@ -242,7 +121,7 @@ function OfflineNote() {
   const { palette } = useTheme();
   return (
     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm, marginTop: spacing.sm }}>
-      <CloudOff accessible={false} size={authHero.noteIcon} color={palette.textSecondary} />
+      <CloudOff accessible={false} size={iconSize.compact} color={palette.textSecondary} />
       <Text style={[type.small, { color: palette.textSecondary, textAlign: "center", flexShrink: 1 }]}>{tr.auth.offlineNote}</Text>
     </View>
   );
@@ -260,52 +139,48 @@ function InviteWaiting() {
 
 /** The address, which is the last field only when a reset code is all that is asked for. */
 function EmailField({ value, onChangeText, last, onSubmit, onNext }: { value: string; onChangeText: (value: string) => void; last: boolean; onSubmit: () => void; onNext: () => void }) {
+  // Said once the field is left: the tick answers while the address is being typed.
+  const [left, setLeft] = useState(false);
+  const leaving = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(leaving.current), []);
   return (
     <TextField
       label={tr.auth.email}
       value={value}
       onChangeText={onChangeText}
       {...EMAIL_FIELD}
+      suggest="email"
+      onFocus={() => {
+        clearTimeout(leaving.current);
+        setLeft(false);
+      }}
+      // Once the press that left it is over: the error's line moves what stands below.
+      onBlur={() => {
+        leaving.current = setTimeout(() => setLeft(true), motion.standard);
+      }}
       returnKeyType={last ? "send" : "next"}
       onSubmitEditing={last ? onSubmit : onNext}
-      // Waits for a plausible attempt rather than the first letter.
-      error={value.trim().length > 3 && !isEmail(value) ? tr.auth.emailInvalid : null}
+      error={left && value.trim() !== "" && !isEmail(value) ? tr.auth.emailInvalid : null}
       style={{ marginBottom: spacing.md }}
     />
   );
 }
 
-/** The e-mail's code: offered above the keyboard where the platform reads it, and sent as soon as it is whole. */
-function CodeField({ value, onChangeText, onSubmit }: { value: string; onChangeText: (value: string) => void; onSubmit: () => void }) {
-  return (
-    <TextField
-      label={tr.auth.code}
-      value={value}
-      onChangeText={(typed) => onChangeText(typed.replace(/\D/g, ""))}
-      {...CODE_FIELD}
-      autoFocus
-      returnKeyType="go"
-      onSubmitEditing={onSubmit}
-      style={{ marginBottom: spacing.md }}
-    />
-  );
-}
-
-/** Sign-up's password is a new one, checked as it is typed; sign-in's is only the one already set. */
-function PasswordField({ ref, creating, value, onChangeText, onSubmit }: { ref: Ref<TextInputInstance>; creating: boolean; value: string; onChangeText: (value: string) => void; onSubmit: () => void }) {
+/** Sign-up's password is a new one, weighed as it is typed; sign-in's is only the one already set. */
+function PasswordField({ ref, label, creating, value, onChangeText, onSubmit }: { ref: Ref<TextInputInstance>; label: string; creating: boolean; value: string; onChangeText: (value: string) => void; onSubmit: () => void }) {
   return (
     <TextField
       ref={ref}
-      label={tr.auth.password}
+      label={label}
       value={value}
       onChangeText={onChangeText}
       secure
+      strength={creating}
       autoCapitalize="none"
       autoComplete={creating ? "new-password" : "current-password"}
       textContentType={creating ? "newPassword" : "password"}
       returnKeyType="go"
       onSubmitEditing={onSubmit}
-      error={creating && value !== "" && !isValidNewPassword(value) ? tr.auth.passwordHint : null}
       style={{ marginBottom: spacing.md }}
     />
   );
@@ -315,10 +190,10 @@ function ModeLinks({ mode, busy, onSwitch, onResend }: { mode: Mode; busy: boole
   const { other, otherMode } = MODE[mode];
   return (
     <View style={{ alignItems: "center", marginTop: spacing.sm }}>
-      {MODE[mode].code ? <AuthLink label={tr.auth.resendCode} onPress={onResend} disabled={busy} /> : null}
+      {MODE[mode].code ? <Button label={tr.auth.resendCode} variant="ghost" size="sm" onPress={onResend} disabled={busy} /> : null}
       {/* The way to an account first: someone new looks for it, someone locked out reads on. */}
-      <AuthLink label={other} onPress={() => onSwitch(otherMode)} disabled={busy} />
-      {mode === "signIn" ? <AuthLink label={tr.auth.forgotPassword} onPress={() => onSwitch("forgot")} disabled={busy} /> : null}
+      <Button label={other} variant="ghost" size="sm" onPress={() => onSwitch(otherMode)} disabled={busy} />
+      {mode === "signIn" ? <Button label={tr.auth.forgotPassword} variant="ghost" size="sm" onPress={() => onSwitch("forgot")} disabled={busy} /> : null}
     </View>
   );
 }
@@ -327,8 +202,6 @@ function ModeLinks({ mode, busy, onSwitch, onResend }: { mode: Mode; busy: boole
  *  Success needs no navigation: the root layout's guard swaps this screen out. */
 export default function SignInScreen() {
   const { palette } = useTheme();
-  const { width } = useWindowDimensions();
-  const wide = shouldSplitAuthHero(Math.min(width - 2 * spacing.xxl, contentWidth.form));
   const [mode, setMode] = useState<Mode>("signIn");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -359,6 +232,8 @@ export default function SignInScreen() {
     working.current = false;
     setBusy(false);
     setOutcome(answered.outcome);
+    // A wrong code is of no more use, and a new one typed or pasted after it would be cut back to it.
+    if (answered.outcome?.text === tr.auth.errCode) setCode("");
     if (answered.next) {
       setMode(answered.next);
       setCode("");
@@ -366,11 +241,13 @@ export default function SignInScreen() {
       if (answered.next === "reset") setPassword("");
     }
   };
-  /** A whole code goes at once where it is all that is asked: the step after autofill is the app's. */
+  /** A whole code goes at once where it is all that is asked, and else hands over to the password: the step after autofill is the app's. */
   const typeCode = (typed: string) => {
     setCode(typed);
     if (outcome?.tone === "error") setOutcome(null);
-    if (mode === "confirm" && codeReady(typed)) void submit(typed);
+    if (!codeReady(typed)) return;
+    if (mode === "confirm") void submit(typed);
+    else passwordRef.current?.focus();
   };
   const resend = async () => {
     if (working.current) return;
@@ -380,7 +257,8 @@ export default function SignInScreen() {
     const error = await (mode === "confirm" ? resendSignUpCode : requestPasswordReset)(email.trim()).catch(() => tr.auth.errGeneric);
     working.current = false;
     setBusy(false);
-    setCode("");
+    // Refused, no new code left: the one already mailed is still the one to type.
+    if (!error) setCode("");
     setOutcome(error ? { tone: "error", text: error } : { tone: "success", text: tr.auth.codeResent });
   };
   const press = () => {
@@ -407,40 +285,35 @@ export default function SignInScreen() {
   };
 
   return (
-    <Screen width="form">
+    <Screen width="focus">
       {/* Top-aligned, not centred: centring re-laid the column on every change
           in the card's height, and the mark drifted with each mode. */}
-      <AuthSplit wide={wide}>
-        <AuthGreeting wide={wide} artwork={wide || mode === "signIn"} />
-        {/* One skeleton for every mode, so switching does not redraw a card of each size. */}
-        <AuthColumn wide={wide} share={0.92}>
-          <InviteWaiting />
-          <Card>
-            <Text accessibilityRole="header" aria-level={2} style={[type.heading, { color: palette.text, marginBottom: spacing.xs }]}>{text.heading}</Text>
-            <Body muted style={{ marginBottom: spacing.lg }}>{text.subtitle(email.trim())}</Body>
-            {text.email ? (
-              <EmailField value={email} onChangeText={edit(setEmail)} last={text.password === null} onSubmit={press} onNext={() => passwordRef.current?.focus()} />
-            ) : null}
-            {text.code ? <CodeField value={code} onChangeText={typeCode} onSubmit={press} /> : null}
-            {text.password ? (
-              <PasswordField ref={passwordRef} creating={text.password === "new"} value={password} onChangeText={edit(setPassword)} onSubmit={press} />
-            ) : null}
-            {outcome ? <Notice {...outcome} /> : null}
-            <ReportProblem outcome={outcome} email={email} />
-            {/* Before the account exists, not after: creating one is when an
-                address starts being held on servers abroad. */}
-            {mode === "signUp" ? (
-              <>
-                <Body muted style={{ marginBottom: spacing.sm, fontSize: type.small.fontSize }}>{tr.legal.signUpNotice}</Body>
-                <LegalConsentControl consented={consented} onOpen={() => setNoticeOpen(true)} invalid={consentRefused && !consented} />
-              </>
-            ) : null}
-            <Button label={text.action} loading={busy} disabled={!formReady} onPress={press} />
-            <ModeLinks mode={mode} busy={busy} onSwitch={switchTo} onResend={() => void resend()} />
-            <OfflineNote />
-          </Card>
-        </AuthColumn>
-      </AuthSplit>
+      <Greeting journey={mode === "signIn"} />
+      <InviteWaiting />
+      <Card>
+        <Text accessibilityRole="header" aria-level={2} style={[type.sectionTitle, { color: palette.textStrong, marginBottom: spacing.xs }]}>{text.heading}</Text>
+        <Body muted style={{ marginBottom: spacing.lg }}>{text.subtitle(email.trim())}</Body>
+        {text.email ? (
+          <EmailField value={email} onChangeText={edit(setEmail)} last={text.password === null} onSubmit={press} onNext={() => passwordRef.current?.focus()} />
+        ) : null}
+        {text.code ? <CodeField label={tr.auth.code} value={code} onChangeText={typeCode} autoFocus returnKeyType="go" onSubmitEditing={press} style={{ marginBottom: spacing.md }} /> : null}
+        {text.password ? (
+          <PasswordField ref={passwordRef} label={mode === "reset" ? tr.auth.newPassword : tr.auth.password} creating={text.password === "new"} value={password} onChangeText={edit(setPassword)} onSubmit={press} />
+        ) : null}
+        {outcome ? <Notice {...outcome} /> : null}
+        <ReportProblem outcome={outcome} email={email} />
+        {/* Before the account exists, not after: creating one is when an
+            address starts being held on servers abroad. */}
+        {mode === "signUp" ? (
+          <>
+            <Body muted style={{ ...type.small, marginBottom: spacing.sm }}>{tr.legal.signUpNotice}</Body>
+            <LegalConsentControl consented={consented} onOpen={() => setNoticeOpen(true)} invalid={consentRefused && !consented} />
+          </>
+        ) : null}
+        <Button label={text.action} loading={busy} disabled={!formReady} onPress={press} />
+        <ModeLinks mode={mode} busy={busy} onSwitch={switchTo} onResend={() => void resend()} />
+        <OfflineNote />
+      </Card>
       {noticeOpen ? (
         <LegalNoticeSheet
           onClose={() => setNoticeOpen(false)}

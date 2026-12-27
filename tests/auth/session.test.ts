@@ -72,6 +72,7 @@ vi.mock("../../src/kit/services/kv", () => {
     if ([...device.failing].some((prefix) => key.startsWith(prefix))) throw new Error("keychain locked");
   };
   return {
+    TOUR_SEEN_KEY: "tour.seen",
     kv: {
       get: async (key: string) => {
         reach(key);
@@ -665,11 +666,13 @@ describe("the app's own parts", () => {
     expect(parts.owners, "each count is of the account whose rows they are").toEqual([A.id, A.id]);
   });
 
-  it("forgets the preferences at sign-out too", async () => {
+  it("forgets the preferences at sign-out too, and that the tour was seen", async () => {
     await session().signIn(A.email, A.password);
     sent();
+    device.stored.set("tour.seen", "true");
     expect(await session().signOut()).toBeNull();
     expect(parts.calls).toEqual(["erase", "forget"]);
+    expect(device.stored.has("tour.seen")).toBe(false);
   });
 });
 

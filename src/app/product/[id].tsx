@@ -225,7 +225,7 @@ function Summary({ boxes, wanted, onWanted }: { boxes: readonly CabinetBox[]; wa
             <Text style={[type.small, { color: palette.textSecondary }]}>{tr.product.totalSection}</Text>
             <Text style={[type.title, { color: palette.textStrong }]}>{totals(boxes) ?? tr.cabinet.uncounted}</Text>
           </View>
-          {pill ? <StatusPill pill={pill} /> : null}
+          {pill ? <StatusPill {...pill} /> : null}
         </View>
         {boxes.length === 1 ? <StockBar box={boxes[0]!} tall /> : null}
         {wanted == null ? null : (

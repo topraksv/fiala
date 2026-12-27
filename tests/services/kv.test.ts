@@ -116,8 +116,6 @@ describe("on a phone", () => {
 });
 
 describe("a switch", () => {
-  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
-
   it("is on until a stored false turns it off, and tells its listeners", async () => {
     secure.getItemAsync.mockResolvedValue("false");
     const { kvSwitch } = await load("ios");
@@ -126,22 +124,23 @@ describe("a switch", () => {
     toggle.subscribe(heard);
 
     expect(toggle.get()).toBe(true);
-    await settle();
+    await toggle.ready;
     expect(secure.getItemAsync).toHaveBeenCalledWith("app.sounds");
     expect(toggle.get()).toBe(false);
     expect(heard).toHaveBeenCalledTimes(1);
   });
 
-  it("stays on for anything stored but false, without a word to its listeners", async () => {
-    secure.getItemAsync.mockResolvedValue("true");
+  it("stays on for anything stored but false, and for a store it cannot read, without a word to its listeners", async () => {
+    secure.getItemAsync.mockResolvedValueOnce("true").mockRejectedValueOnce(new Error("locked"));
     const { kvSwitch } = await load("ios");
-    const toggle = kvSwitch("app.sounds");
-    const heard = vi.fn();
-    toggle.subscribe(heard);
+    for (const toggle of [kvSwitch("app.sounds"), kvSwitch("app.sounds")]) {
+      const heard = vi.fn();
+      toggle.subscribe(heard);
 
-    await settle();
-    expect(toggle.get()).toBe(true);
-    expect(heard).not.toHaveBeenCalled();
+      await toggle.ready;
+      expect(toggle.get()).toBe(true);
+      expect(heard).not.toHaveBeenCalled();
+    }
   });
 
   it("changes at once, stores the choice, and stops telling a listener that left", async () => {

@@ -19,7 +19,7 @@ import { tr } from "../i18n/tr";
 import { Body, Button, ChoiceTile, SectionHeader, rowsOf, useTileColumns } from "./components";
 import { appError, appPrompt } from "../kit/ui/dialog";
 import { radioGroupKeys } from "../kit/ui/keys";
-import { circle, controlSize, font, personColors, personMark, spacing, type, useTheme } from "./theme";
+import { circle, controlSize, personColors, personMark, spacing, type, useTheme, weight } from "./theme";
 
 /** The colour of a person given none: the one their id falls on, so it is the same on every device. */
 function colorOf(person: Pick<Person, "id" | "color">): (typeof PERSON_COLORS)[number] {
@@ -38,7 +38,7 @@ export function PersonMark({ person, size = personMark.size }: { person: Pick<Pe
       {person.kind === "pet" ? (
         <PawPrint size={size / 2} color={palette.surface} />
       ) : (
-        <Text style={[size > personMark.size ? type.title : type.small, { color: palette.surface, fontFamily: font.semibold }]}>
+        <Text style={[size > personMark.size ? type.title : type.small, { color: palette.surface, fontWeight: weight.semibold }]}>
           {[...person.name.trim()][0]?.toLocaleUpperCase("tr")}
         </Text>
       )}

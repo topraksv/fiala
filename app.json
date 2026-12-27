@@ -98,11 +98,11 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#E9EDE8",
+          "backgroundColor": "#EEF0EE",
           "image": "./assets/brand/splash-blank.png",
           "imageWidth": 150,
           "dark": {
-            "backgroundColor": "#0B0D0D"
+            "backgroundColor": "#0F1419"
           }
         }
       ],
@@ -113,7 +113,6 @@
           "faceIDPermission": "Fiala, uygulama kilidini açarken kimliğini Face ID ile doğrular."
         }
       ],
-      "expo-font",
       "expo-sqlite",
       [
         "expo-image-picker",

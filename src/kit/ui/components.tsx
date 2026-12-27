@@ -1,100 +1,26 @@
 /** The family's components, the same in every app; an app's own are in `src/ui/components.tsx`, which re-exports these. */
 
-import { createContext, type ReactNode, type Ref, useContext, useEffect, useRef, useState } from "react";
-import { AccessibilityInfo, ActivityIndicator, Animated, Platform, type PressableStateCallbackType, type ScrollViewInstance, type StyleProp, StyleSheet, Text, TextInput, type TextInputInstance, type TextInputProps, type TextStyle, useWindowDimensions, View, type ViewStyle } from "react-native";
-import { useReducedMotion, useSpringTo, useWaitBreath } from "./motion";
+import { type ReactNode, type RefObject, useCallback, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, Animated, type NativeScrollEvent, type NativeSyntheticEvent, Platform, RefreshControl, type ScrollViewInstance, type ScrollViewProps, type StyleProp, StyleSheet, Text, useWindowDimensions, View, type ViewStyle } from "react-native";
 import { shouldUseWideGutter, tileColumns } from "./responsive";
-import { alpha, borderWidth, circle, contentWidth, type ContentWidth, controlSize, density, dialog, emptyState, font, iconSize, iconStroke, maxFontScale, motion, navigationInset, offset, type Palette, progressBar, proseLeading, radius, sectionMark, spacing, stateOpacity, themeShadow, tileRadius, toggleSize, type, useTheme } from "../../ui/theme";
+import { circle, contentWidth, type ContentWidth, controlSize, density, dialog, header, iconSize, iconStroke, maxFontScale, navigationInset, offset, pull, radius, sectionMark, spacing, type, useTheme } from "../../ui/theme";
 import { type Href, useRouter, useScrollToTop, useSegments } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { KeyboardSafeScrollView } from "./keyboard-safe";
-import Check from "lucide-react-native/icons/check";
-import { selectionTap } from "./haptics";
+import { KeyboardSafeScrollView, type KeyboardSafeScrollViewProps } from "./keyboard-safe";
 import { Press } from "./press";
-import { webKeys } from "./keys";
-import Minus from "lucide-react-native/icons/minus";
 import { interactionSurface } from "./interaction";
-import Eye from "lucide-react-native/icons/eye";
-import EyeOff from "lucide-react-native/icons/eye-off";
 import { tr } from "../../i18n/tr";
-import { useRotatingPlaceholder } from "./placeholders";
-import CheckCircle2 from "lucide-react-native/icons/circle-check";
-import AlertCircle from "lucide-react-native/icons/circle-alert";
 import DatabaseZap from "lucide-react-native/icons/database-zap";
 import { navigateBack } from "./navigation";
 import ChevronLeft from "lucide-react-native/icons/chevron-left";
-import type { LucideIcon } from "lucide-react-native";
-import { FOCUS_BOX } from "./focus-ring";
-import { pulledOnce, useSyncStatus } from "../sync/status";
-import { isSupabaseConfigured } from "../sync/supabase";
-
-// Outside a scope, everything mounts as an event.
-export const ScopePainted = createContext(true);
-
-/**
- * A spring from 0 to 1 on mount, or 1 at once under reduced motion or when it
- * arrived with its `ArrivalScope`. It starts
- * where it will be drawn, so the first painted frame is already right: seeding
- * at rest and moving it in an effect showed one frame in the settled position.
- */
-function useEntranceProgress(): Animated.Value {
-  const moving = useArrivesMoving();
-  const [progress] = useState(() => new Animated.Value(moving ? 0 : 1));
-  useSpringTo(progress, 1);
-  return progress;
-}
-
-/** Whether what mounts now is an event that moves in, rather than part of a screen arriving at rest. */
-export function useArrivesMoving(): boolean {
-  const reducedMotion = useReducedMotion();
-  const painted = useContext(ScopePainted);
-  return !reducedMotion && painted;
-}
-
-/**
- * Fades in from below, so it reads as "this just happened" rather than "this
- * was always here". `distance` is one of `motion.travel`: a block arriving into
- * empty space rises, a bar or a sheet comes up from the edge it is anchored to.
- */
-export function SlideUp({
-  children,
-  style,
-  distance,
-}: {
-  children: ReactNode;
-  style?: StyleProp<ViewStyle>;
-  distance: number;
-}) {
-  const progress = useEntranceProgress();
-  return (
-    <Animated.View
-      style={[
-        {
-          opacity: progress,
-          transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [distance, 0] }) }],
-        },
-        style,
-      ]}
-    >
-      {children}
-    </Animated.View>
-  );
-}
-
-/** A confirmation that lands rather than appears: a small scale pop on the entrance spring. */
-export function SuccessPop({ children }: { children: ReactNode }) {
-  const progress = useEntranceProgress();
-  return (
-    <Animated.View
-      style={{
-        opacity: progress,
-        transform: [{ scale: progress.interpolate({ inputRange: [0, 1], outputRange: [0.86, 1] }) }],
-      }}
-    >
-      {children}
-    </Animated.View>
-  );
-}
+import { Button } from "./controls";
+import { announce, cardEdge, EmptyState, Notice } from "./states";
+import { pane } from "./glass";
+import { useReduceTransparency } from "./glass-state";
+import { pressGround } from "./ground-state";
+import { selectionTap } from "./haptics";
+import { springTo, useReducedMotion } from "./motion";
+import { headerCurve, pullState, type PullState, smallTitle } from "./page-scroll";
 
 /** The side padding `Screen` keeps, so a layout that measures its column subtracts the same. */
 export function screenGutter(viewportWidth: number): number {
@@ -107,10 +33,134 @@ export function useTileColumns(wanted: number, tileWidth?: number): number {
   return tileColumns(width - 2 * screenGutter(width), fontScale, wanted, tileWidth);
 }
 
+// The native driver attaches a scroll event only through a component `Animated` made.
+const AnimatedScrollView = Animated.createAnimatedComponent(KeyboardSafeScrollView) as unknown as (props: KeyboardSafeScrollViewProps) => ReactNode;
+
+type ScrollEvent = NativeSyntheticEvent<NativeScrollEvent>;
+
+interface Pull {
+  /** What the scroll view takes. */
+  scroll: Pick<ScrollViewProps, "refreshControl" | "onScrollBeginDrag" | "onScrollEndDrag">;
+  onScroll?: (event: ScrollEvent) => void;
+  /** How far the page rests below its place while it refreshes. */
+  held?: Animated.Value;
+  pill?: ReactNode;
+}
+
+/**
+ * Pull to refresh, whole: what each platform does is decided here and `Screen` only places it. iOS reports how far
+ * the page is pulled past its top, so a pill follows it. Android reports no such distance, whatever the finger
+ * does, so its own control answers in the theme's colours. A browser has no such pull, and the page's button is
+ * the way there.
+ */
+function usePullToRefresh(onRefresh: (() => Promise<void>) | undefined, scrollY: Animated.Value, topInset: number): Pull {
+  const { palette } = useTheme();
+  const { width } = useWindowDimensions();
+  const reducedMotion = useReducedMotion();
+  const follows = onRefresh != null && Platform.OS === "ios";
+  const [state, setState] = useState<PullState>("rest");
+  // The same answer for the scroll's own events, which come faster than a render.
+  const now = useRef<PullState>("rest");
+  const dragging = useRef(false);
+  const [held] = useState(() => new Animated.Value(0));
+
+  const enter = useCallback((next: PullState) => {
+    if (now.current === next) return;
+    now.current = next;
+    setState(next);
+  }, []);
+  const onScroll = useCallback(
+    ({ nativeEvent }: ScrollEvent) => {
+      if (!dragging.current || now.current === "refresh") return;
+      const next = pullState(-nativeEvent.contentOffset.y, false);
+      if (next === "ready" && now.current !== "ready") selectionTap();
+      enter(next);
+    },
+    [enter],
+  );
+
+  if (!onRefresh || Platform.OS === "web") return { scroll: {} };
+
+  const rest = (at: number) => {
+    if (reducedMotion) held.setValue(at);
+    else springTo(held, at).start();
+  };
+  const refresh = () => {
+    enter("refresh");
+    // The caller says what went wrong, where it knows; the pull only has to let go either way.
+    void onRefresh().catch(() => undefined).then(() => {
+      enter("rest");
+      if (follows) rest(0);
+    });
+  };
+  if (!follows)
+    return {
+      scroll: {
+        refreshControl: <RefreshControl refreshing={state === "refresh"} onRefresh={refresh} colors={[palette.primary]} progressBackgroundColor={palette.surface} progressViewOffset={topInset} />,
+      },
+    };
+
+  const { pill } = pull;
+  return {
+    onScroll,
+    held,
+    scroll: {
+      onScrollBeginDrag: () => {
+        dragging.current = true;
+      },
+      onScrollEndDrag: ({ nativeEvent }) => {
+        dragging.current = false;
+        if (now.current === "refresh") return;
+        if (pullState(-nativeEvent.contentOffset.y, true) !== "refresh") return enter("rest");
+        announce(tr.common.refreshing);
+        rest(pull.busy);
+        if (!reducedMotion) pressGround(width / 2, topInset + pill.top + pull.busy - pill.travel + circle(pill.height), circle(pill.height));
+        refresh();
+      },
+    },
+    pill: <PullPill state={state} pulled={Animated.subtract(held, scrollY)} topInset={topInset} />,
+  };
+}
+
+/** The pill that comes down with a pulled page and says what letting go will do. `pulled` is how far the page stands below its place. */
+function PullPill({ state, pulled, topInset }: { state: PullState; pulled: ReturnType<typeof Animated.subtract>; topInset: number }) {
+  const { palette, scheme } = useTheme();
+  const flat = useReduceTransparency();
+  const reducedMotion = useReducedMotion();
+  const { pill } = pull;
+  return (
+    <Animated.View
+      pointerEvents="none"
+      aria-hidden
+      style={{
+        position: "absolute",
+        top: topInset + pill.top,
+        alignSelf: "center",
+        zIndex: styles.bar.zIndex,
+        minWidth: pill.width,
+        minHeight: pill.height,
+        borderRadius: circle(pill.height),
+        paddingHorizontal: spacing.md,
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: spacing.sm,
+        ...pane(scheme, "thick", flat),
+        opacity: pulled.interpolate({ inputRange: [0, reducedMotion ? 1 : pull.fade], outputRange: [0, 1], extrapolate: "clamp" }),
+        transform: [{ translateY: reducedMotion ? pill.rest : pulled.interpolate({ inputRange: [0, pull.threshold], outputRange: [-pill.travel, pill.rest], extrapolate: "clamp" }) }],
+      }}
+    >
+      {state === "refresh" ? <ActivityIndicator size="small" color={palette.text} animating={!reducedMotion} /> : null}
+      <Text style={[type.label, { color: palette.text }]}>{state === "refresh" ? tr.common.refreshing : state === "ready" ? tr.common.releaseToRefresh : tr.common.pullToRefresh}</Text>
+    </Animated.View>
+  );
+}
+
 /**
  * Every routed surface renders one Screen, which owns what a screen never
  * restates: the gutter, the top inset, the clearance under the floating tab
  * bar, and a centred column capped by a named width (`docs/UI.md` section 3).
+ * A root screen's large title collapses into the bar as the page scrolls.
  */
 export function Screen({
   children,
@@ -118,7 +168,10 @@ export function Screen({
   back,
   actions,
   width: widthName = "form",
+  scroll = true,
+  scrollRef,
   scrollEnabled = true,
+  onRefresh,
 }: {
   children?: ReactNode;
   title?: string;
@@ -127,39 +180,110 @@ export function Screen({
   /** Controls at the title's trailing edge, or on a pushed screen the back button's. */
   actions?: ReactNode;
   width?: ContentWidth;
+  /**
+   * Off for a page whose own list or grid scrolls: the title and the children stand in a column as tall as the
+   * window, nothing collapses or is pulled, and the list brings its own room for the keyboard.
+   */
+  scroll?: boolean;
+  /** The page's scroller, for a screen that moves to a part of itself. */
+  scrollRef?: RefObject<ScrollViewInstance | null>;
   /** Off while a row is dragged, or the scroll takes the vertical pan. */
   scrollEnabled?: boolean;
+  /** What pulling the page down does. The page also offers it as a button, since neither a browser nor a switch can pull. */
+  onRefresh?: () => Promise<void>;
 }) {
-  const { palette } = useTheme();
+  const { palette, scheme } = useTheme();
+  const flat = useReduceTransparency();
+  const reducedMotion = useReducedMotion();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   // A root route — a modal, sign-in — has no bar under it. Widened: typed
   // routes are generated by `expo start`, so CI types the segments differently.
   const inTabs = (useSegments() as string[])[0] === "(tabs)";
   // Pressing the tab you are on returns its screen to the top.
-  const scrollRef = useRef<ScrollViewInstance>(null);
-  useScrollToTop(scrollRef);
+  const ownRef = useRef<ScrollViewInstance>(null);
+  const scroller = scrollRef ?? ownRef;
+  useScrollToTop(scroller);
   const gutter = screenGutter(width);
   const bottomPad = inTabs
     ? navigationInset({ bottomInset: insets.bottom, isWeb: Platform.OS === "web" }).bottom
     : Math.max(insets.bottom, spacing.lg) + spacing.md;
   const topPad = Math.max(insets.top, spacing.lg);
 
+  const [scrollY] = useState(() => new Animated.Value(0));
+  const { scroll: pulls, onScroll, held, pill } = usePullToRefresh(onRefresh, scrollY, insets.top);
+  const track = useMemo(
+    () => Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: Platform.OS !== "web", listener: onScroll as (event: NativeSyntheticEvent<unknown>) => void }),
+    [scrollY, onScroll],
+  );
+  const collapsing = scroll && title != null && back == null;
+  const heading = title == null ? null : (
+    <Animated.Text
+      accessibilityRole="header"
+      aria-level={1}
+      style={[
+        type.title,
+        { color: palette.textStrong, flex: 1, minWidth: 0 },
+        collapsing && {
+          transformOrigin: "0% 100%",
+          opacity: scrollY.interpolate(headerCurve((progress) => 1 - progress, reducedMotion)),
+          transform: [{ scale: scrollY.interpolate(headerCurve((progress) => 1 - header.shrink * progress, reducedMotion)) }],
+        },
+      ]}
+    >
+      {title}
+    </Animated.Text>
+  );
+  const column: ViewStyle = {
+    paddingHorizontal: gutter,
+    paddingTop: topPad,
+    paddingBottom: bottomPad,
+    width: "100%",
+    maxWidth: contentWidth[widthName],
+    alignSelf: "center",
+    flexGrow: 1,
+  };
+  const page = (
+    <>
+      <PageHead heading={heading} back={back} actions={actions} />
+      {children}
+    </>
+  );
+  if (!scroll) return <View style={[column, { flex: 1 }]}>{page}</View>;
+
   return (
-    <View style={{ flex: 1, backgroundColor: palette.background }}>
-      {/* Content passes under the status bar; without a band painted over it a
-          row's label runs straight through the clock. */}
-      {insets.top > 0 ? (
-        <View
+    // No ground of its own: the root's living ground shows through every screen.
+    <View style={{ flex: 1 }}>
+      {/* Content passes under the status bar; without a pane over it a row's label
+          runs straight through the clock. It comes in as the page scrolls, and on a
+          root screen it is tall enough for the small title. Its opacity is on the
+          pane itself: on a parent it would switch the browser's blur off. */}
+      <Animated.View
+        pointerEvents="none"
+        aria-hidden
+        style={[styles.bar, pane(scheme, "bar", flat), { top: 0, height: insets.top + (collapsing ? header.bar : 0), opacity: scrollY.interpolate(headerCurve((progress) => progress, reducedMotion)) }]}
+      />
+      {collapsing ? (
+        // The heading in the page is the one a screen reader hears.
+        <Animated.View
           pointerEvents="none"
-          accessible={false}
-          style={[styles.statusBand, { height: insets.top, backgroundColor: palette.background }]}
-        />
+          aria-hidden
+          style={[styles.bar, styles.smallTitle, { top: insets.top, paddingHorizontal: gutter, opacity: scrollY.interpolate(headerCurve(smallTitle, reducedMotion)) }]}
+        >
+          <Text numberOfLines={1} maxFontSizeMultiplier={maxFontScale.measuredBox} style={[type.button, { color: palette.textStrong }]}>
+            {title}
+          </Text>
+        </Animated.View>
       ) : null}
+      {pill}
       {/* The keyboard rises under the focused field instead of over it. Its room is the controller's;
           `bottomPad` stays the safe area's and the tab bar's. */}
-      <KeyboardSafeScrollView
-        ref={scrollRef}
+      <AnimatedScrollView
+        {...pulls}
+        ref={scroller}
+        onScroll={track}
+        // Every event: react-native-web otherwise sends only a scroll's first and last.
+        scrollEventThrottle={1}
         scrollEnabled={scrollEnabled}
         automaticallyAdjustContentInsets={false}
         bottomOffset={Math.min(dialog.keyboardGap, Math.round(height * dialog.keyboardGapShare))}
@@ -168,75 +292,71 @@ export function Screen({
         // A tap on a control while the keyboard is up lands on the first try,
         // so the quick-add field's + and a row's check need no second tap.
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{
-          paddingHorizontal: gutter,
-          paddingTop: topPad,
-          paddingBottom: bottomPad,
-          width: "100%",
-          maxWidth: contentWidth[widthName],
-          alignSelf: "center",
-          flexGrow: 1,
-        }}
+        contentContainerStyle={column}
       >
-        {/* A pushed screen's title takes a row of its own, under the back
-            button and the record's actions: beside three of them, a one-word
-            list name at 360 dp had 130 px and broke mid-word. */}
-        {back != null ? (
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: spacing.sm }}>
-            <BackButton fallback={back} />
-            <View style={{ flexDirection: "row", gap: spacing.sm }}>{actions}</View>
-          </View>
-        ) : null}
-        {/* No title yet — a pushed screen before its record has loaded — is
-            no heading, or a screen reader announces an empty one. */}
-        {/* One height whether or not the title carries controls, so the five
-            tabs' titles sit on one line as the bar switches between them. */}
-        {title != null ? (
-          <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm, marginBottom: spacing.lg, minHeight: controlSize.minimumTarget }}>
-            <Text
-              accessibilityRole="header"
-              aria-level={1}
-              style={[type.title, { color: palette.textStrong, flex: 1, minWidth: 0 }]}
-            >
-              {title}
-            </Text>
-            {back == null ? actions : null}
-          </View>
-        ) : null}
-        {children}
-      </KeyboardSafeScrollView>
+        <PulledPage held={held}>{page}</PulledPage>
+      </AnimatedScrollView>
     </View>
   );
 }
 
-/** The box every card draws, pressable or not, so the two cannot drift apart. */
-export function cardEdge(palette: Palette): ViewStyle {
-  return {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: palette.border + alpha.edge,
-    borderRadius: radius.lg,
-    borderCurve: "continuous",
-    padding: density.list.cardPadding,
-  };
+/** The rows a page opens with, whether it scrolls or its list does. */
+function PageHead({ heading, back, actions }: { heading: ReactNode; back?: Href; actions?: ReactNode }) {
+  return (
+    <>
+      {/* A pushed screen's title takes a row of its own, under the back
+          button and the record's actions: beside three of them, a one-word
+          list name at 360 dp had 130 px and broke mid-word. */}
+      {back != null ? (
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: spacing.sm }}>
+          <BackButton fallback={back} />
+          <View style={{ flexDirection: "row", gap: spacing.sm }}>{actions}</View>
+        </View>
+      ) : null}
+      {/* No title yet — a pushed screen before its record has loaded — is
+          no heading, or a screen reader announces an empty one. */}
+      {/* One height whether or not the title carries controls, so the five
+          tabs' titles sit on one line as the bar switches between them. */}
+      {heading != null ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm, marginBottom: spacing.lg, minHeight: controlSize.minimumTarget }}>
+          {heading}
+          {back == null ? actions : null}
+        </View>
+      ) : null}
+    </>
+  );
+}
+
+/** What a pull moves: the page itself, held down while it refreshes. A page that never pulls gets no view for it. */
+function PulledPage({ held, children }: { held?: Animated.Value; children: ReactNode }) {
+  if (!held) return children;
+  return <Animated.View style={{ flexGrow: 1, transform: [{ translateY: held }] }}>{children}</Animated.View>;
 }
 
 /**
  * `rows`: the children are `ListRow`s, which carry the vertical
  * padding inside their own pressables, so a lit row reaches the card's top and
  * bottom edge instead of stopping short of the box it lives in.
+ * `bleed`: a table, a grid or a sideways scroller, which reaches every edge and pads its own cells.
+ * `style` places the card among its neighbours and never redraws it.
  */
-export function Card({ children, rows = false }: { children: ReactNode; rows?: boolean }) {
-  const { palette } = useTheme();
+export function Card({ children, rows = false, bleed = false, style, testID }: { children: ReactNode; rows?: boolean; bleed?: boolean; style?: StyleProp<ViewStyle>; testID?: string }) {
+  const { scheme } = useTheme();
+  const flat = useReduceTransparency();
   return (
     <View
-      style={{
-        ...cardEdge(palette),
-        paddingHorizontal: density.list.cardPadding,
-        paddingVertical: rows ? 0 : density.list.cardPadding,
-        backgroundColor: palette.surface,
-        marginBottom: spacing.md,
-        overflow: "hidden",
-      }}
+      testID={testID}
+      style={[
+        {
+          ...pane(scheme, "card", flat),
+          ...cardEdge(scheme),
+          paddingHorizontal: bleed ? 0 : density.list.cardPadding,
+          paddingVertical: rows || bleed ? 0 : density.list.cardPadding,
+          marginBottom: spacing.md,
+          overflow: "hidden",
+        },
+        style,
+      ]}
     >
       {children}
     </View>
@@ -249,290 +369,11 @@ export function Divider({ flush = false }: { flush?: boolean }) {
   return <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: palette.border, marginVertical: flush ? 0 : spacing.sm }} />;
 }
 
-/**
- * A settings row: a mark, a name, one line under it, and what it does at the trailing edge — a chevron to open, a switch, a button.
- * Inside a `rows` card the pressed fill bleeds to the card's sides.
- */
-const checkCircle = {
-  width: controlSize.check,
-  height: controlSize.check,
-  borderRadius: circle(controlSize.check),
-  alignItems: "center",
-  justifyContent: "center",
-} as const;
-
-/**
- * The empty ring, or the filled circle and its tick popping in (`docs/UI.md`
- * section 7, Check). `select` is the same circle in the accent, for choosing a
- * row rather than finishing it.
- */
-export function CheckMark({ checked, tone = "done" }: { checked: boolean; tone?: "done" | "select" }) {
-  const { palette } = useTheme();
-  const fill = tone === "select" ? palette.primary : palette.secondary;
-  const ink = tone === "select" ? palette.onPrimary : palette.onSecondary;
-  return checked ? (
-    <SuccessPop>
-      <View style={[checkCircle, { backgroundColor: fill }]}>
-        <Check accessible={false} size={iconSize.compact} color={ink} strokeWidth={iconStroke.mark} />
-      </View>
-    </SuccessPop>
-  ) : (
-    <View style={[checkCircle, { borderWidth: borderWidth.selected, borderColor: palette.controlBorder }]} />
-  );
-}
-
-/**
- * The track fills with the brand as the thumb springs across, on carries a tick and off a dash so the
- * state never rests on colour alone, and the thumb is a lens with a hairline
- * and a shadow. It is only the control: the row beside it names it
- * (`ToggleRow`), and the label here is what a screen reader hears.
- */
-export function Toggle({ value, onValueChange, label, disabled = false }: { value: boolean; onValueChange: (value: boolean) => void; label: string; disabled?: boolean }) {
-  const { palette } = useTheme();
-  const [progress] = useState(() => new Animated.Value(value ? 1 : 0));
-  useSpringTo(progress, value ? 1 : 0);
-  const thumb = toggleSize.height - toggleSize.padding * 2;
-  const flip = () => {
-    if (disabled) return;
-    selectionTap();
-    onValueChange(!value);
-  };
-  const lit = value && !disabled;
-  return (
-    <Press
-      accessibilityRole="switch"
-      accessibilityLabel={label}
-      aria-checked={value}
-      accessibilityState={{ checked: value, disabled }}
-      disabled={disabled}
-      onPress={flip}
-      {...webKeys({ " ": flip }, { repeats: false })}
-      style={({ pressed }) => ({
-        minHeight: controlSize.minimumTarget,
-        justifyContent: "center",
-        opacity: pressed && !disabled ? stateOpacity.pressed : 1,
-      })}
-    >
-      <View
-        style={{
-          width: toggleSize.width,
-          height: toggleSize.height,
-          borderRadius: circle(toggleSize.height),
-          // Inside the border, so the thumb sits `padding` from the track's edge.
-          paddingHorizontal: toggleSize.padding - borderWidth.outline,
-          overflow: "hidden",
-          justifyContent: "center",
-          backgroundColor: palette.surfaceAlt,
-          borderWidth: borderWidth.outline,
-          borderColor: lit ? palette.primaryStrong : palette.controlBorder,
-        }}
-      >
-        {/* The fill fades over a still track rather than tweening its colour,
-            which keeps the spring on the native driver. */}
-        {disabled ? null : <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: palette.primary, opacity: progress }]} />}
-        <View
-          pointerEvents="none"
-          style={[StyleSheet.absoluteFill, { paddingHorizontal: toggleSize.glyphInset, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }]}
-        >
-          <Check accessible={false} size={toggleSize.glyph} color={lit ? palette.onPrimary : "transparent"} strokeWidth={iconStroke.mark} />
-          <Minus accessible={false} size={toggleSize.glyph} color={!value && !disabled ? palette.textSecondary : "transparent"} strokeWidth={iconStroke.mark} />
-        </View>
-        <Animated.View
-          style={{
-            width: thumb,
-            height: thumb,
-            borderRadius: circle(thumb),
-            backgroundColor: disabled || !value ? palette.textSecondary : palette.onPrimary,
-            borderWidth: StyleSheet.hairlineWidth,
-            borderColor: palette.border,
-            ...themeShadow.toggleThumb(palette),
-            transform: [{ translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [0, toggleSize.width - toggleSize.height] }) }],
-          }}
-        />
-      </View>
-    </Press>
-  );
-}
-
-/**
- * A share filling on the spring from wherever it was last drawn, never from
- * zero (`docs/UI.md` section 7). Decoration: the figure beside it is the text.
- * Gital's, with a taller form for a summary card's headline figure.
- */
-export function ProgressBar({ value, color, tall = false }: { value: number; color?: string; tall?: boolean }) {
-  const { palette } = useTheme();
-  const [width, setWidth] = useState(0);
-  const [progress] = useState(() => new Animated.Value(value));
-  useSpringTo(progress, value);
-  const height = tall ? progressBar.tall : progressBar.height;
-  return (
-    <View
-      accessible={false}
-      onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
-      style={{ height, borderRadius: circle(height), backgroundColor: palette.surfaceAlt, overflow: "hidden" }}
-    >
-      {/* Slid in from the left rather than widened, so the spring runs on the
-          native driver and the rounded end stays round. Hidden until measured,
-          or the first frame would draw it full. */}
-      <Animated.View
-        style={{
-          height,
-          borderRadius: circle(height),
-          backgroundColor: color ?? palette.secondary,
-          opacity: width > 0 ? 1 : 0,
-          transform: [{ translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [-width, 0] }) }],
-        }}
-      />
-    </View>
-  );
-}
-
-/**
- * A field's trailing button: the whole
- * 44-point column at the right edge, so the web gets the target `hitSlop`
- * would not give it. The password's eye and the price's calculator share it.
- */
-export function fieldAccessoryStyle(palette: Palette, state: PressableStateCallbackType): ViewStyle {
-  return {
-    position: "absolute",
-    right: 0,
-    top: 0,
-    bottom: 0,
-    width: controlSize.minimumTarget,
-    alignItems: "center",
-    justifyContent: "center",
-    borderTopRightRadius: radius.sm,
-    borderBottomRightRadius: radius.sm,
-    ...interactionSurface(palette, state),
-  };
-}
-
-function PasswordEye({ hidden, onPress }: { hidden: boolean; onPress: () => void }) {
-  const { palette } = useTheme();
-  const Icon = hidden ? Eye : EyeOff;
-  return (
-    <Press
-      accessibilityRole="button"
-      accessibilityLabel={hidden ? tr.a11y.showPassword : tr.a11y.hidePassword}
-      onPress={onPress}
-      style={(state) => fieldAccessoryStyle(palette, state)}
-    >
-      <Icon accessible={false} size={iconSize.compact} color={palette.textSecondary} strokeWidth={iconStroke.regular} />
-    </Press>
-  );
-}
-
-function fieldStyle(palette: Palette, { focused, invalid, secure, editable }: { focused: boolean; invalid: boolean; secure: boolean; editable: boolean }): TextStyle {
-  return {
-    minHeight: controlSize.regular,
-    borderWidth: focused || invalid ? borderWidth.control : StyleSheet.hairlineWidth,
-    borderColor: invalid ? palette.error : focused ? palette.focus : palette.controlBorder,
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.md,
-    paddingRight: secure ? controlSize.minimumTarget + spacing.xs : spacing.md,
-    paddingVertical: spacing.sm + offset.tight,
-    color: editable ? palette.text : palette.textSecondary,
-    backgroundColor: palette.surface,
-    fontFamily: font.regular,
-    fontSize: type.field.fontSize,
-  };
-}
-
-/** A field's name above it; the price field draws it over its own box, so it is shared. */
-export function FieldLabel({ children }: { children: string }) {
-  const { palette } = useTheme();
-  return <Text style={[type.label, { color: palette.textSecondary, marginBottom: spacing.xs + offset.tight }]}>{children}</Text>;
-}
-
-/** What an e-mail address field asks of the keyboard and the browser's autofill. */
-/**
- * A code an e-mail carries (`otp_length` in `supabase/config.toml`). Offered
- * above the keyboard: iOS reads it from Mail, and Android's autofill from the
- * notification where its service does.
- */
-export const CODE_LENGTH = 6;
-export const CODE_FIELD = {
-  autoCapitalize: "none",
-  autoCorrect: false,
-  keyboardType: "number-pad",
-  autoComplete: "one-time-code",
-  textContentType: "oneTimeCode",
-  maxLength: CODE_LENGTH,
-  placeholder: "••••••",
-} as const;
-
-export const EMAIL_FIELD = {
-  autoCapitalize: "none",
-  autoCorrect: false,
-  keyboardType: "email-address",
-  autoComplete: "email",
-  textContentType: "emailAddress",
-  placeholder: tr.placeholders.email,
-} as const;
-
-/**
- * A field: an optional name above it, the surface fill with a hairline
- * that thickens to the focus colour, an error under it read out as it
- * appears, and an eye on a password. `examples` is the rotating
- * placeholder (`placeholders.ts`), shown while the field is empty. A caller's
- * `style` places the input. `maxLength` counts characters, as `nameFrom`
- * stores them: the input's own counts UTF-16 units, which stopped a name of
- * emoji at half its length, so it only bounds a paste at twice that.
- */
-export function TextField({
-  style,
-  label,
-  error,
-  secure = false,
-  examples,
-  maxLength,
-  onChangeText,
-  ...props
-}: TextInputProps & { ref?: Ref<TextInputInstance>; label?: string; error?: string | null; secure?: boolean; examples?: readonly string[] }) {
-  const { palette } = useTheme();
-  const [focused, setFocused] = useState(false);
-  const [hidden, setHidden] = useState(true);
-  const wrapped = label != null || error != null || secure;
-  const sample = useRotatingPlaceholder(examples ?? [], examples != null && !props.value);
-  const input = (
-    <TextInput
-      placeholderTextColor={palette.textSecondary}
-      autoCapitalize="sentences"
-      {...props}
-      maxLength={maxLength == null ? undefined : maxLength * 2}
-      onChangeText={(text) => onChangeText?.(maxLength == null ? text : Array.from(text).slice(0, maxLength).join(""))}
-      placeholder={examples ? sample : props.placeholder}
-      accessibilityLabel={props.accessibilityLabel ?? label}
-      secureTextEntry={secure ? hidden : props.secureTextEntry}
-      onFocus={(event) => {
-        setFocused(true);
-        props.onFocus?.(event);
-      }}
-      onBlur={(event) => {
-        setFocused(false);
-        props.onBlur?.(event);
-      }}
-      style={[fieldStyle(palette, { focused, invalid: !!error, secure, editable: props.editable !== false }), wrapped ? null : style]}
-    />
-  );
-  if (!wrapped) return input;
-  return (
-    <View style={style as StyleProp<ViewStyle>}>
-      {label ? <FieldLabel>{label}</FieldLabel> : null}
-      <View>
-        {input}
-        {secure ? <PasswordEye hidden={hidden} onPress={() => setHidden(!hidden)} /> : null}
-      </View>
-      {error ? <FieldError text={error} /> : null}
-    </View>
-  );
-}
-
 /** A section owns both sides of itself, because it separates two groups; `flush` drops the gap above, for a header that opens a card rather than follows rows. */
-export function SectionHeader({ children, flush = false }: { children: ReactNode; flush?: boolean }) {
+export function SectionHeader({ children, description, flush = false }: { children: ReactNode; description?: string; flush?: boolean }) {
   const { palette } = useTheme();
-  return (
-    <View style={{ marginTop: flush ? 0 : density.list.sectionGap, marginBottom: spacing.sm, flexDirection: "row", alignItems: "center", gap: spacing.md }}>
+  const name = (
+    <View style={{ marginTop: flush ? 0 : density.list.sectionGap, marginBottom: description ? offset.tight : spacing.sm, flexDirection: "row", alignItems: "center", gap: spacing.md }}>
       <View
         accessible={false}
         style={{ width: sectionMark.width, height: sectionMark.height, borderRadius: sectionMark.radius, backgroundColor: palette.primary }}
@@ -546,170 +387,18 @@ export function SectionHeader({ children, flush = false }: { children: ReactNode
       </Text>
     </View>
   );
-}
-
-/** Under a field, once what it holds cannot be sent. */
-export function FieldError({ text }: { text: string }) {
-  const { palette } = useTheme();
-  return <Text style={[type.small, { color: palette.errorText, marginTop: spacing.xs }]}>{text}</Text>;
-}
-
-/**
- * Said aloud on iOS, where React Native 0.86 reads no live region and maps the
- * `alert` role to no trait; Android and the web announce the region itself.
- */
-export function announce(text: string): void {
-  if (Platform.OS === "ios") AccessibilityInfo.announceForAccessibility(text);
-}
-
-/**
- * What a form's last attempt answered: a tinted box with its mark, so an answer reads as one and
- * not as another paragraph. An error is announced at once, a success politely.
- */
-export function Notice({ tone, text }: { tone: "error" | "success"; text: string }) {
-  const { palette } = useTheme();
-  useEffect(() => announce(text), [text]);
-  const Icon = tone === "success" ? CheckCircle2 : AlertCircle;
+  if (!description) return name;
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm, backgroundColor: palette[tone] + alpha.noticeTint, borderRadius: radius.sm, padding: spacing.md, marginBottom: spacing.md }}>
-      <Icon accessible={false} size={iconSize.control} color={palette[tone]} />
-      <Text
-        accessibilityRole={tone === "error" ? "alert" : undefined}
-        accessibilityLiveRegion={tone === "error" ? "assertive" : "polite"}
-        style={[type.label, { color: tone === "error" ? palette.errorText : palette.successText, flex: 1 }]}
-      >
-        {text}
-      </Text>
+    <View>
+      {name}
+      <Text style={[type.small, { color: palette.textSecondary, marginBottom: spacing.sm }]}>{description}</Text>
     </View>
-  );
-}
-
-export function Body({ children, muted, style }: { children: ReactNode; muted?: boolean; style?: StyleProp<TextStyle> }) {
-  const { palette } = useTheme();
-  return (
-    <Text
-      style={[
-        type.body,
-        // Prose, and the only role given a line box — on web, where the `font`
-        // shorthand would otherwise leave it at ~1.21.
-        Platform.OS === "web" && { lineHeight: Math.round(type.body.fontSize * proseLeading) },
-        { color: muted ? palette.textSecondary : palette.text },
-        style,
-      ]}
-    >
-      {children}
-    </Text>
   );
 }
 
 /** `items` in rows of `columns`, the last one short when they do not divide. */
 export function rowsOf<T>(items: readonly T[], columns: number): T[][] {
   return Array.from({ length: Math.ceil(items.length / columns) }, (_, row) => items.slice(row * columns, (row + 1) * columns));
-}
-
-/**
- * What makes a pressable one answer of a radio group: its role and state, and
- * a press that touches and answers only when it is not the answer already.
- */
-export function radioChoice({ label, selected, disabled = false, onPress }: { label: string; selected: boolean; disabled?: boolean; onPress: () => void }) {
-  return {
-    accessibilityRole: "radio",
-    accessibilityLabel: label,
-    "aria-checked": selected,
-    accessibilityState: { checked: selected, disabled },
-    disabled,
-    onPress: () => {
-      if (selected) return;
-      selectionTap();
-      onPress();
-    },
-  } as const;
-}
-
-/**
- * One tile, one answer. The shell will not let a caller change the box when
- * it is chosen — a thickening ring or a bolder label re-wraps the row — so
- * colour, fill and the accessible state carry the choice. Pressed again, a
- * chosen tile does nothing: no touch, and no write for its caller to make.
- */
-export function ChoiceTile({
-  label,
-  accessibilityLabel,
-  description,
-  selected,
-  onPress,
-  disabled = false,
-  children,
-  layout = "stack",
-  minHeight,
-  basis,
-  surface,
-}: {
-  label: string;
-  /** What a screen reader hears, where the label is short for the eye: "Pzt" is "Pazartesi". */
-  accessibilityLabel?: string;
-  description?: string;
-  selected: boolean;
-  onPress: () => void;
-  disabled?: boolean;
-  children?: ReactNode;
-  /** `stack` puts the content over the label; `row` beside it. */
-  layout?: "stack" | "row";
-  minHeight: number;
-  /** `flexBasis` for a wrapping grid; omit to share the row evenly. */
-  basis?: `${number}%`;
-  /** Draw in a palette the app is not wearing — the appearance card previews its choices. */
-  surface?: Palette;
-}) {
-  const { palette } = useTheme();
-  const p = surface ?? palette;
-  const row = layout === "row";
-  return (
-    <Press
-      {...radioChoice({ label: accessibilityLabel ?? label, selected, disabled, onPress })}
-      style={(state) => ({
-        flexGrow: 1,
-        flexBasis: basis ?? 0,
-        minWidth: 0,
-        minHeight,
-        padding: spacing.sm,
-        gap: row ? spacing.md : spacing.xs,
-        flexDirection: row ? "row" : "column",
-        alignItems: "center",
-        justifyContent: "center",
-        borderRadius: radius.md,
-        borderWidth: borderWidth.selected,
-        borderColor: disabled ? p.controlBorder : selected ? p.primary : p.border + alpha.tileEdge,
-        // Disabled is said in colour, never by fading: a refused control still explains itself.
-        ...interactionSurface(p, state, {
-          base: disabled ? p.surfaceAlt : selected ? p.primary + alpha.selectedTint : p.surface,
-          enabled: !disabled,
-        }),
-      })}
-    >
-      {children}
-      <View style={row ? { flex: 1, minWidth: 0, justifyContent: "center" } : { minWidth: 0 }}>
-        <Text
-          style={[
-            description ? type.body : type.small,
-            {
-              color: selected ? p.textStrong : p.text,
-              fontFamily: font.semibold,
-              textAlign: row ? "left" : "center",
-              flexShrink: 1,
-            },
-          ]}
-        >
-          {label}
-        </Text>
-        {description ? (
-          <Text style={[type.small, { color: p.textSecondary, marginTop: offset.tuck, textAlign: row ? "left" : "center", flexShrink: 1 }]}>
-            {description}
-          </Text>
-        ) : null}
-      </View>
-    </Press>
-  );
 }
 
 /**
@@ -740,160 +429,9 @@ function BackButton({ fallback }: { fallback: Href }) {
   );
 }
 
-function buttonColors(palette: Palette, variant: "primary" | "secondary" | "ghost", quiet: boolean): { background: string | undefined; foreground: string } {
-  if (quiet) return { background: variant === "ghost" ? undefined : palette.surfaceAlt, foreground: palette.textSecondary };
-  if (variant === "primary") return { background: palette.primary, foreground: palette.onPrimary };
-  if (variant === "secondary") return { background: palette.surfaceAlt, foreground: palette.text };
-  return { background: undefined, foreground: palette.accentText };
-}
-
-/**
- * `primary` for the one action a surface is for, `secondary`
- * for an action beside something else (a row's "Şimdi Güncelle"), `ghost` for
- * the way out. `loading` holds the button while its work runs.
- */
-export function Button({
-  label,
-  onPress,
-  variant = "primary",
-  disabled = false,
-  loading = false,
-  icon: Icon,
-  size = "md",
-  expanded,
-}: {
-  label: string;
-  onPress: () => void;
-  variant?: "primary" | "secondary" | "ghost";
-  disabled?: boolean;
-  loading?: boolean;
-  icon?: LucideIcon;
-  size?: "md" | "sm";
-  /** Set on a button that shows and hides what follows it, as Helix's does. */
-  expanded?: boolean;
-}) {
-  const { palette } = useTheme();
-  const small = size === "sm";
-  const quiet = disabled && !loading;
-  const colors = buttonColors(palette, variant, quiet);
-  return (
-    <Press
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      aria-expanded={expanded}
-      accessibilityState={{ disabled: disabled || loading, busy: loading, expanded }}
-      disabled={disabled || loading}
-      onPress={onPress}
-      style={(state) => ({
-        ...interactionSurface(palette, state, { base: colors.background, enabled: !disabled }),
-        borderRadius: radius.md,
-        borderCurve: "continuous",
-        paddingVertical: small ? spacing.sm : spacing.md,
-        paddingHorizontal: small ? spacing.md : spacing.lg,
-        // The box is the minimum target even when small: `hitSlop` does nothing on the web.
-        minHeight: small ? controlSize.minimumTarget : controlSize.regular,
-        flexDirection: "row",
-        gap: spacing.sm,
-        alignItems: "center",
-        justifyContent: "center",
-        borderWidth: variant === "secondary" && !quiet ? borderWidth.control : 0,
-        borderColor: palette.controlBorder,
-      })}
-    >
-      {loading ? <ActivityIndicator accessible={false} size="small" color={colors.foreground} /> : null}
-      {Icon && !loading ? (
-        <Icon accessible={false} size={small ? iconSize.compact : iconSize.control} color={colors.foreground} strokeWidth={iconStroke.regular} />
-      ) : null}
-      <Text style={[small ? type.buttonCompact : type.button, { color: colors.foreground, textAlign: "center", flexShrink: 1 }]}>
-        {label}
-      </Text>
-    </Press>
-  );
-}
-
-/**
- * The pressable box is the 44-point minimum, the chip
- * painted inside it the compact one. Its label is required, because an icon
- * alone says nothing to a screen reader — and a record's control names the
- * record. `text` writes words beside the icon, for a row that offers several of
- * one action, which the icon alone cannot tell apart.
- */
-export function IconButton({
-  icon: Icon,
-  label,
-  text,
-  onPress,
-  tone = "default",
-  disabled = false,
-  on,
-  expanded,
-  field = false,
-}: {
-  icon: LucideIcon;
-  label: string;
-  text?: string;
-  /** Beside a text field: the chip is the field's own height, so the two line up top and bottom. */
-  field?: boolean;
-  onPress: () => void;
-  tone?: "default" | "danger" | "primary";
-  disabled?: boolean;
-  /** A toggle's state: on fills the icon and the button, and a screen reader hears it pressed. */
-  on?: boolean;
-  /** A button that shows and hides what it controls, as `Button`'s `expanded` does. */
-  expanded?: boolean;
-}) {
-  const { palette } = useTheme();
-  const color = disabled
-    ? palette.textMuted
-    : tone === "danger" ? palette.destructive : tone === "primary" || on ? palette.accentText : palette.textSecondary;
-  return (
-    <Press
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      aria-pressed={on}
-      aria-expanded={expanded}
-      // A phone has no `aria-pressed` (React Native 0.86 maps none): there the state is `selected`.
-      accessibilityState={Platform.OS === "web" ? { disabled, expanded } : { disabled, selected: on, expanded }}
-      disabled={disabled}
-      onPress={onPress}
-      style={{ minWidth: controlSize.minimumTarget, minHeight: controlSize.minimumTarget, alignItems: "center", justifyContent: "center" }}
-    >
-      {(state) => (
-        <View
-          {...FOCUS_BOX}
-          style={{
-            width: text ? undefined : field ? controlSize.regular : controlSize.compact,
-            height: field ? controlSize.regular : controlSize.compact,
-            paddingHorizontal: text ? spacing.md : undefined,
-            flexDirection: "row",
-            gap: spacing.xs,
-            borderRadius: radius.sm,
-            ...interactionSurface(palette, state, { base: tone === "primary" || on ? palette.primarySoft : palette.surface, enabled: !disabled }),
-            alignItems: "center",
-            justifyContent: "center",
-            borderWidth: StyleSheet.hairlineWidth,
-            borderColor: palette.border + alpha.controlEdge,
-          }}
-        >
-          <Icon accessible={false} size={text ? iconSize.compact : iconSize.control} color={color} fill={on ? color : "none"} strokeWidth={iconStroke.regular} />
-          {text ? (
-            <Text maxFontSizeMultiplier={maxFontScale.measuredBox} style={[type.buttonCompact, { color }]}>
-              {text}
-            </Text>
-          ) : null}
-        </View>
-      )}
-    </Press>
-  );
-}
-
-/** `pulledOnce` on screen; a build with no server has nothing to wait for. */
-export function usePulledOnce(): boolean {
-  return useSyncStatus(pulledOnce) || !isSupabaseConfigured;
-}
-
 const styles = StyleSheet.create({
-  statusBand: { position: "absolute", top: 0, left: 0, right: 0, zIndex: 2 },
+  bar: { position: "absolute", left: 0, right: 0, zIndex: 2 },
+  smallTitle: { height: header.bar, alignItems: "center", justifyContent: "center" },
 });
 
 /**
@@ -917,82 +455,7 @@ export function Missing({ query, text, found = false }: { query: { status: strin
   return query.status === "error" ? <ReadFailed queries={[query]} /> : <Notice tone="error" text={text} />;
 }
 
-/**
- * The shape a tab's cards keep while a signed-in device's first pull runs,
- * where "nothing yet" would be a lie (`docs/UI.md` §7 rule 4). Nothing for 350 ms, then three
- * cards that pulse slowly, held still under Reduce Motion, since the shape is
- * the message. Scenery to a screen reader.
- */
-function CardsSkeleton({ tile }: { tile: true | number }) {
-  const { palette } = useTheme();
-  const pulse = useWaitBreath(motion.skeleton.pulse, 0);
-  if (!pulse) return null;
-  const block = (width: number | `${number}%`, height: number, corner: number) => (
-    <Animated.View
-      style={{ width, height, borderRadius: corner, backgroundColor: palette.surfaceAlt, opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [...motion.skeleton.opacity] }) }}
-    />
-  );
-  return (
-    <View accessible={false} aria-hidden style={{ gap: density.list.rowGap }}>
-      {[0, 1, 2].map((row) => (
-        <View key={row} style={{ ...cardEdge(palette), flexDirection: "row", alignItems: "center", gap: spacing.md }}>
-          {tile === true ? block(controlSize.compact, controlSize.compact, radius.md) : block(tile, tile, tileRadius(tile))}
-          <View style={{ flex: 1, gap: spacing.xs }}>
-            {block(motion.skeleton.lines[0], type.body.fontSize, radius.sm)}
-            {block(motion.skeleton.lines[1], type.small.fontSize, radius.sm)}
-          </View>
-        </View>
-      ))}
-    </View>
-  );
-}
-
-/**
- * What a screen says when it has nothing to show, and the way out of it. It
- * grows to centre itself, so on a tall window the sentence is not left against
- * the header with the page empty beneath it; on a phone it is the padded block
- * it would have been anyway. It does not animate in: it is what a page is,
- * and a page does not replay an entrance on every visit (`docs/UI.md` §7).
- */
-export function EmptyState({
-  icon: Icon,
-  title,
-  hint,
-  action,
-  skeleton,
-}: {
-  icon: LucideIcon;
-  title: string;
-  hint: string;
-  action?: ReactNode;
-  /** A tab's: until the first pull, its cards, led by the soft mark (`true`) or a tile this size. */
-  skeleton?: true | number;
-}) {
-  const { palette } = useTheme();
-  const pulled = usePulledOnce();
-  if (skeleton != null && !pulled) return <CardsSkeleton tile={skeleton} />;
-  return (
-    <View style={{ flexGrow: 1, justifyContent: "center", padding: spacing.xxl, alignItems: "center", gap: spacing.sm }}>
-      <View
-        style={{
-          width: emptyState.disc,
-          height: emptyState.disc,
-          borderRadius: circle(emptyState.disc),
-          backgroundColor: palette.surfaceAlt,
-          alignItems: "center",
-          justifyContent: "center",
-          marginBottom: spacing.xs,
-        }}
-      >
-        <Icon accessible={false} size={emptyState.icon} color={palette.textSecondary} strokeWidth={iconStroke.quiet} />
-      </View>
-      <Text accessibilityRole="header" aria-level={2} style={[type.heading, { color: palette.text, textAlign: "center" }]}>
-        {title}
-      </Text>
-      <Body muted style={{ textAlign: "center" }}>
-        {hint}
-      </Body>
-      {action ? <View style={{ marginTop: spacing.md }}>{action}</View> : null}
-    </View>
-  );
-}
+export * from "./fields";
+export * from "./controls";
+export * from "./rows";
+export * from "./states";

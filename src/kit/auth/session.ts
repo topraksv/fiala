@@ -20,7 +20,7 @@ import { tr } from "../../i18n/tr";
 import { APP, LOCAL_USER_ID } from "../../parts/identity";
 import { SESSION_PARTS } from "../../parts/session-parts";
 import { OWNER_COLUMN } from "../../parts/write-parts";
-import { kv } from "../services/kv";
+import { kv, TOUR_SEEN_KEY } from "../services/kv";
 import { flushOutbox, startSyncSession, stopSyncSession } from "../../sync/engine";
 import { createRecoveryClient, getSupabase, subscribeSupabaseAuthEvents } from "../sync/supabase";
 import { purgeOwnPhotos, unsentPhotoCount } from "../sync/photos";
@@ -160,7 +160,7 @@ async function ensureWorkspaceFor(userId: string, takeOver = false): Promise<str
       // an account that cannot come back would hold the device for good.
       if (!takeOver && owner !== WIPE_PENDING && (await unsentCount(owner)) > 0) return tr.auth.errOtherAccountPending;
       await closeAccount();
-      for (const forget of SESSION_PARTS.forget) await forget().catch(ignore);
+      await forgetPreferences();
       await wipeWorkspace();
     } catch {
       return tr.auth.errWorkspaceReset;
@@ -188,6 +188,11 @@ async function claim(supabase: SupabaseClient, user: { id: string; email?: strin
   await kv.set(LAST_USER_KEY, user.id).catch(ignore);
   await kv.set(LAST_EMAIL_KEY, user.email ?? email).catch(ignore);
   return null;
+}
+
+/** The device-local choices another account must not inherit. */
+async function forgetPreferences(): Promise<void> {
+  await Promise.all([kv.remove(TOUR_SEEN_KEY), ...SESSION_PARTS.forget.map((forget) => forget())].map((each) => each.catch(ignore)));
 }
 
 async function forgetAccount(): Promise<void> {
@@ -518,7 +523,7 @@ export const useSession = create<SessionStore>((set, get) => ({
       set(signedOut);
       await closeAccount();
       // The owner mark goes below, so the next account to sign in meets no switch to forget these at.
-      await Promise.all(SESSION_PARTS.forget.map((forget) => forget().catch(ignore)));
+      await forgetPreferences();
       await Promise.all([supabase ? endAuthSession(supabase, "local") : null, forgetAccount()]);
       return null;
     }),
@@ -577,7 +582,7 @@ export const useSession = create<SessionStore>((set, get) => ({
       }
       set(signedOut);
       // The owner mark goes below, so no later account meets a switch to forget these at.
-      await Promise.all(SESSION_PARTS.forget.map((forget) => forget().catch(ignore)));
+      await forgetPreferences();
       await forgetAccount();
       return null;
     }),

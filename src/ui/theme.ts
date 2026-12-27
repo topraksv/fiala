@@ -7,95 +7,11 @@
  */
 
 import { createContext, useContext } from "react";
-import { type Palette, type ThemePreference, amberDark, amberLight, darkSemanticColors, lightSemanticColors, petrolDark, petrolLight, serviDark, serviLight } from "../kit/ui/theme";
+import { type Palette, type PaletteId, PALETTES, type ThemePreference } from "../kit/ui/theme";
 
 export * from "../kit/ui/theme";
 
-// Adaçayı — Fiala's own: sage-washed linen, the kit's deep teal, olive and a
-// warm clay counterweight. The brand kit names one accent, `#3F6B62`; the ramp
-// is built on it as the family builds its three.
-const sageLight: Palette = {
-  background: "#E9EDE8",
-  surface: "#FCFDFB",
-  surfaceAlt: "#DDE4DF",
-  surfaceStrong: "#BAC6BF",
-  border: "#7A8780",
-  controlBorder: "#5C6962",
-  textStrong: "#212A27",
-  text: "#2D3633",
-  textSecondary: "#56625D",
-  textMuted: "#5C6863",
-  primary: "#3F6B62",
-  primaryStrong: "#30564E",
-  primarySoft: "#D9E6E1",
-  accentText: "#335A52",
-  primaryText: "#212A27",
-  onPrimary: "#F3F8F6",
-  secondary: "#66705E",
-  secondaryStrong: "#596352",
-  secondarySoft: "#E4E8DF",
-  secondaryText: "#4F5948",
-  onSecondary: "#F6F8F3",
-  tertiary: "#9A6A55",
-  tertiaryStrong: "#7E5543",
-  tertiarySoft: "#EEDFD7",
-  tertiaryText: "#714B3B",
-  onTertiary: "#FBF5F2",
-  shadow: "rgba(33, 42, 39, 0.06)",
-  shadowStrong: "rgba(33, 42, 39, 0.18)",
-  scrim: "rgba(28, 34, 32, 0.50)",
-  ...lightSemanticColors,
-};
-
-const sageDark: Palette = {
-  background: "#0B0D0D",
-  surface: "#161A19",
-  surfaceAlt: "#212625",
-  surfaceStrong: "#3F4745",
-  border: "#6C7975",
-  controlBorder: "#88948F",
-  textStrong: "#EEF3F1",
-  text: "#DFE7E4",
-  textSecondary: "#B6C4BF",
-  textMuted: "#96A6A0",
-  primary: "#7FB0A4",
-  primaryStrong: "#64978B",
-  primarySoft: "#243734",
-  accentText: "#B3D5CC",
-  primaryText: "#EEF3F1",
-  onPrimary: "#1F302C",
-  secondary: "#AEB79F",
-  secondaryStrong: "#929C83",
-  secondarySoft: "#363C30",
-  secondaryText: "#D3DAC6",
-  onSecondary: "#262A21",
-  tertiary: "#C99A84",
-  tertiaryStrong: "#AF806B",
-  tertiarySoft: "#46342C",
-  tertiaryText: "#E6C4B4",
-  onTertiary: "#2F221C",
-  shadow: "rgba(0, 0, 0, 0.30)",
-  shadowStrong: "rgba(0, 0, 0, 0.52)",
-  scrim: "rgba(5, 6, 5, 0.70)",
-  ...darkSemanticColors,
-};
-
-export type PaletteId = "sage" | "clay" | "ocean" | "forest";
-
 export const DEFAULT_PALETTE_ID: PaletteId = "sage";
-
-export const PALETTES: Record<PaletteId, { light: Palette; dark: Palette }> = {
-  sage: { light: sageLight, dark: sageDark },
-  clay: { light: amberLight, dark: amberDark },
-  ocean: { light: petrolLight, dark: petrolDark },
-  forest: { light: serviLight, dark: serviDark },
-};
-
-/** A stored preference that names no palette falls back rather than blanking the theme. */
-export function resolvePaletteId(value: string | null): PaletteId {
-  // `hasOwn`, not `in`: "constructor" is `in` every object.
-  return value != null && Object.hasOwn(PALETTES, value) ? (value as PaletteId) : DEFAULT_PALETTE_ID;
-}
 
 /**
  * The mark drawing itself (`src/ui/brand.tsx`), on the brand kit's timeline
@@ -116,12 +32,8 @@ export const brandMark = {
    */
   wordAt: 450,
   wordCap: 44,
-  /**
-   * A cold start's mark: the same timeline stretched to `draw`, the finished
-   * mark held for `rest`, then a fade. At the kit's own 1120 ms and a 120 ms
-   * fade it was gone before it was seen (owner, 2026-10-02).
-   */
-  launch: { draw: 2000, rest: 300, fade: 400 },
+  /** A cold start's mark: the same timeline stretched to `draw`; what follows is the kit's `launchMelt`. */
+  launch: { draw: 2000 },
   /** The side leaves' ink, the kit's, the same on every palette; the thread and
    *  the middle leaf take the palette's accent, as Helix's and Gital's marks do. */
   sage: "#8B9583",

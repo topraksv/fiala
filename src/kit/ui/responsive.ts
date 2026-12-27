@@ -12,13 +12,6 @@ export function shouldUseWideGutter(viewportWidth: number): boolean {
   return viewportWidth >= DESKTOP_WIDTH;
 }
 
-/** Below this a pair of explained tiles stops fitting side by side. */
-const PAIRED_TILE_WIDTH = 640;
-
-export function shouldPairTiles(contentWidth: number): boolean {
-  return contentWidth >= PAIRED_TILE_WIDTH;
-}
-
 /** A narrow browser has no room for the blur to hide much, so the veil stays denser. */
 const COMPACT_NAV_MATERIAL_WIDTH = 600;
 
@@ -56,13 +49,6 @@ const SHEET_WIDTH = 640;
 
 export function shouldPresentOptionsAsSheet(viewportWidth: number): boolean {
   return viewportWidth < SHEET_WIDTH;
-}
-
-/** Where the sign-in's greeting and its form stand side by side. */
-const SPLIT_AUTH_HERO_WIDTH = 820;
-
-export function shouldSplitAuthHero(viewportWidth: number): boolean {
-  return viewportWidth >= SPLIT_AUTH_HERO_WIDTH;
 }
 
 /**

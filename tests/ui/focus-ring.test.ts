@@ -19,6 +19,8 @@ describe("the keyboard focus ring", () => {
   it("shows for the keyboard only, inside its own box so a card's clipping cannot cut it", () => {
     expect(css).not.toMatch(/:focus[^-]/);
     expect(css).toContain("outline-offset:-2px");
+    // Round a refused field it goes outside, or it would cover the red edge.
+    expect(css.indexOf("body [aria-invalid=true]:focus-visible{outline-offset:2px")).toBeGreaterThan(css.indexOf("textarea:focus-visible"));
   });
 
   // A sheet is react-native-web's Modal, which renders beside `#root` rather

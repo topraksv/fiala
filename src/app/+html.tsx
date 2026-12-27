@@ -5,22 +5,10 @@ import { contentSecurityPolicy } from "../kit/domain/web-security";
 import { tr } from "../i18n/tr";
 import { APP, NAME, SOCIAL_CARD } from "../parts/identity";
 import { focusRingCss } from "../kit/ui/focus-ring";
-import { APPEARANCE_KEYS, DEFAULT_PALETTE_ID, PALETTES } from "../ui/theme";
+import { PAINT_GROUND } from "../kit/ui/paint-ground";
+import { DEFAULT_PALETTE_ID, PALETTES } from "../ui/theme";
 
-const GROUNDS = Object.fromEntries(
-  Object.entries(PALETTES).map(([id, { light, dark }]) => [id, [light.background, dark.background]]),
-);
-
-// Runs before the bundle in every browser, so it is ES5 and swallows its own
-// errors. Storage has a try of its own: a browser that blocks site data throws
-// on reading `localStorage`, and should still get the system's scheme.
-const PAINT_GROUND = [
-  `try{var g=${JSON.stringify(GROUNDS)},p,t;`,
-  `try{p=localStorage.getItem(${JSON.stringify(APPEARANCE_KEYS.palette)});t=localStorage.getItem(${JSON.stringify(APPEARANCE_KEYS.theme)})}catch(e){}`,
-  `var d=t==="dark"||(t!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches),r=document.documentElement;`,
-  `r.style.background=(Object.prototype.hasOwnProperty.call(g,p)?g[p]:g[${JSON.stringify(DEFAULT_PALETTE_ID)}])[d?1:0];`,
-  `r.style.colorScheme=d?"dark":"light"}catch(e){}`,
-].join("");
+const { light, dark } = PALETTES[DEFAULT_PALETTE_ID];
 
 // Only under the deployed base: the dev server serves the root, where a worker scoped to
 // `/<app>/` would never control a page.
@@ -30,12 +18,10 @@ const REGISTER_WORKER = [
   `addEventListener("load",function(){navigator.serviceWorker.register("${BASE}sw.js",{scope:"${BASE}"}).catch(function(){})})}`,
 ].join("");
 
-const { light, dark } = PALETTES[DEFAULT_PALETTE_ID];
-
 const SITE_URL = `https://topraksv.github.io${BASE}`;
 
-/** One static document for every visitor: the script paints the stored ground before the bundle
- *  loads. `viewport-fit=cover` gives iOS Safari real safe-area insets. */
+/** One static document for every visitor: the script paints the stored scheme's ground before the
+ *  bundle loads. `viewport-fit=cover` gives iOS Safari real safe-area insets. */
 export default function Root({ children }: PropsWithChildren) {
   // From SDK 58 the export renders this document through React and hands the
   // bundle's scripts and react-native-web's styles to it here; a root that
@@ -64,8 +50,8 @@ export default function Root({ children }: PropsWithChildren) {
         {SOCIAL_CARD ? <meta property="og:image:height" content="630" /> : null}
         <meta name="twitter:card" content={SOCIAL_CARD ? "summary_large_image" : "summary"} />
         {/* Installing to the home screen. The browser's chrome
-            takes the default palette's ground per scheme on the first paint;
-            the root layout then writes the chosen palette's over both. */}
+            takes the system scheme's ground on the first paint; the root
+            layout then writes the chosen scheme's over both. */}
         <link rel="manifest" href={`${BASE}manifest.webmanifest`} />
         <link rel="apple-touch-icon" href={`${BASE}icons/apple-touch-icon.png`} />
         <meta name="apple-mobile-web-app-capable" content="yes" />

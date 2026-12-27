@@ -10,17 +10,15 @@ function isHovered(state: PressableStateCallbackType): boolean {
   return (state as { hovered?: boolean }).hovered === true;
 }
 
-function alphaHex(alpha: number): string {
+export function alphaHex(alpha: number): string {
   return Math.round(Math.min(1, Math.max(0, alpha)) * 255).toString(16).padStart(2, "0");
 }
 
-/**
- * A fill that is already translucent gets denser: one backgroundColor cannot
- * hold two layers, and the colour behind it is unknown here.
- */
-function denser(base: string, alpha: number): string {
-  const current = parseInt(base.slice(7, 9), 16) / 255;
-  return `${base.slice(0, 7)}${alphaHex(current + alpha)}`;
+/** `ink` laid over a translucent fill, as the one colour the two layers make on whatever lies behind them. */
+function washed(base: string, ink: string, alpha: number): string {
+  const kept = (parseInt(base.slice(7, 9), 16) / 255) * (1 - alpha);
+  const total = alpha + kept;
+  return `${composite(base.slice(0, 7), ink, alpha / total)}${alphaHex(total)}`;
 }
 
 type Level = keyof typeof INTERACTION_ALPHA;
@@ -35,7 +33,7 @@ function interactionFill(palette: Palette, base: string | undefined, level: Leve
   if (level == null) return opaque || translucent ? { backgroundColor: base } : {};
   const alpha = INTERACTION_ALPHA[level];
   if (opaque) return { backgroundColor: composite(base, palette.textStrong, alpha) };
-  if (translucent) return { backgroundColor: denser(base, alpha) };
+  if (translucent) return { backgroundColor: washed(base, palette.textStrong, alpha) };
   return { backgroundColor: `${palette.textStrong}${alphaHex(alpha)}` };
 }
 

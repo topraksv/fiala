@@ -1,5 +1,5 @@
-/** Resetting the data: parts chosen, their count shown, confirmed twice — once to what goes,
- *  once with the password — since it leaves every device and cannot be undone. */
+/** Resetting the data: parts chosen, their count shown, then one dialog that says what goes and
+ *  takes the password, since it leaves every device and cannot be undone. */
 
 import { useEffect, useState } from "react";
 import { View } from "react-native";
@@ -10,7 +10,7 @@ import { countDataReset, resetData } from "../kit/data/reset";
 import { HELD_HINT, heldScopes, RESET_SCOPES, type ResetScope } from "../parts/reset-parts";
 import { tr } from "../i18n/tr";
 import { Body, Button, Card, Divider, Screen, ToggleRow } from "../ui/components";
-import { appConfirm, appError, appPrompt } from "../kit/ui/dialog";
+import { appError, appPrompt } from "../kit/ui/dialog";
 import { spacing } from "../ui/theme";
 import { showNotice } from "../kit/ui/undo";
 
@@ -40,8 +40,7 @@ export default function DataResetScreen() {
   const choose = (scope: ResetScope, on: boolean) => setChosen((was) => RESET_SCOPES.filter((each) => (each === scope ? on : was.includes(each))));
 
   const confirmReset = async (count: number) => {
-    if (!(await appConfirm(tr.dataReset.confirmTitle, tr.dataReset.confirmBody(count), tr.dataReset.confirm))) return;
-    const password = await appPrompt(tr.account.confirmPasswordTitle, tr.dataReset.passwordBody, { confirmLabel: tr.common.done, kind: "password" });
+    const password = await appPrompt(tr.dataReset.confirmTitle, `${tr.dataReset.confirmBody(count)} ${tr.dataReset.passwordBody}`, { confirmLabel: tr.dataReset.confirm, kind: "password" });
     if (password == null) return;
     const refused = await verifyPassword(password);
     if (refused) return appError(refused);
@@ -76,9 +75,7 @@ export default function DataResetScreen() {
           ))}
         </Card>
         <View accessibilityLiveRegion="polite">{count == null ? null : <Body>{tr.dataReset.count(count)}</Body>}</View>
-        <View style={{ alignItems: "flex-start" }}>
-          <Button label={tr.dataReset.action} icon={Eraser} disabled={busy || !count} onPress={() => void reset()} />
-        </View>
+        <Button label={tr.dataReset.action} icon={Eraser} loading={busy} disabled={!count} onPress={() => void reset()} />
       </View>
     </Screen>
   );

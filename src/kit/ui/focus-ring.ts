@@ -21,6 +21,8 @@ export function focusRingCss(fallback: string): string {
   // rings the box, and a sheet's title, focused for a screen reader, is no control.
   return (
     `${selector}{${ring};outline-offset:-2px;}` +
+    // A refused field's own edge is red, and the ring would cover it.
+    `body [aria-invalid=true]:focus-visible{outline-offset:2px;}` +
     `body :focus-visible:has(> [data-focus-box]){outline:none;}` +
     `body :focus-visible > [data-focus-box]{${ring};outline-offset:2px;}` +
     `body [role=heading]:focus-visible{outline:none;}`

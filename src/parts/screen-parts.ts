@@ -9,9 +9,10 @@ import PackagePlus from "lucide-react-native/icons/package-plus";
 import type { LucideIcon } from "lucide-react-native";
 
 import { tr } from "../i18n/tr";
+import type { TabMotion } from "../kit/ui/tab-bar";
 
 /** The tabs before Settings, which every app ends on. */
-export const TABS: readonly { name: string; title: string; Icon: LucideIcon }[] = [
+export const TABS: readonly { name: string; title: string; Icon: LucideIcon; moves?: TabMotion; startsOver?: boolean }[] = [
   { name: "index", title: tr.tabs.status, Icon: House },
   { name: "cabinet", title: tr.tabs.cabinet, Icon: BriefcaseMedical },
   { name: "guide", title: tr.tabs.guide, Icon: BookOpen },

@@ -7,6 +7,16 @@
 
 import { Platform } from "react-native";
 import * as SecureStore from "expo-secure-store";
+import { APP } from "../../parts/identity";
+
+/**
+ * Device-local: the theme is read before the first frame by the web shell
+ * (`src/app/+html.tsx`), and both by the root layout.
+ */
+export const APPEARANCE_KEYS = { theme: `${APP}.theme`, palette: `${APP}.palette` } as const;
+
+/** Set once this device's account needs no tour; the next account is asked again. */
+export const TOUR_SEEN_KEY = `${APP}.tour.seen`;
 
 export const kv = {
   async get(key: string): Promise<string | null> {
@@ -46,18 +56,24 @@ export const kv = {
 /**
  * A device-local on/off choice, on unless turned off: read once at start,
  * changed at once for every screen holding it. The shape `useSyncExternalStore`
- * takes, so a hook is one line.
+ * takes, so a hook is one line. `ready` settles when the stored choice is in:
+ * the root layout waits for it, so a first frame never draws what was turned off.
+ * It never rejects: a store that cannot be read leaves the switch on.
  */
 export function kvSwitch(key: string) {
   let on = true;
   const listeners = new Set<() => void>();
   const tell = () => listeners.forEach((listener) => listener());
-  void kv.get(key).then((stored) => {
-    if (stored !== "false") return;
-    on = false;
-    tell();
-  });
+  const ready = kv.get(key).then(
+    (stored) => {
+      if (stored !== "false") return;
+      on = false;
+      tell();
+    },
+    () => {},
+  );
   return {
+    ready,
     subscribe(listener: () => void): () => void {
       listeners.add(listener);
       return () => listeners.delete(listener);

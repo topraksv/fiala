@@ -42,7 +42,9 @@ import {
 import { runsOn, timesOf } from "../domain/doses";
 import { tr } from "../i18n/tr";
 import { shareText } from "../kit/services/share";
-import { Body, Button, Card, ChipRow, Chips, ChoiceTile, DisclosureChip, EmptyState, ListRow, ReadFailed, rowsOf, Screen, Segmented, SectionHeader, TileGrid, useTileColumns } from "../ui/components";
+import { Body, Button, Card, ChipRow, ChoiceTile, DisclosureChip, EmptyState, ListRow, ReadFailed, rowsOf, Screen, SectionHeader, useTileColumns } from "../ui/components";
+import { Chips, TileGrid } from "../kit/ui/tiles";
+import { Segmented } from "../kit/ui/segmented";
 import { appError } from "../kit/ui/dialog";
 import { daysOf, doseAmount } from "../ui/doses";
 import { radioGroupKeys } from "../kit/ui/keys";
@@ -230,7 +232,7 @@ function Figure({ value, label, detail, tone }: { value: number; label: string; 
         borderRadius: radius.lg,
         borderCurve: "continuous",
         borderWidth: tinted ? 0 : StyleSheet.hairlineWidth,
-        borderColor: palette.border + alpha.edge,
+        borderColor: palette.border,
         backgroundColor: tinted ? palette[tone] + alpha.noticeTint : palette.surface,
       }}
     >

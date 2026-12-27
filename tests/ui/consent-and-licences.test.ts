@@ -1,6 +1,6 @@
 /** What only Fiala's notice holds: health consent apart from it, and Yardım's licence list. */
 
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -24,13 +24,9 @@ describe("health consent", () => {
 });
 
 describe("Yardım's licence list", () => {
-  it("names every dependency under the licence its package declares, and every bundled typeface under the OFL", () => {
-    const { "SIL OFL 1.1": fonts, ...packages } = OPEN_SOURCE;
-    const named = Object.entries(packages).flatMap(([licence, names]) => names.map((name) => [name, licence] as const));
+  it("names every dependency under the licence its package declares", () => {
+    const named = Object.entries(OPEN_SOURCE).flatMap(([licence, names]) => names.map((name) => [name, licence] as const));
     expect(named.map(([name]) => name).sort()).toEqual(Object.keys(JSON.parse(read("package.json")).dependencies).sort());
     for (const [name, licence] of named) expect(JSON.parse(read(`node_modules/${name}/package.json`)).license, name).toBe(licence);
-    const ofl = readdirSync(join(root, "assets/fonts")).filter((file) => file.endsWith("-OFL.txt"));
-    expect(fonts).toHaveLength(ofl.length);
-    for (const file of ofl) expect(read(`assets/fonts/${file}`)).toContain("SIL Open Font License, Version 1.1");
   });
 });

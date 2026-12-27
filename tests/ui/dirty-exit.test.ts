@@ -71,6 +71,13 @@ describe("the draft guard's wiring", () => {
     });
   }
 
+  it("the form sheet asks on all three, and stays while it saves", () => {
+    const source = read("src/kit/ui/sheets.tsx");
+    expect(source).toMatch(/const close = \(\) => \{\s+if \(!saving\) confirmDiscard\(dirty, onClose\);/);
+    expect(source).toMatch(/onDismiss=\{close\} dirty=\{dirty \|\| saving\}/);
+    expect(source).toMatch(/label=\{tr\.common\.cancel\}[^>]*onPress=\{close\}/);
+  });
+
   it.each(["src/app/feedback.tsx", "src/app/account-security.tsx"])("%s guards its route", (path) => {
     expect(read(path)).toMatch(/useDirtyExitGuard\(/);
   });

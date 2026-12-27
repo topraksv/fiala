@@ -17,16 +17,14 @@ import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 
 import { tr } from "../../i18n/tr";
-import { APP } from "../../parts/identity";
-import { kv } from "../services/kv";
+import { kv, TOUR_SEEN_KEY } from "../services/kv";
 import { useModalAccessibility } from "./accessibility";
 import { Button, SlideUp, usePulledOnce } from "../../ui/components";
 import { Actions, DialogShell } from "./dialog";
 import { useLaunched } from "./launch";
-import { circle, font, motion, spacing, tour, type, useTheme } from "../../ui/theme";
+import { circle, motion, spacing, tour, type, useTheme, weight } from "../../ui/theme";
 import { Artwork, holdsData } from "../../parts/tour-art";
 
-const SEEN_KEY = `${APP}.tour.seen`;
 const SLIDES = tr.tour.slides;
 
 /** Mounted on the first tab: the one screen every first open reaches. */
@@ -37,9 +35,9 @@ export function FirstRunTour() {
   useEffect(() => {
     if (!settled) return;
     void (async () => {
-      if ((await kv.get(SEEN_KEY)) === "true") return;
+      if ((await kv.get(TOUR_SEEN_KEY)) === "true") return;
       // Remembered, so emptying it later does not make the account new.
-      if (await holdsData()) return void kv.set(SEEN_KEY, "true");
+      if (await holdsData()) return void kv.set(TOUR_SEEN_KEY, "true");
       setOpen(true);
     })().catch(() => {});
   }, [settled]);
@@ -48,7 +46,7 @@ export function FirstRunTour() {
     <TourModal
       onClose={() => {
         setOpen(false);
-        void kv.set(SEEN_KEY, "true");
+        void kv.set(TOUR_SEEN_KEY, "true");
       }}
     />
   );
@@ -75,7 +73,7 @@ export function TourModal({ onClose }: { onClose: () => void }) {
         <Text style={[type.body, { color: palette.textSecondary }]}>{slide.body}</Text>
       </View>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: spacing.lg }}>
-        <Text style={[type.small, { color: palette.textSecondary, fontFamily: font.semibold }]}>{`${step + 1} / ${SLIDES.length}`}</Text>
+        <Text style={[type.small, { color: palette.textSecondary, fontWeight: weight.semibold }]}>{`${step + 1} / ${SLIDES.length}`}</Text>
         <View accessible={false} style={{ flexDirection: "row", gap: spacing.xs }}>
           {SLIDES.map((_, at) => (
             <View

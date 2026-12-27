@@ -1,0 +1,567 @@
+/**
+ * What is pressed or read as a value: the check, the switch, the progress bar, the choice tile and the buttons.
+ * Apart from `components.tsx`, which re-exports it, so the screen frame and the controls change separately.
+ */
+
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Animated, Easing, Platform, type PressableStateCallbackType, StyleSheet, Text, View, type ViewStyle } from "react-native";
+import { useReducedMotion, useSpringTo } from "./motion";
+import { alpha, borderWidth, buttonWork, checkMark, chip, circle, controlSize, disabledPrimary, field as fieldSize, iconSize, iconStroke, maxFontScale, motion, offset, type Palette, pillButton, progressBar, radius, spacing, themeShadow, toggleSize, type, useTheme, weight } from "../../ui/theme";
+import Check from "lucide-react-native/icons/check";
+import { tr } from "../../i18n/tr";
+import { budgetLevel, springOver } from "./control-rules";
+import { errorNotice, selectionTap, successNotice, warningNotice } from "./haptics";
+import { Press } from "./press";
+import { webKeys } from "./keys";
+import Minus from "lucide-react-native/icons/minus";
+import { interactionSurface } from "./interaction";
+import type { LucideIcon } from "lucide-react-native";
+import { FOCUS_BOX } from "./focus-ring";
+import { SuccessMark, SuccessPop } from "./states";
+
+const ON_UI = Platform.OS !== "web";
+
+const checkCircle = {
+  width: controlSize.check,
+  height: controlSize.check,
+  borderRadius: circle(controlSize.check),
+  alignItems: "center",
+  justifyContent: "center",
+} as const;
+
+/** The empty ring, or the filled circle and its tick popping in (`docs/UI.md` section 7, Check): a thing done and a thing chosen are one mark. */
+export function CheckMark({ checked }: { checked: boolean }) {
+  const { palette } = useTheme();
+  return checked ? (
+    <SuccessPop>
+      <View style={[checkCircle, { backgroundColor: palette[checkMark.fill] }]}>
+        <Check accessible={false} size={iconSize.compact} color={palette[checkMark.ink]} strokeWidth={iconStroke.mark} />
+      </View>
+    </SuccessPop>
+  ) : (
+    <View style={[checkCircle, { borderWidth: borderWidth.selected, borderColor: palette.controlBorder }]} />
+  );
+}
+
+const THUMB = { width: toggleSize.thumb.width, height: toggleSize.thumb.height, borderRadius: toggleSize.thumb.radius } as const;
+
+/**
+ * The track fills with the brand as the thumb springs across, on carries a tick and off a dash so the
+ * state never rests on colour alone, and the thumb is a lens with a hairline
+ * and a shadow, which swells under a finger. It is only the control: the row beside it names it
+ * (`ToggleRow`), and the label here is what a screen reader hears.
+ */
+export function Toggle({ value, onValueChange, label, disabled = false }: { value: boolean; onValueChange: (value: boolean) => void; label: string; disabled?: boolean }) {
+  const { palette } = useTheme();
+  const [progress] = useState(() => new Animated.Value(value ? 1 : 0));
+  const [swell] = useState(() => new Animated.Value(1));
+  const reducedMotion = useReducedMotion();
+  useSpringTo(progress, value ? 1 : 0);
+  const hold = (down: boolean) => {
+    if (reducedMotion) return swell.setValue(1);
+    Animated.spring(swell, { toValue: down ? toggleSize.held : 1, useNativeDriver: ON_UI, ...motion.spring.press }).start();
+  };
+  const flip = () => {
+    if (disabled) return;
+    selectionTap();
+    onValueChange(!value);
+  };
+  const lit = value && !disabled;
+  return (
+    <Press
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      aria-checked={value}
+      accessibilityState={{ checked: value, disabled }}
+      disabled={disabled}
+      onPress={flip}
+      onPressIn={() => hold(true)}
+      onPressOut={() => hold(false)}
+      {...webKeys({ " ": flip }, { repeats: false })}
+      style={{ minHeight: controlSize.minimumTarget, justifyContent: "center" }}
+    >
+      <View
+        style={{
+          width: toggleSize.width,
+          height: toggleSize.height,
+          borderRadius: toggleSize.radius,
+          // Inside the border, so the thumb sits `padding` from the track's edge.
+          paddingHorizontal: toggleSize.padding - borderWidth.outline,
+          overflow: "hidden",
+          justifyContent: "center",
+          backgroundColor: palette.surfaceStrong,
+          borderWidth: borderWidth.outline,
+          borderColor: lit ? palette.primary : palette.controlBorder,
+        }}
+      >
+        {/* The fill fades over a still track rather than tweening its colour,
+            which keeps the spring on the native driver. */}
+        {disabled ? null : <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: palette.primary, opacity: progress }]} />}
+        <View
+          pointerEvents="none"
+          style={[StyleSheet.absoluteFill, { paddingHorizontal: toggleSize.glyphInset - borderWidth.outline, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }]}
+        >
+          <Check accessible={false} size={toggleSize.glyph} color={lit ? palette.onPrimary : "transparent"} strokeWidth={iconStroke.mark} />
+          <Minus accessible={false} size={toggleSize.glyph} color={!value && !disabled ? palette.textSecondary : "transparent"} strokeWidth={iconStroke.mark} />
+        </View>
+        <Animated.View
+          style={{
+            ...THUMB,
+            backgroundColor: disabled || !value ? palette.textSecondary : palette.onPrimary,
+            borderWidth: StyleSheet.hairlineWidth,
+            borderColor: palette.border,
+            ...themeShadow.toggleThumb(palette),
+            transform: [{ translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [0, toggleSize.travel] }) }, { scale: swell }],
+          }}
+        />
+      </View>
+    </Press>
+  );
+}
+
+/**
+ * A share filling on the spring from wherever it was last drawn, never from
+ * zero (`docs/UI.md` section 7). Decoration: the figure beside it is the text.
+ * `tall` is for a summary card's headline figure. `budget` is the tallest and takes the colour of what the
+ * share has reached; on its way up past a level it is felt once and tells `onCross`, whose caller says it aloud.
+ */
+export function ProgressBar({ value, color, tall = false, budget = false, onCross }: { value: number; color?: string; tall?: boolean; budget?: boolean; onCross?: (level: "warn" | "over") => void }) {
+  const { palette, scheme } = useTheme();
+  const [width, setWidth] = useState(0);
+  // Past the end the fill would slide off the track's left side.
+  const share = Math.min(1, value);
+  const [progress] = useState(() => new Animated.Value(share));
+  useSpringTo(progress, share);
+  const level = budget ? budgetLevel(value) : null;
+  const reached = useRef(level);
+  useEffect(() => {
+    const before = reached.current;
+    reached.current = level;
+    if (level == null || level === before || before === "over") return;
+    if (level === "over") errorNotice();
+    else warningNotice();
+    onCross?.(level);
+  }, [level, onCross]);
+  const height = budget ? progressBar.budget : tall ? progressBar.tall : progressBar.height;
+  const fill = level === "over" ? palette.error : level === "warn" ? palette.warning : (color ?? (budget ? palette.primary : scheme === "light" ? palette.secondaryStrong : palette.secondary));
+  return (
+    <View
+      accessible={false}
+      onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+      style={{ height, borderRadius: circle(height), backgroundColor: budget ? palette.surfaceStrong : palette.surfaceAlt, overflow: "hidden" }}
+    >
+      {/* Slid in from the left rather than widened, so the spring runs on the
+          native driver and the rounded end stays round. Hidden until measured,
+          or the first frame would draw it full. */}
+      <Animated.View
+        style={{
+          height,
+          borderRadius: circle(height),
+          backgroundColor: fill,
+          opacity: width > 0 ? 1 : 0,
+          transform: [{ translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [-width, 0] }) }],
+        }}
+      />
+    </View>
+  );
+}
+
+/**
+ * What makes a pressable one answer of a radio group: its role and state, and
+ * a press that touches and answers only when it is not the answer already.
+ */
+export function radioChoice({ label, hint, selected, disabled = false, onPress }: { label: string; hint?: string; selected: boolean; disabled?: boolean; onPress: () => void }) {
+  return {
+    accessibilityRole: "radio",
+    accessibilityLabel: label,
+    accessibilityHint: hint,
+    "aria-checked": selected,
+    accessibilityState: { checked: selected, disabled },
+    disabled,
+    onPress: () => {
+      if (selected) return;
+      selectionTap();
+      onPress();
+    },
+  } as const;
+}
+
+/**
+ * One tile, one answer. The shell will not let a caller change the box when
+ * it is chosen — a thickening ring or a bolder label re-wraps the row — so
+ * colour, fill and the accessible state carry the choice. Pressed again, a
+ * chosen tile does nothing: no touch, and no write for its caller to make.
+ */
+export function ChoiceTile({
+  label,
+  accessibilityLabel,
+  accessibilityHint,
+  description,
+  selected,
+  onPress,
+  disabled = false,
+  children,
+  layout = "stack",
+  minHeight,
+  basis,
+  surface,
+}: {
+  label: string;
+  /** What a screen reader hears, where the label is short for the eye: "Pzt" is "Pazartesi". */
+  accessibilityLabel?: string;
+  accessibilityHint?: string;
+  description?: string;
+  selected: boolean;
+  onPress: () => void;
+  disabled?: boolean;
+  children?: ReactNode;
+  /** `stack` puts the content over the label; `row` beside it. */
+  layout?: "stack" | "row";
+  minHeight: number;
+  /** `flexBasis` for a wrapping grid; omit to share the row evenly. */
+  basis?: `${number}%`;
+  /** Draw in a palette the app is not wearing — the appearance card previews its choices. */
+  surface?: Palette;
+}) {
+  const { palette } = useTheme();
+  const p = surface ?? palette;
+  const row = layout === "row";
+  return (
+    <Press
+      {...radioChoice({ label: accessibilityLabel ?? label, hint: accessibilityHint, selected, disabled, onPress })}
+      style={(state) => ({
+        flexGrow: 1,
+        flexBasis: basis ?? 0,
+        minWidth: 0,
+        minHeight,
+        padding: spacing.sm,
+        gap: row ? spacing.md : spacing.xs,
+        flexDirection: row ? "row" : "column",
+        alignItems: "center",
+        justifyContent: "center",
+        borderRadius: radius.md,
+        borderWidth: borderWidth.selected,
+        borderColor: selected && !disabled ? p.primary : p.controlBorder,
+        // Disabled is said in colour, never by fading: a refused control still explains itself.
+        ...interactionSurface(p, state, {
+          base: disabled ? p.surfaceAlt : selected ? p.primary + alpha.selectedTint : p.surface,
+          enabled: !disabled,
+        }),
+      })}
+    >
+      {children}
+      <View style={row ? { flex: 1, minWidth: 0, justifyContent: "center" } : { minWidth: 0 }}>
+        <Text
+          style={[
+            description ? type.body : type.small,
+            {
+              color: selected ? p.textStrong : p.text,
+              fontWeight: weight.semibold,
+              textAlign: row ? "left" : "center",
+              flexShrink: 1,
+            },
+          ]}
+        >
+          {label}
+        </Text>
+        {description ? (
+          <Text style={[type.small, { color: p.textSecondary, marginTop: offset.tuck, textAlign: row ? "left" : "center", flexShrink: 1 }]}>
+            {description}
+          </Text>
+        ) : null}
+      </View>
+    </Press>
+  );
+}
+
+/**
+ * What a chip paints inside its 44-point box (`FOCUS_BOX`): the pill, filled with the accent once chosen. A refused
+ * one has no fill and a fainter edge: its ink is the quietest that reads already, so ink cannot say it.
+ */
+export function chipPill(palette: Palette, state: PressableStateCallbackType, selected: boolean, disabled = false): ViewStyle {
+  return {
+    height: controlSize.compact,
+    paddingHorizontal: chip.padX,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.xs + offset.tight,
+    borderRadius: chip.radius,
+    borderWidth: borderWidth.outline,
+    borderColor: disabled ? palette.border : selected ? palette.primary : palette.controlBorder,
+    ...interactionSurface(palette, state, { base: disabled ? undefined : selected ? palette.primary : palette.surfaceAlt, enabled: !disabled }),
+  };
+}
+
+type ButtonVariant = "primary" | "secondary" | "ghost";
+
+function buttonLook(palette: Palette, variant: ButtonVariant, quiet: boolean): { background?: string; foreground: string; boxShadow?: string } {
+  if (variant === "primary") {
+    if (!quiet) return { background: palette.primary, foreground: palette.onPrimary, boxShadow: pillButton.topLight };
+    // The edge is a shadow, which takes no room: a border would resize the button as it is enabled.
+    const edge = `inset 0 0 0 ${disabledPrimary.edgeWidth}px ${palette[disabledPrimary.edge]}${disabledPrimary.edgeAlpha}`;
+    return { background: palette[disabledPrimary.fill], foreground: palette[disabledPrimary.label], boxShadow: edge };
+  }
+  if (variant === "secondary") return { background: palette.surfaceAlt, foreground: quiet ? palette.textSecondary : palette.text };
+  return { foreground: quiet ? palette.textSecondary : palette.accentText };
+}
+
+/**
+ * One face of a working button: it arrives from below and leaves at the top. `stays` keeps a face that has left
+ * in the layout, unseen; any other is unmounted, so a hidden spinner turns for nobody.
+ */
+function Roll({ shown, stays = false, from = 1, ms = motion.springWindow.entrance, style, children }: { shown: boolean; stays?: boolean; from?: number; ms?: number; style: ViewStyle; children: ReactNode }) {
+  const reducedMotion = useReducedMotion();
+  // 0 is below, 1 in place and 2 above.
+  const [place] = useState(() => new Animated.Value(shown ? 1 : 0));
+  const was = useRef(shown);
+  const [left, setLeft] = useState(!shown);
+  if (shown && left) setLeft(false);
+  useEffect(() => {
+    const same = was.current === shown;
+    was.current = shown;
+    if (reducedMotion) return place.setValue(shown ? 1 : 0);
+    if (same) return;
+    if (shown) {
+      place.setValue(0);
+      Animated.spring(place, { toValue: 1, useNativeDriver: ON_UI, ...springOver(ms) }).start();
+    } else {
+      Animated.timing(place, { toValue: 2, duration: motion.standard, easing: Easing.inOut(Easing.quad), useNativeDriver: ON_UI }).start(({ finished }) => {
+        if (finished) setLeft(true);
+      });
+    }
+  }, [shown, place, ms, reducedMotion]);
+  if (!stays && !shown && (left || reducedMotion)) return null;
+  const inputRange = [0, 1, 2];
+  return (
+    <Animated.View
+      style={[
+        style,
+        {
+          opacity: place.interpolate({ inputRange, outputRange: [0, 1, 0] }),
+          transform: [
+            { translateY: place.interpolate({ inputRange, outputRange: [buttonWork.travel, 0, -buttonWork.travel] }) },
+            { scale: place.interpolate({ inputRange, outputRange: [from, 1, 1] }) },
+          ],
+        },
+      ]}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+const spinnerStyles = StyleSheet.create({
+  // The browser turns it on its own clock, as react-native-web's ActivityIndicator does: `Animated` would redraw it from JS on every frame of the wait.
+  turning: {
+    animationKeyframes: [{ "0%": { transform: "rotate(0deg)" }, "100%": { transform: "rotate(360deg)" } }],
+    animationDuration: `${buttonWork.turn}ms`,
+    animationTimingFunction: "linear",
+    animationIterationCount: "infinite",
+  } as ViewStyle,
+});
+
+/** The open ring that says work is running; it stands still where motion is reduced. */
+export function Spinner({ color, size = buttonWork.spinner, stroke = buttonWork.stroke }: { color: string; size?: number; stroke?: number }) {
+  const reducedMotion = useReducedMotion();
+  const [turn] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    if (!ON_UI || reducedMotion) return;
+    const loop = Animated.loop(Animated.timing(turn, { toValue: 1, duration: buttonWork.turn, easing: Easing.linear, useNativeDriver: true }));
+    loop.start();
+    return () => loop.stop();
+  }, [turn, reducedMotion]);
+  const ring = [{ width: size, height: size, borderRadius: circle(size), borderWidth: stroke }, { borderColor: color, borderTopColor: "transparent" }];
+  if (!ON_UI) return <View style={[ring, !reducedMotion && spinnerStyles.turning]} />;
+  return <Animated.View style={[ring, { transform: [{ rotate: turn.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] }) }] }]} />;
+}
+
+/** What a button shows: its label, the wait, or the mark, which gives way to the label by itself however long `done` stays set. */
+function useButtonPhase(loading: boolean, done: boolean): "rest" | "work" | "done" {
+  const [read, setRead] = useState(false);
+  useEffect(() => {
+    if (!done) return;
+    successNotice();
+    const timer = setTimeout(() => setRead(true), buttonWork.doneHold);
+    return () => {
+      clearTimeout(timer);
+      setRead(false);
+    };
+  }, [done]);
+  return done && !read ? "done" : loading ? "work" : "rest";
+}
+
+const FACE = { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center" } as const;
+
+/**
+ * `primary` for the one action a surface is for, `secondary`
+ * for an action beside something else (a row's "Şimdi Güncelle"), `ghost` for
+ * the way out. `loading` holds the button while its work runs, and `done` then answers with a tick. The label keeps
+ * its room meanwhile, so the button's width and the page around it stay still.
+ */
+export function Button({
+  label,
+  accessibilityLabel = label,
+  testID,
+  onPress,
+  variant = "primary",
+  disabled = false,
+  loading,
+  done,
+  icon: Icon,
+  size = "md",
+  expanded,
+}: {
+  label: string;
+  /** What a screen reader hears, where the label leaves out which record it acts on. It keeps the label's words, which voice control listens for. */
+  accessibilityLabel?: string;
+  testID?: string;
+  onPress: () => void;
+  variant?: ButtonVariant;
+  disabled?: boolean;
+  loading?: boolean;
+  /** The work succeeded: the tick shows for `buttonWork.doneHold`, felt as a success, and the label returns. Clear it before the next press. */
+  done?: boolean;
+  icon?: LucideIcon;
+  size?: "md" | "sm";
+  /** Set on a button that shows and hides what follows it, as Helix's does. */
+  expanded?: boolean;
+}) {
+  const { palette } = useTheme();
+  const reducedMotion = useReducedMotion();
+  const phase = useButtonPhase(loading === true, done === true);
+  const works = loading !== undefined || done !== undefined;
+  const small = size === "sm";
+  const held = disabled || phase !== "rest";
+  const look = buttonLook(palette, variant, disabled && phase === "rest");
+  const text = [small ? type.buttonCompact : type.button, { color: look.foreground, textAlign: "center", flexShrink: 1 }] as const;
+  const face = { flexDirection: "row", gap: spacing.sm, alignItems: "center", justifyContent: "center" } as const;
+  const content = (
+    <>
+      {Icon ? <Icon accessible={false} size={small ? iconSize.compact : iconSize.control} color={look.foreground} strokeWidth={iconStroke.regular} /> : null}
+      <Text style={text}>{label}</Text>
+    </>
+  );
+  return (
+    <Press
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      aria-expanded={expanded}
+      // react-native-web reads no `accessibilityState`.
+      aria-busy={loading === true}
+      accessibilityState={{ disabled: held, busy: loading === true, expanded }}
+      disabled={held}
+      onPress={onPress}
+      wave={variant === "primary"}
+      light={variant !== "primary"}
+      style={(state) => ({
+        ...interactionSurface(palette, state, { base: look.background, enabled: !held }),
+        boxShadow: look.boxShadow,
+        borderRadius: pillButton.radius,
+        borderCurve: "continuous",
+        paddingVertical: small ? spacing.sm : spacing.md,
+        paddingHorizontal: pillButton.padX,
+        // The box is the minimum target even when small: `hitSlop` does nothing on the web.
+        minHeight: controlSize.minimumTarget,
+        minWidth: works ? buttonWork.minWidth : undefined,
+        ...face,
+      })}
+    >
+      {works ? (
+        <>
+          <Roll shown={phase === "rest"} stays ms={buttonWork.labelBack} style={{ ...face, flexShrink: 1 }}>
+            {content}
+          </Roll>
+          <Roll shown={phase === "work"} style={FACE}>
+            {reducedMotion ? <Text style={text}>{tr.feedback.sending}</Text> : <Spinner color={look.foreground} />}
+          </Roll>
+          <Roll shown={phase === "done"} from={buttonWork.enterScale} style={FACE}>
+            <SuccessMark size={iconSize.tile} ink={look.foreground} />
+          </Roll>
+        </>
+      ) : (
+        content
+      )}
+    </Press>
+  );
+}
+
+/**
+ * The pressable box is the 44-point minimum, the chip
+ * painted inside it the compact one. Its label is required, because an icon
+ * alone says nothing to a screen reader — and a record's control names the
+ * record. `text` writes words beside the icon, for a row that offers several of
+ * one action, which the icon alone cannot tell apart.
+ */
+export function IconButton({
+  icon: Icon,
+  label,
+  text,
+  onPress,
+  tone = "default",
+  disabled = false,
+  on,
+  expanded,
+  field = false,
+}: {
+  icon: LucideIcon;
+  label: string;
+  text?: string;
+  /** Beside a text field: the chip is the field's own height, so the two line up top and bottom. */
+  field?: boolean;
+  onPress: () => void;
+  tone?: "default" | "danger" | "primary";
+  disabled?: boolean;
+  /** A toggle's state: on fills the icon and the button, and a screen reader hears it pressed. */
+  on?: boolean;
+  /** A button that shows and hides what it controls, as `Button`'s `expanded` does. */
+  expanded?: boolean;
+}) {
+  const { palette } = useTheme();
+  // Red reads 3:1 on this fill, enough for the icon and not for words: those stay in the text's own ink.
+  const color = disabled
+    ? palette.textMuted
+    : tone === "danger" ? palette.errorText : tone === "primary" || on ? palette.accentText : text ? palette.text : palette.textSecondary;
+  return (
+    <Press
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      aria-pressed={on}
+      aria-expanded={expanded}
+      // A phone has no `aria-pressed` (React Native 0.86 maps none): there the state is `selected`.
+      accessibilityState={Platform.OS === "web" ? { disabled, expanded } : { disabled, selected: on, expanded }}
+      disabled={disabled}
+      onPress={onPress}
+      // Beside words the chip is as wide as they are, and the round scale would pull its ends in too far.
+      round={!text}
+      style={{ minWidth: controlSize.minimumTarget, minHeight: controlSize.minimumTarget, alignItems: "center", justifyContent: "center" }}
+    >
+      {(state) => (
+        <View
+          {...FOCUS_BOX}
+          style={{
+            width: text ? undefined : field ? fieldSize.height : controlSize.compact,
+            height: field ? fieldSize.height : controlSize.compact,
+            paddingHorizontal: text ? spacing.md : undefined,
+            flexDirection: "row",
+            gap: spacing.xs,
+            borderRadius: field ? fieldSize.radius : radius.full,
+            ...interactionSurface(palette, state, { base: tone === "primary" || on ? palette.primarySoft : palette.surfaceAlt, enabled: !disabled }),
+            alignItems: "center",
+            justifyContent: "center",
+            borderWidth: StyleSheet.hairlineWidth,
+            borderColor: palette.controlBorder,
+          }}
+        >
+          <Icon accessible={false} size={text ? iconSize.compact : iconSize.control} color={color} fill={on ? color : "none"} strokeWidth={iconStroke.regular} />
+          {text ? (
+            <Text maxFontSizeMultiplier={maxFontScale.measuredBox} style={[type.buttonCompact, { color: tone === "danger" && !disabled ? palette.text : color }]}>
+              {text}
+            </Text>
+          ) : null}
+        </View>
+      )}
+    </Press>
+  );
+}

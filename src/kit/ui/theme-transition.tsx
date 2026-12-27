@@ -1,19 +1,63 @@
 /**
- * A theme change that does not read as a reload. View Transitions cross-fade the real pixels; elsewhere the
- * PREVIOUS background fades over the new theme, armed before the change commits so the first frame is veiled.
+ * A theme change that does not read as a reload. In a browser with View Transitions the page in its new theme opens
+ * as a circle from the control that asked, or cross-fades when no control is named. Everywhere else, phones
+ * included, `ThemeDissolve` fades the PREVIOUS background over the new theme, armed before the change commits so the
+ * first frame is veiled. Where motion is reduced the change shows at once.
  */
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Animated, Easing, Platform, StyleSheet, type ViewStyle } from "react-native";
-import { kv } from "../services/kv";
-import { useReducedMotion } from "./motion";
-import { APPEARANCE_KEYS, motion, useTheme, type PaletteId, type ThemePreference } from "../../ui/theme";
+import { APPEARANCE_KEYS, kv } from "../services/kv";
+import { isReducedMotion, useReducedMotion } from "./motion";
+import { motion, useTheme, type PaletteId, type ThemePreference } from "../../ui/theme";
 
-type ViewTransitionStarter = { startViewTransition: (callback: () => void) => unknown };
+type ViewTransition = { ready: Promise<void>; finished: Promise<void> };
+type ViewTransitionStarter = { startViewTransition: (callback: () => void) => ViewTransition };
+
+/** A place in the window, in its own points. */
+interface Origin {
+  x: number;
+  y: number;
+}
+
+// The old page stays whole underneath and the new one is cut to a growing circle over it. Only under the root's
+// attribute, so a change that names no control keeps the browser's own cross-fade.
+const CIRCLE = `
+:root[data-kit-theme-circle]::view-transition-old(root) { animation: none; z-index: 0; }
+:root[data-kit-theme-circle]::view-transition-new(root) { animation: kit-theme-circle ${motion.themeCircle}ms ${motion.webEase} both; z-index: 1; }
+@keyframes kit-theme-circle {
+  from { clip-path: circle(0 at var(--kit-theme-x) var(--kit-theme-y)); }
+  to { clip-path: circle(var(--kit-theme-r) at var(--kit-theme-x) var(--kit-theme-y)); }
+}
+`;
+
+if (typeof document !== "undefined" && !document.getElementById("kit-theme-circle")) {
+  const style = document.createElement("style");
+  style.id = "kit-theme-circle";
+  style.textContent = CIRCLE;
+  document.head.append(style);
+}
+
+/** The circle now opening: a change made during it starts another, and the first one's end must not close that one. */
+let opening = 0;
+
+/** Readies the root for the circle; its return ends it. The radius reaches the window's farthest corner. */
+function openCircle({ x, y }: Origin): () => void {
+  const mine = ++opening;
+  const root = document.documentElement;
+  const reach = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+  root.style.setProperty("--kit-theme-x", `${x}px`);
+  root.style.setProperty("--kit-theme-y", `${y}px`);
+  root.style.setProperty("--kit-theme-r", `${reach}px`);
+  root.toggleAttribute("data-kit-theme-circle", true);
+  return () => {
+    if (mine === opening) root.toggleAttribute("data-kit-theme-circle", false);
+  };
+}
 
 let pendingBackground: string | null = null;
 
-/** The document, where the browser can cross-fade a change itself. */
+/** The document, where the browser can draw the change itself. */
 function viewTransitionDocument(): ViewTransitionStarter | null {
   const doc = typeof document === "undefined" ? null : (document as unknown as Partial<ViewTransitionStarter>);
   return typeof doc?.startViewTransition === "function" ? (doc as ViewTransitionStarter) : null;
@@ -31,8 +75,11 @@ export function subscribeAppearance(listener: (next: Partial<Appearance>) => voi
   return () => void appearanceListeners.delete(listener);
 }
 
-/** The settings screen's one door into the theme. `fromBackground` is what the veil fades out of. */
-export function setAppearance(next: Partial<Appearance>, fromBackground: string) {
+/**
+ * The settings screen's one door into the theme. `fromBackground` is what the veil fades out of; `origin` is the
+ * middle of the control that asked, where a browser's circle opens. A phone takes the veil whatever `origin` says.
+ */
+export function setAppearance(next: Partial<Appearance>, fromBackground: string, origin?: Origin) {
   // A write the keychain refuses still leaves the choice applied for this run.
   if (next.theme) kv.set(APPEARANCE_KEYS.theme, next.theme).catch(() => {});
   if (next.palette) kv.set(APPEARANCE_KEYS.palette, next.palette).catch(() => {});
@@ -42,15 +89,21 @@ export function setAppearance(next: Partial<Appearance>, fromBackground: string)
     committed = true;
     for (const listener of appearanceListeners) listener(next);
   };
+  if (isReducedMotion()) return commit();
   const doc = viewTransitionDocument();
   pendingBackground = doc ? null : fromBackground;
   if (!doc) return commit();
+  const close = origin ? openCircle(origin) : () => {};
   try {
     // React 19 flushes a click synchronously, so the commit lands before the "after" snapshot.
     // `flushSync` through a dynamic import never resolved in the Metro web bundle.
-    doc.startViewTransition(commit);
+    const { ready, finished } = doc.startViewTransition(commit);
+    // A transition cut short by the next one refuses `ready`; the change itself was made.
+    ready.catch(() => {});
+    finished.then(close, close);
   } catch {
     // A backgrounded document can refuse a transition; the preference still applies.
+    close();
     commit();
   }
 }
@@ -124,6 +177,7 @@ export function ThemeDissolve() {
   if (!veil) return null;
   return (
     <Animated.View
+      testID="theme-dissolve"
       pointerEvents="none"
       aria-hidden
       accessibilityElementsHidden

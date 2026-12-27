@@ -1,11 +1,12 @@
 /**
  * What the app is built from, by licence, for Yardım (`docs/TASKS.md` F1.31):
- * every dependency `package.json` names, and the typefaces in `assets/fonts`.
+ * every dependency `package.json` names.
  * Written out rather than read at build time, which would bundle every
- * package's manifest; `tests/ui/legal-notice.test.ts` holds it to both.
+ * package's manifest; `tests/ui/legal-notice.test.ts` holds it to them.
  */
 export const OPEN_SOURCE: Readonly<Record<string, readonly string[]>> = {
   MIT: [
+    "@shopify/react-native-skia",
     "@supabase/realtime-js",
     "@supabase/supabase-js",
     "babel-preset-expo",
@@ -15,7 +16,6 @@ export const OPEN_SOURCE: Readonly<Record<string, readonly string[]>> = {
     "expo-crypto",
     "expo-document-picker",
     "expo-file-system",
-    "expo-font",
     "expo-haptics",
     "expo-image-manipulator",
     "expo-image-picker",
@@ -48,5 +48,4 @@ export const OPEN_SOURCE: Readonly<Record<string, readonly string[]>> = {
   ],
   "Apache-2.0": ["drizzle-orm", "uuidv7", "xlsx"],
   ISC: ["lucide-react-native"],
-  "SIL OFL 1.1": ["IBM Plex Serif", "Inter"],
 };

@@ -1,6 +1,8 @@
-/** The family's design tokens and palettes, the same in every app; an app's own additions are in `src/ui/theme.ts`, which re-exports these. */
-
-import { APP } from "../../parts/identity";
+/**
+ * The family's design tokens and palettes, the same in every app; an app's own additions are in `src/ui/theme.ts`,
+ * which re-exports these. It imports nothing: `tokens.mjs` loads it in Node as it stands and writes `tokens.css`
+ * from it, so what is not an Expo app draws from the same definition.
+ */
 
 export interface Palette {
   background: string;
@@ -48,53 +50,91 @@ export interface Palette {
   focus: string;
 }
 
-type SemanticPalette = Pick<Palette,
-  | "destructive" | "onDestructive" | "error" | "errorText"
-  | "success" | "successText" | "warning" | "warningText" | "focus"
+type Accent = Pick<Palette,
+  | "primary" | "primaryStrong" | "primarySoft" | "accentText" | "onPrimary" | "focus"
+  | "secondary" | "secondaryStrong" | "secondarySoft" | "secondaryText" | "onSecondary"
+  | "tertiary" | "tertiaryStrong" | "tertiarySoft" | "tertiaryText" | "onTertiary"
 >;
+type Body = Omit<Palette, keyof Accent>;
 
-// Status keeps its meaning across themes: done stays green, an error stays red.
-export const lightSemanticColors = {
-  destructive: "#A94F48",
+/**
+ * Every palette is drawn on one neutral body; a palette changes only its accent group and its ground's folds.
+ * A fill, a hairline and a control's edge are an ink at an alpha, so each tints whatever it lies on (the pane,
+ * the flat card, the ground). They are written `#RRGGBBAA`, the one translucent form `interaction.ts` reads as
+ * a base, and an alpha is never appended to one. Status keeps its meaning in every palette: done is green, an
+ * error red.
+ */
+const lightBody: Body = {
+  background: "#EEF0EE",
+  // A card reads as one from 1.14:1 off its page, and this is 1.144. The design base's `#FDFCFA` stood at 1.12, and
+  // no even grey short of pure white reaches it.
+  surface: "#FFFFFD",
+  // The smallest alphas that step 1.14:1 from the card and then from each other; the design base's .06 and .12
+  // stepped 1.11 and 1.13.
+  surfaceAlt: "#182C4212",
+  surfaceStrong: "#182C4224",
+  border: "#1422321C",
+  // The design base's .45 ring read 2.55:1 on the light pane. This is the smallest alpha that reads 3:1 on the
+  // page, the card, a fill and every palette's pane: 3.003 at worst, on sage's.
+  controlBorder: "#14223284",
+  textStrong: "#1B1F24",
+  text: "#1B1F24",
+  // Text also lies on a tinted fill, on the pane or straight on the ground. Each ink here and in dark is the nearest
+  // to the design base's that still reads 4.5:1 on every such pair the kit draws, over every palette's folds.
+  textSecondary: "#3D4550",
+  textMuted: "#3D4550",
+  primaryText: "#1B1F24",
+  shadow: "rgba(28, 37, 42, 0.06)",
+  shadowStrong: "rgba(28, 37, 42, 0.18)",
+  scrim: "rgba(0, 0, 0, 0.4)",
+  destructive: "#9E2820",
   onDestructive: "#FBF4F1",
-  error: "#A94F48",
-  errorText: "#833832",
-  success: "#4D775B",
-  successText: "#365D43",
-  warning: "#9A703A",
-  warningText: "#745126",
-  focus: "#3C6F96",
-} satisfies SemanticPalette;
+  error: "#9E2820",
+  errorText: "#84211B",
+  success: "#166134",
+  successText: "#12512C",
+  warning: "#8A4A00",
+  warningText: "#6D3A00",
+};
 
-export const darkSemanticColors = {
-  destructive: "#D77C74",
+const darkBody: Body = {
+  background: "#0F1419",
+  surface: "#1B2127",
+  surfaceAlt: "#FFFFFF13",
+  surfaceStrong: "#FFFFFF26",
+  border: "#FFFFFF1A",
+  // By the same search as in light: the design base's .4 read 2.98:1 on sage's pane, and this reads 3.006.
+  controlBorder: "#FFFFFF70",
+  textStrong: "#F2F4F6",
+  text: "#F2F4F6",
+  textSecondary: "#C2C9D1",
+  textMuted: "#C2C9D1",
+  primaryText: "#F2F4F6",
+  shadow: "rgba(0, 0, 0, 0.30)",
+  shadowStrong: "rgba(0, 0, 0, 0.52)",
+  scrim: "rgba(0, 0, 0, 0.55)",
+  destructive: "#FF8A80",
   onDestructive: "#3A2726",
-  error: "#D77C74",
-  errorText: "#F0A49E",
-  success: "#82A68A",
-  successText: "#B0CFB5",
-  warning: "#CFA667",
-  warningText: "#E6C78F",
-  focus: "#7EADD0",
-} satisfies SemanticPalette;
+  error: "#FF8A80",
+  // Paler than the error fill, whose red reads 4.25:1 as text on sage's pane.
+  errorText: "#F0ADA7",
+  success: "#6FD08C",
+  successText: "#8ED9A5",
+  warning: "#FFB340",
+  warningText: "#FFB340",
+};
 
-// Amber — linen ground, terracotta, olive and aged brass.
-export const amberLight: Palette = {
-  background: "#F1EDE8",
-  surface: "#FFFDFB",
-  surfaceAlt: "#E7DFD7",
-  surfaceStrong: "#C2B2A3",
-  border: "#8B796A",
-  controlBorder: "#6D5B4D",
-  textStrong: "#2A211B",
-  text: "#3A3028",
-  textSecondary: "#62564C",
-  textMuted: "#6D6157",
+/** A palette's accent group. The focus ring is the accent itself. */
+function accent(group: Omit<Accent, "focus">): Accent {
+  return { ...group, focus: group.primary };
+}
+
+// Clay: terracotta, olive and aged brass.
+const clayLight = accent({
   primary: "#A55335",
   primaryStrong: "#88432D",
   primarySoft: "#EED8CC",
-  accentText: "#7B3A28",
-  primaryText: "#2A211B",
+  accentText: "#753726",
   onPrimary: "#FBF4EF",
   secondary: "#6C7047",
   secondaryStrong: "#585C39",
@@ -106,28 +146,13 @@ export const amberLight: Palette = {
   tertiarySoft: "#EDDFC5",
   tertiaryText: "#775624",
   onTertiary: "#FBF7EE",
-  shadow: "rgba(63, 45, 34, 0.08)",
-  shadowStrong: "rgba(63, 45, 34, 0.20)",
-  scrim: "rgba(39, 29, 23, 0.52)",
-  ...lightSemanticColors,
-};
+});
 
-export const amberDark: Palette = {
-  background: "#090807",
-  surface: "#191512",
-  surfaceAlt: "#27211D",
-  surfaceStrong: "#473D36",
-  border: "#807064",
-  controlBorder: "#8F8176",
-  textStrong: "#F2ECE6",
-  text: "#E5DDD6",
-  textSecondary: "#BEB2A8",
-  textMuted: "#9D9289",
+const clayDark = accent({
   primary: "#D88967",
   primaryStrong: "#BE6B4A",
   primarySoft: "#3C2A22",
-  accentText: "#E7A68B",
-  primaryText: "#F2ECE6",
+  accentText: "#EAAC93",
   onPrimary: "#2C1D17",
   secondary: "#A3A774",
   secondaryStrong: "#898E5E",
@@ -139,29 +164,14 @@ export const amberDark: Palette = {
   tertiarySoft: "#443824",
   tertiaryText: "#E3C187",
   onTertiary: "#2D2416",
-  shadow: "rgba(9, 7, 6, 0.30)",
-  shadowStrong: "rgba(9, 7, 6, 0.50)",
-  scrim: "rgba(10, 8, 7, 0.68)",
-  ...darkSemanticColors,
-};
+});
 
-// Petrol — mineral grey, petrol blue and a small coral counterweight.
-export const petrolLight: Palette = {
-  background: "#ECEEEE",
-  surface: "#FEFEFD",
-  surfaceAlt: "#E6E9EA",
-  surfaceStrong: "#C1C8CB",
-  border: "#808B91",
-  controlBorder: "#5E6B72",
-  textStrong: "#20292E",
-  text: "#2B353A",
-  textSecondary: "#566268",
-  textMuted: "#626D72",
+// Ocean: petrol blue and a small coral counterweight.
+const oceanLight = accent({
   primary: "#315F78",
   primaryStrong: "#244C63",
   primarySoft: "#DCE8EE",
   accentText: "#284F65",
-  primaryText: "#20292E",
   onPrimary: "#F7FAFB",
   secondary: "#5B7973",
   secondaryStrong: "#4E6C66",
@@ -173,28 +183,13 @@ export const petrolLight: Palette = {
   tertiarySoft: "#F0E0DA",
   tertiaryText: "#7E4434",
   onTertiary: "#FFF9F6",
-  shadow: "rgba(28, 37, 42, 0.06)",
-  shadowStrong: "rgba(28, 37, 42, 0.18)",
-  scrim: "rgba(24, 29, 32, 0.50)",
-  ...lightSemanticColors,
-};
+});
 
-export const petrolDark: Palette = {
-  background: "#0B0D0F",
-  surface: "#15191C",
-  surfaceAlt: "#20262A",
-  surfaceStrong: "#3A444A",
-  border: "#687882",
-  controlBorder: "#89969D",
-  textStrong: "#F1F3F3",
-  text: "#E2E6E7",
-  textSecondary: "#B8C0C4",
-  textMuted: "#98A3A8",
+const oceanDark = accent({
   primary: "#7FAAC2",
   primaryStrong: "#628FA8",
   primarySoft: "#263842",
   accentText: "#AFCCE0",
-  primaryText: "#F1F3F3",
   onPrimary: "#1B2A32",
   secondary: "#91B1A9",
   secondaryStrong: "#75978F",
@@ -206,29 +201,15 @@ export const petrolDark: Palette = {
   tertiarySoft: "#44312D",
   tertiaryText: "#EDB9AA",
   onTertiary: "#2D201D",
-  shadow: "rgba(0, 0, 0, 0.30)",
-  shadowStrong: "rgba(0, 0, 0, 0.52)",
-  scrim: "rgba(4, 5, 6, 0.70)",
-  ...darkSemanticColors,
-};
+});
 
-// Servi — warm stone neutrals, deep cypress and a measured wild plum.
-export const serviLight: Palette = {
-  background: "#ECEBE7",
-  surface: "#FFFDF9",
-  surfaceAlt: "#E8E6DF",
-  surfaceStrong: "#C5C2B8",
-  border: "#817E74",
-  controlBorder: "#625F56",
-  textStrong: "#292C29",
-  text: "#343734",
-  textSecondary: "#60645F",
-  textMuted: "#60645F",
-  primary: "#3D5D49",
+// Sage: a grey green, with brass and a dusty rose. Its `accentText` is the accent's ink as the design base derives
+// one: `color-mix(in oklab, primary 78%, #000)` in light, `color-mix(in oklab, primary 70%, #fff)` in dark.
+const sageLight = accent({
+  primary: "#4B6A45",
   primaryStrong: "#2E4938",
   primarySoft: "#DFE7E1",
-  accentText: "#35513F",
-  primaryText: "#292C29",
+  accentText: "#334A2F",
   onPrimary: "#F4F7F1",
   secondary: "#987F4D",
   secondaryStrong: "#6E5A35",
@@ -240,29 +221,14 @@ export const serviLight: Palette = {
   tertiarySoft: "#EADDE0",
   tertiaryText: "#69414C",
   onTertiary: "#F9F3F4",
-  shadow: "rgba(39, 42, 39, 0.06)",
-  shadowStrong: "rgba(39, 42, 39, 0.18)",
-  scrim: "rgba(29, 31, 29, 0.50)",
-  ...lightSemanticColors,
-};
+});
 
-export const serviDark: Palette = {
-  background: "#0C0D0C",
-  surface: "#171917",
-  surfaceAlt: "#232623",
-  surfaceStrong: "#414641",
-  border: "#6F786F",
-  controlBorder: "#8B938C",
-  textStrong: "#F0F2ED",
-  text: "#E2E7E1",
-  textSecondary: "#BBC5BA",
-  textMuted: "#9AA69A",
-  primary: "#8FAB94",
+const sageDark = accent({
+  primary: "#A9C29D",
   primaryStrong: "#739078",
   primarySoft: "#2B3830",
-  accentText: "#BED1C0",
-  primaryText: "#F0F2ED",
-  onPrimary: "#263128",
+  accentText: "#C2D4BA",
+  onPrimary: "#141B12",
   secondary: "#B1AA76",
   secondaryStrong: "#96905F",
   secondarySoft: "#403D2C",
@@ -273,11 +239,67 @@ export const serviDark: Palette = {
   tertiarySoft: "#443335",
   tertiaryText: "#DFC0C4",
   onTertiary: "#2D2123",
-  shadow: "rgba(0, 0, 0, 0.30)",
-  shadowStrong: "rgba(0, 0, 0, 0.52)",
-  scrim: "rgba(5, 6, 5, 0.70)",
-  ...darkSemanticColors,
+});
+
+/** The living ground's four fold colours, in the order its shader takes them. */
+type Folds = readonly [string, string, string, string];
+
+/** A colour family: its roles in each scheme, and the folds its ground is drawn from, which the shader mixes over its own base. */
+export interface PaletteFamily {
+  light: Palette;
+  dark: Palette;
+  ground: { light: Folds; dark: Folds };
+}
+
+export type PaletteId = "clay" | "ocean" | "sage";
+
+export const PALETTES: Record<PaletteId, PaletteFamily> = {
+  clay: {
+    light: { ...lightBody, ...clayLight },
+    dark: { ...darkBody, ...clayDark },
+    ground: { light: ["#E2AA8C", "#D6C4AA", "#C4A69A", "#F0CEA0"], dark: ["#462217", "#302820", "#38221C", "#402F1A"] },
+  },
+  ocean: {
+    light: { ...lightBody, ...oceanLight },
+    dark: { ...darkBody, ...oceanDark },
+    ground: { light: ["#96B6CA", "#C4D2DA", "#B0C4D0", "#E8C8B4"], dark: ["#183040", "#1C2830", "#22323C", "#482E28"] },
+  },
+  sage: {
+    light: { ...lightBody, ...sageLight },
+    dark: { ...darkBody, ...sageDark },
+    ground: { light: ["#7EACBE", "#9EBA94", "#B0CED6", "#F0C496"], dark: ["#173948", "#293925", "#183849", "#482B1C"] },
+  },
 };
+
+/**
+ * The ground under every pane, as its shader draws it: a gradient from `base[0]` at the bottom up to `base[1]`, with
+ * a palette's folds mixed in up to `fold`. `calm` thins them: at 1 a fold keeps `calmed` of its strength.
+ * `live` is the ground in motion and `still` the one frame drawn where it does not move.
+ */
+export const ground = {
+  base: { light: ["#E2E9F0", "#F7F4EF"], dark: ["#090E14", "#14181D"] },
+  fold: { light: 0.62, dark: 0.7 },
+  calm: { light: { live: 0, still: 0.3 }, dark: { live: 0.35, still: 0.7 } },
+  calmed: 0.42,
+} as const;
+
+/** How much of a fold's strength is left at `calm`: the shader's `mix(1, calmed, calm)`. */
+export function groundStrength(calm: number): number {
+  return 1 + (ground.calmed - 1) * calm;
+}
+
+/**
+ * A palette the family no longer draws, and the one a stored choice of it reads as. The store keeps the old
+ * id: a cached older build on the same device still finds a palette it knows.
+ */
+const RETIRED: Record<string, PaletteId> = { forest: "sage" };
+
+/** A stored preference that names no palette falls back to the app's own default rather than blanking the theme. */
+export function resolvePaletteId(value: string | null, fallback: PaletteId): PaletteId {
+  // `hasOwn`, not `in`: "constructor" is `in` every object.
+  const id = value != null && Object.hasOwn(RETIRED, value) ? RETIRED[value] : value;
+  return id != null && Object.hasOwn(PALETTES, id) ? (id as PaletteId) : fallback;
+}
 
 export function isThemePreference(value: string | null): value is ThemePreference {
   return value === "system" || value === "light" || value === "dark";
@@ -328,34 +350,59 @@ export const density = {
   list: { sectionGap: spacing.lg, cardPadding: spacing.md, rowGap: spacing.sm },
 } as const;
 
+/** The ease of a thing that moves while nobody waits on it: a row under a pointer, a field's floating label. */
+const SOFT_EASE = "cubic-bezier(0.4, 0, 0.2, 1)";
+
 export const motion = {
   /** A pointer arriving on a control: slower than a press, so a passing pointer does not flicker. */
   hover: 170,
   /** Light to dark: the one moment the whole window changes, so it is the longest. */
   theme: 600,
+  /** The same change drawn as a circle opening from the control that asked: it crosses the whole window, so it outlasts the dissolve. */
+  themeCircle: 650,
   /** Held past a CSS fade before its layer unmounts, so the unmount cannot cut the last frame. */
   fadeTail: 50,
   /** A dragged-away bar leaving: quick, because the finger already said where it goes. */
   feedback: 120,
   /** A row making room or closing a gap. */
   standard: 220,
+  /** A switch's thumb crossing its track: at about 100 ms the change still reads as the finger's own. */
+  toggle: 100,
+  /** The selection travelling between tabs: it stretches on its way, so it takes the expressive end of M3's default spring (152 to 174). */
+  tabIndicator: 174,
+  /** A sheet enters in M3's time for a thing arriving and leaves faster: nothing waits on an exit. */
+  sheet: { enter: 250, exit: 200 },
   /** How long the undo bar waits to be used before it leaves on its own. */
   undoHold: 6000,
   /** The same bar with nothing to take back. */
   noticeHold: 3600,
+  /** A delete that cannot be taken back fills under a held finger: long enough that a brush never deletes. Let go early and it drains in `standard`. */
+  holdToDelete: 1200,
   /** A figure counting to its value. */
   figure: 900,
+  /** A changed figure rolls digit by digit on `spring.digit`, each column starting this long after the one to its right. */
+  digitStagger: 40,
   /** A pulse fading off a row that changed. */
   settle: 420,
   /** The ease-out every web CSS transition uses. */
   webEase: "cubic-bezier(0.22, 1, 0.36, 1)",
   spring: {
+    /** Reaches 95% in about 220 ms: under M3's slow, full-screen spring and faster than every Apple preset. */
     entrance: { damping: 18, stiffness: 170, mass: 1 },
-    /** Stiffer than an arrival: a held control answers the finger at once. */
+    /** Stiffer than an arrival: a held control answers the finger at once, 95% in about 110 ms as M3's fast spring does. */
     press: { damping: 20, stiffness: 420, mass: 1 },
+    /** A rolling digit overshoots its place by about 5% before it rests. */
+    digit: { damping: 15, stiffness: 120, mass: 1 },
+    /** The empty state's picture coming back upright once the finger or the phone stops leaning it: loose, so it sways past and returns. */
+    lean: { damping: 10, stiffness: 90, mass: 1 },
   },
-  /** How small a held control gets, `docs/UI.md` section 5. */
-  press: { scale: 0.97 },
+  /** How long CSS runs each spring's sampled curve: a spring has no duration, so each is cut where it has come to rest. */
+  springWindow: { entrance: 730, press: 600, digit: 700, lean: 1000 },
+  /**
+   * How small a held control gets, `docs/UI.md` section 5. A round one up to `roundUpTo` across takes `round`:
+   * 0.97 moves a 44-point edge 0.66 points, too little to see.
+   */
+  press: { scale: 0.97, round: 0.92, roundUpTo: 58 },
   /**
    * How far a thing travels as it arrives. A block rising into empty space
    * lifts a little; the undo bar comes up off the edge near where it lands; a
@@ -369,8 +416,29 @@ export const motion = {
   reveal: 350,
   /** An account operation's medallion breathing in and out. */
   operation: { breath: 1100 },
-  /** The skeleton: a slow, shallow pulse. */
-  skeleton: { pulse: 1200, opacity: [1, 0.55] as const, lines: ["60%", "40%"] as const },
+  /**
+   * The skeleton. Where motion is allowed a band of light `sheen.width` wide, leaning
+   * `sheen.angle`, crosses it once every `sheen.duration`: the person is only waiting, and a pass this
+   * slow reads as waiting, never as progress. Its middle is the pane's own tint at `sheen.shine`.
+   */
+  skeleton: { lines: ["60%", "40%"] as const, sheen: { width: "36%", angle: "18deg", duration: 1600, shine: { light: 0.75, dark: 0.1 } } },
+  /**
+   * The light a touch leaves on a card: a disc `size` across, the pane's own tint at `shine` in its middle and
+   * clear by `reach` of its radius, opening from `from` to `to` of itself as it fades from `opacity`. The finger
+   * has already gone, so nothing waits on its half second. Where motion is reduced the disc only fades, from
+   * `still.opacity` over `still.duration`.
+   */
+  touchLight: { size: 120, shine: { light: 0.95, dark: 0.62 }, reach: 0.68, from: 0.15, to: 1.7, opacity: 0.75, duration: 560, still: { opacity: 0.5, duration: 400 } },
+  /**
+   * A row under a pointer rises `rise`, its figure slides `value` aside and a chevron arrives from `chevron` away,
+   * over a wash of the accent at `tint`. A resting pointer is reading, not waiting, so the travel takes
+   * `duration` on a soft ease; the wash and the shadow come in `fade`, ahead of it.
+   */
+  hoverLift: { rise: 2, duration: 500, ease: SOFT_EASE, value: 22, chevron: 16, tint: 0.09, fade: 300 },
+  /** The show-password eye shuts to `squash` of its height and opens again, each way in `half`: the person tapped to read the password and is not kept from it. */
+  blink: { half: 170, squash: 0.08 },
+  /** A refused field moves through these offsets over `settle`, each smaller than the last, and is still before its error line is read. */
+  shake: [12, -10, 7, -4, 2, 0] as const,
 } as const;
 
 /**
@@ -379,7 +447,7 @@ export const motion = {
  * than in `interaction.ts` because the contract test measures what they paint
  * and cannot import React Native.
  */
-export const INTERACTION_ALPHA = { hover: 0.06, pressed: 0.11 } as const;
+export const INTERACTION_ALPHA = { hover: 0.04, pressed: 0.11 } as const;
 
 /** `alpha` of `tint` over an opaque `base`, both `#RRGGBB`. */
 export function composite(base: string, tint: string, alpha: number): string {
@@ -399,38 +467,92 @@ export const maxFontScale = { measuredBox: 2 } as const;
  */
 export const borderWidth = { outline: 1, control: 1.5, selected: 2 } as const;
 
-/** Alpha channels appended to a palette hex, so a softened edge or tint is written once. */
-export const alpha = { edge: "70", tileEdge: "80", controlEdge: "90", selectedTint: "14", inverseTint: "18", doneEdge: "66", noticeTint: "16" } as const;
+/** A tick and a choice are both the accent, the app's identity: one fill for every check mark. */
+export const checkMark = { fill: "primary", ink: "onPrimary" } as const satisfies Record<string, keyof Palette>;
 
-export const stateOpacity = { pressed: 0.85 } as const;
+/** What catches light on a pane by day and by night: a sheen, the light a touch leaves, a knob's own fill. */
+export const shine = "#FFFFFF";
 
-/** Every face here is loaded in `src/app/_layout.tsx`; an unused one is ~175 KB of TTF. */
-export const font = {
-  regular: "Inter_400Regular",
-  medium: "Inter_500Medium",
-  semibold: "Inter_600SemiBold",
-  serif: "IBMPlexSerif_600SemiBold",
+/**
+ * A card is a pane of glass over the living ground: `tint` at `alpha` is its fill, `rim` the light its edge
+ * catches. By night the fill is a dark neutral: a white film would raise the ground's bright lines behind the text
+ * (secondary read 3.84:1 over Adaçayı's folds, measured). `frost` is the browser's backdrop filter, which only the light pane needs. `solid` is the same card
+ * where nothing may show through (reduced transparency, or a browser with no backdrop filter): the palette's
+ * `surface`. `bar` is that stand-in for a floating bar, and the fill of the thumb that travels in one. `thick` is
+ * the denser pane of what opens over the page (a sheet, a menu, an alert, the undo bar), and `overlayFrost` the
+ * backdrop filter under it: the page behind has to stop being read.
+ */
+export const glass = {
+  light: {
+    tint: "#FFFFFF",
+    alpha: 0.32,
+    rim: "inset 0 0 0 0.5px rgba(255, 255, 255, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 0 0 0.5px rgba(20, 34, 50, 0.12), 0 12px 30px -20px rgba(28, 48, 70, 0.4)",
+    frost: "blur(6px) saturate(1.7) brightness(1.04)",
+    solid: lightBody.surface,
+    bar: "#F4F5F4",
+    barTint: { tint: "#FFFFFF", alpha: 0.3 },
+    thick: { tint: "#F6F8F9", alpha: 0.74 },
+    overlayFrost: "blur(26px) saturate(1.6) brightness(0.99)",
+  },
+  dark: {
+    tint: "#262E37",
+    alpha: 0.55,
+    rim: "inset 0 0 0 0.5px rgba(255, 255, 255, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.1)",
+    frost: "none",
+    solid: darkBody.surface,
+    bar: darkBody.surface,
+    barTint: { tint: "#1E262E", alpha: 0.38 },
+    thick: { tint: "#181E25", alpha: 0.72 },
+    overlayFrost: "blur(26px) saturate(1.6) brightness(1.06)",
+  },
 } as const;
 
-// Static faces carry one weight each, so a role sets fontFamily and never
-// fontWeight, which iOS would synthesise into a second face.
+/** Alpha channels appended to an opaque palette hex, so a softened edge or tint is written once. */
+export const alpha = { edge: "70", tileEdge: "80", controlEdge: "90", selectedTint: "14", inverseTint: "18", doneEdge: "66", noticeTint: "16", disabledEdge: "73" } as const;
+
+/**
+ * The screen's one action while it cannot be pressed: the stronger fill under a hairline of the accent at 45%, so
+ * it still reads as that action. The design base draws it
+ * `.button.main:disabled{background-color:var(--fill-2);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 45%,transparent);color:var(--soft)}`.
+ */
+export const disabledPrimary = {
+  fill: "surfaceStrong",
+  label: "textSecondary",
+  edge: "primary",
+  edgeAlpha: alpha.disabledEdge,
+  edgeWidth: borderWidth.outline,
+} as const satisfies { fill: keyof Palette; label: keyof Palette; edge: keyof Palette; edgeAlpha: string; edgeWidth: number };
+
+/** `still` is a held control where motion is reduced: it dims instead of shrinking. */
+export const stateOpacity = { pressed: 0.85, still: 0.8 } as const;
+
+/** Weights of the platform's own font. No token names a family, so no font file has to ship. */
+export const weight = { regular: "400", medium: "500", semibold: "600", bold: "700" } as const;
+
+/** Every text size is one of these (`docs/UI.md` section 2). */
+export const typeLadder = [11, 12, 13, 15, 17, 20, 24, 34] as const;
+
+const TABULAR = ["tabular-nums"] as "tabular-nums"[];
+
+// A role is a size, a weight and a line box. Running text leads at 1.35 and a title tightens as it grows (1.2 at
+// 20, 1.12 at 34). No role sits under 1.1, where ç, ğ and İ would be clipped.
 export const type = {
   /** The greeting size: the sign-in's welcome on a wide window. */
-  display: { fontSize: 40, fontFamily: font.serif, letterSpacing: -0.8 },
-  title: { fontSize: 26, fontFamily: font.serif, letterSpacing: -0.2 },
-  heading: { fontSize: 18, fontFamily: font.semibold, letterSpacing: -0.2 },
+  display: { fontSize: 34, fontWeight: weight.bold, lineHeight: 38, letterSpacing: 0.34 },
+  title: { fontSize: 34, fontWeight: weight.bold, lineHeight: 38, letterSpacing: 0.34 },
+  heading: { fontSize: 17, fontWeight: weight.semibold, lineHeight: 23 },
   /** A field's name above it. */
-  label: { fontSize: 13, fontFamily: font.medium },
-  sectionTitle: { fontSize: 16, fontFamily: font.semibold, letterSpacing: -0.2 },
-  field: { fontSize: 16, fontFamily: font.regular },
-  body: { fontSize: 15, fontFamily: font.regular },
-  button: { fontSize: 15, fontFamily: font.medium },
-  buttonCompact: { fontSize: 13, fontFamily: font.medium },
-  small: { fontSize: 12, fontFamily: font.regular },
-  caption: { fontSize: 11, fontFamily: font.regular },
+  label: { fontSize: 13, fontWeight: weight.semibold, lineHeight: 18 },
+  sectionTitle: { fontSize: 20, fontWeight: weight.bold, lineHeight: 24 },
+  field: { fontSize: 17, fontWeight: weight.regular, lineHeight: 23 },
+  body: { fontSize: 17, fontWeight: weight.regular, lineHeight: 23 },
+  button: { fontSize: 15, fontWeight: weight.semibold, lineHeight: 20 },
+  buttonCompact: { fontSize: 13, fontWeight: weight.semibold, lineHeight: 18 },
+  small: { fontSize: 12, fontWeight: weight.regular, lineHeight: 16 },
+  caption: { fontSize: 11, fontWeight: weight.regular, lineHeight: 15 },
   /** The calculator: a key's glyph, sized to the pad rather than to prose, and the display's figure. */
-  keypad: { fontSize: 22, fontFamily: font.medium },
-  amount: { fontSize: 34, fontFamily: font.semibold, fontVariant: ["tabular-nums"] as "tabular-nums"[] },
+  keypad: { fontSize: 24, fontWeight: weight.medium, lineHeight: 32, fontVariant: TABULAR },
+  amount: { fontSize: 34, fontWeight: weight.semibold, lineHeight: 38, fontVariant: TABULAR },
 } as const;
 
 /** Prose leading, applied on web only: RN Web's `font` shorthand resets it to ~1.21. */
@@ -445,24 +567,24 @@ export const themeShadow = {
 
 /** The floating tab bar, measured from `tab-bar.tsx`. */
 export const TAB_BAR = {
-  height: 56,
-  /** Taller on web so ç and ğ are not clipped. */
-  webHeight: 60,
-  minBottomGap: 10,
-  sideInset: 12,
+  height: 62,
+  /** Web once needed the taller bar, so ç and ğ were not clipped; at this height both are one. */
+  webHeight: 62,
+  minBottomGap: 24,
+  sideInset: 16,
   gap: 10,
   maxWidth: 560,
-  /** The bar's outline; the columns share what is inside it. */
-  border: 1,
   /** The bar's own inset; the selection slides inside it. */
-  padding: 2,
-  icon: 20,
+  padding: 4,
+  /** The travelling selection's height: the bar less its inset above and below. */
+  thumb: 54,
+  /** The white of the selection in light and in dark, where more of it would swallow the chosen tab's accent. */
+  thumbAlpha: [0.72, 0.08],
+  icon: 24,
+  /** At 24 points a tab's icon is drawn in the quiet stroke; the regular one crowds it. */
+  iconStroke: iconStroke.quiet,
   iconBox: { width: 30, height: 28 },
   labelGap: 1,
-  /** The glass highlight along the top edge, fainter when the bar is opaque. */
-  highlight: { top: 1, inset: 18, thickness: 1, glassAlpha: "18", solidAlpha: "0D" },
-  /** The travelling selection's outline, heavier along its bottom edge. */
-  selection: { border: 1, bottomEdge: 2 },
 } as const;
 
 export function tabBarHeight(isWeb: boolean): number {
@@ -488,7 +610,7 @@ export const NAV_GLASS = {
   webAlpha: "70",
   mobileWebAlpha: "80",
   nativeAlpha: "C0",
-  blur: "blur(30px) saturate(180%)",
+  blur: "blur(20px) saturate(180%)",
 } as const;
 
 export function navigationMaterial(surface: string, { glass, isWeb, compact = false }: { glass: boolean; isWeb: boolean; compact?: boolean }): string {
@@ -498,8 +620,21 @@ export function navigationMaterial(surface: string, { glass, isWeb, compact = fa
 
 export const sectionMark = { width: 3, height: 18, radius: 2 } as const;
 
-/** The switch, drawn the same on every platform, so its geometry is one contract. */
-export const toggleSize = { width: 46, height: 28, padding: 3, glyph: 11, glyphInset: 7 } as const;
+/**
+ * The switch, drawn the same on every platform, so its geometry is one contract. The thumb is wider than it is
+ * tall, crosses `travel` and grows to `held` under a finger.
+ */
+export const toggleSize = {
+  width: 52,
+  height: 32,
+  radius: 16,
+  padding: 2,
+  glyph: 11,
+  glyphInset: 7,
+  thumb: { width: 32, height: 28, radius: 14 },
+  travel: 16,
+  held: 1.12,
+} as const;
 
 /**
  * A photo opened full screen (`src/kit/ui/photo-viewer.native.tsx`). Black in every
@@ -529,10 +664,39 @@ export const operationWait = {
   medallionEdge: "3A",
 } as const;
 
-/** A share drawn as a filled track: the thin one under a list row, the taller one under a summary figure. */
-export const progressBar = { height: 6, tall: 8 } as const;
+/** A share drawn as a filled track: the thin one under a list row, the taller one under a summary figure, the tallest for a budget. */
+export const progressBar = { height: 6, tall: 8, budget: 12 } as const;
 
-export const emptyState = { disc: 56, icon: 26 } as const;
+/** The share of a budget at which its bar turns to the warning colour, and to the error colour. */
+export const budget = { warn: 0.8, over: 1 } as const;
+
+/**
+ * `breath` is the empty state's picture where motion is allowed: a glow `glowSize` across swelling between
+ * `glow` at `glowOpacity`, a ring, and a tile that rises `lift` and grows to `scale`, all on one `period`. It is
+ * ambient: the screen has nothing else to show, so the breath is as slow as a resting one. A finger or the
+ * phone leans the picture up to `lean` degrees seen from `perspective`, its layers `depth` apart, and
+ * `motion.spring.lean` rights it. The glow is the accent at `glowAlpha`.
+ */
+export const emptyState = {
+  disc: 56,
+  icon: 26,
+  breath: {
+    period: 3600,
+    glowSize: 230,
+    glow: [0.92, 1.08],
+    glowOpacity: [0.75, 1],
+    ring: 128,
+    tile: 78,
+    tileRadius: 24,
+    tileIcon: 36,
+    lift: 6,
+    scale: 1.06,
+    lean: 6,
+    perspective: 640,
+    glowAlpha: 0.34,
+    depth: [6, 11, 17],
+  },
+} as const;
 
 /**
  * The dialog. `keyboardGap` is the air kept between the caret and a
@@ -543,7 +707,7 @@ export const dialog = {
   maxWidth: 400,
   /** A multi-line prompt's field: six lines show, the rest scroll inside it. */
   multilineHeight: 160,
-  handle: { width: 36, height: 4 },
+  handle: { width: 38, height: 5 },
   /** How far a sheet's held header overlaps its body: two surfaces meeting on a fractional pixel left a hairline of scrim between them. */
   seam: 1,
   /** How far a sheet is pulled down by its handle before it lets go and closes. */
@@ -567,66 +731,260 @@ export const legalNotice = {
   chevron: 16,
 } as const;
 
-/** The sign-in greeting and its three-step picture, measured on `(auth)/sign-in.tsx`. */
+/** The app's mark beside a greeting: the sign-in's and the settings'. */
 export const authHero = {
   mark: 40,
-  markWide: 48,
-  titleLine: 33,
-  titleLineWide: 45,
-  /** The phone's title: the section title grown by 1.3. */
-  titleScale: 1.3,
-  bodyMaxWidth: 470,
-  bodyLine: 22,
-  art: { height: 132, heightWide: 286 },
-  bigBlob: { compact: { width: 180, height: 180, top: -105, right: -65 }, wide: { width: 320, height: 320, top: -175, right: -120 }, opacity: 0.68 },
-  smallBlob: { compact: { width: 95, height: 95, bottom: -55, left: -25 }, wide: { width: 170, height: 170, bottom: -90, left: -45 }, opacity: 0.72 },
-  node: 46,
-  nodeIcon: 21,
-  nodeStroke: 1.8,
-  /** The joining line, a hair below the node's centre. */
-  link: { flex: 0.52, top: 23 },
-  bars: [0.72, 0.48, 0.86],
-  bar: { height: 6, dot: 7 },
-  noteIcon: 14,
-  /** The reset page's round mark over its heading, and the glyph in it. */
-  resultMark: 56,
-  resultIcon: 28,
 } as const;
 
-export const undoBar = { mark: 26, markIcon: 15, actionIcon: 14 } as const;
+export const undoBar = {
+  mark: 26,
+  markIcon: 15,
+  actionIcon: 14,
+  minHeight: 48,
+  radius: 24,
+  /** The line along the bar's bottom edge that drains while it waits. */
+  line: 3,
+  spinner: 16,
+  /**
+   * More than one bar: up to `max` stand behind each other, each `offset` higher and `shrink` smaller, and
+   * `open` apart once opened. A new one rises `enter` over `enterMs` on the entrance spring: the person has just
+   * acted and is looking where it lands, and nothing waits on it.
+   */
+  stack: { max: 3, offset: 10, shrink: 0.05, open: 62, enter: 60, enterMs: 500 },
+  /**
+   * Dragged aside, the bar fades by up to `fade` across `over` points. Let go past `past` points, or flicked at
+   * `flick` points a millisecond, it leaves in `motion.feedback`.
+   */
+  dismiss: { fade: 0.7, over: 260, past: 80, flick: 0.6 },
+} as const;
 
-/** The appearance card: each tile is drawn in the scheme or palette it chooses. */
+/** The appearance card: each tile is a small screen in the scheme or palette it chooses. */
 export const appearanceTile = {
-  theme: { minHeight: 82, swatch: { width: 58, height: 34 }, icon: 16 },
-  palette: {
-    minHeight: 92,
-    wideMinHeight: 150,
-    swatch: { width: 92, height: 68, wideHeight: 78 },
-    /** Room the mock card leaves on its right for the primary dot. */
-    cardRight: 32,
-    wideCardRight: 42,
-    lineGap: 5,
-    lines: [
-      { width: "62%", height: 5, radius: 3 },
-      { width: "84%", height: 3, radius: 2 },
-      { width: "70%", height: 3, radius: 2 },
-    ],
-    dot: 24,
-    pip: 7,
-    pipGap: 3,
-    check: 18,
-    checkIcon: 12,
-    checkStroke: 3,
-  },
+  height: 68,
+  /** Room the mock card leaves on its right for the palette's dot. */
+  cardRight: 32,
+  lineGap: 5,
+  lines: [
+    { width: "62%", height: 5, radius: 3 },
+    { width: "84%", height: 3, radius: 2 },
+    { width: "70%", height: 3, radius: 2 },
+  ],
+  dot: 24,
+  checkIcon: 12,
+  checkStroke: 3,
 } as const;
 
 export type ThemePreference = "system" | "light" | "dark";
 
-/**
- * Device-local: read before the first frame, by the web shell
- * (`src/app/+html.tsx`) and by the root layout, so the wrong ground never shows.
- */
-export const APPEARANCE_KEYS = { theme: `${APP}.theme`, palette: `${APP}.palette` } as const;
-
 /** What a brand mark's mask shows through, and what it hides: luminance, never opacity, which a native mask may not read. */
 export const maskInk = { reveal: "#FFFFFF", conceal: "#000000" } as const;
+
+/** The main button as the design base draws it: a pill with a line of light along its top edge. */
+export const pillButton = { radius: 22, padX: 18, topLight: "inset 0 1px 0 rgba(255, 255, 255, 0.3)" } as const;
+
+/**
+ * A button that works and then says so. While it works a spinner turns once every `turn`, for as long as the
+ * answer takes. The label leaves and the tick arrives across `travel`, the tick from `enterScale`; the tick
+ * stays `doneHold`, long enough to be read as the answer, and the label is back in `labelBack`.
+ */
+export const buttonWork = { minWidth: 132, spinner: 18, stroke: 2.5, turn: 800, travel: 14, enterScale: 0.5, doneHold: 1500, labelBack: 400 } as const;
+
+/**
+ * The button held to delete (`motion.holdToDelete`): it fills from the left in the error colour at `fillAlpha`,
+ * and the row it deleted leaves at `leaveScale`. Where motion is reduced the hold counts down from `countdown`
+ * in equal steps instead of filling.
+ */
+export const holdButton = { fillAlpha: 0.24, leaveScale: 0.96, countdown: 3 } as const;
+
+/**
+ * The page header: a bar `bar` high. The large title shrinks by `shrink` across the first `collapse` points of
+ * scroll, and the small one appears from `smallFrom` of the way.
+ */
+export const header = { bar: 44, collapse: 50, shrink: 0.2, smallFrom: 0.6 } as const;
+
+/**
+ * Pull to refresh. The list follows the finger at `factor` up to `max`, refreshes when let go past `threshold`
+ * and rests at `busy` while it does. The pill sits `pill.top` from the top, shifted from `pill.travel` above to
+ * `pill.rest` below as the pull reaches the threshold, and has faded in by `fade` points of pull.
+ */
+export const pull = { factor: 0.6, max: 96, threshold: 64, busy: 56, fade: 40, pill: { width: 150, height: 36, top: 8, travel: 52, rest: 12 } } as const;
+
+/**
+ * The mark a finished action leaves, drawn in a box `box` across: a ring of radius `r` (`ring` is its length)
+ * closes in `ringMs`, the tick (`tick` long) is drawn through it in `tickMs`, the mark swells to `pulse` and
+ * `particles` specks, `dot` across, fly from `from` to `to` points off the centre in `particleMs`, down to
+ * `shrink` of themselves. The person has just let go
+ * of the button and is looking at it: ring and tick together stay under two thirds of a second, and the specks
+ * are ambient.
+ */
+export const successMark = {
+  box: 76,
+  r: 33,
+  ring: 207.4,
+  ringStroke: 2.5,
+  tick: 34,
+  path: "M26.5 39 34.5 47 50 31",
+  stroke: 4.5,
+  ringMs: 340,
+  tickMs: 300,
+  pulse: 1.12,
+  particles: 8,
+  dot: 8,
+  from: 32,
+  to: 68,
+  shrink: 0.6,
+  particleMs: 560,
+} as const;
+
+/**
+ * A text field. `multiline` is the least height of one that takes sentences, about three lines. `float` is the one
+ * whose label starts inside it: on focus or text the label rises `lift` and shrinks to `scale` over `duration`, on
+ * the soft ease. Typing never waits for it, so it can take half a second.
+ */
+export const field = {
+  height: 52,
+  multiline: 88,
+  radius: 14,
+  padX: 14,
+  float: { height: 56, padTop: 22, padBottom: 6, labelTop: 17, lift: 10, scale: 0.76, duration: 500, ease: SOFT_EASE },
+} as const;
+
+/** The tick a field shows once what is in it is valid: it arrives from `from` of its size. */
+export const fieldTick = { size: 24, from: 0.4 } as const;
+
+/** A password's strength as segments: one changes colour over `duration` while the person goes on typing, so nothing waits on it. */
+export const strengthMeter = { height: 6, gap: 6, radius: 3, duration: 300 } as const;
+
+/**
+ * One digit of a code. The box in focus carries a ring `ring` wide and a halo `halo` wide of the accent at
+ * `haloAlpha`. A typed digit lands from `pop` of its size at `popOpacity` over `popMs`; the next key is never
+ * held for it.
+ */
+export const codeBox = { width: 44, height: 52, radius: 12, gap: 8, ring: 2, halo: 3, haloAlpha: 0.22, pop: 1.35, popOpacity: 0.4, popMs: 500 } as const;
+
+export const chip = { height: 44, padX: 14, radius: 22 } as const;
+
+/** A choice drawn as a tile: the chosen one carries a ring of the accent and a tick. */
+export const optionTile = { radius: 16, minHeight: 52, ring: 2, tick: 18 } as const;
+
+/** A sheet floats `inset` off the screen's edges; `padding` is its top, sides and bottom. Its grabber is the dialog's handle. */
+export const sheet = { inset: 8, radius: 40, padding: [8, 18, 22], grab: { ...dialog.handle, radius: 3, opacity: 0.5 } } as const;
+
+/** An alert; `padding` is its top, sides and bottom. */
+export const alertBox = { width: 290, radius: 30, padding: [20, 18, 14] } as const;
+
+/**
+ * A sheet under a finger, measured on one that travels `travel` points: it rests open, `half` down, or closed.
+ * As it opens, the page behind recedes by `recede` and dims by `dim`. Pulled past open it follows at
+ * `overdrag`; a flick of `flick` points a millisecond goes to the next rest. Let go, the dim follows over
+ * `dimFade`, behind the thing the person is watching.
+ */
+export const sheetDrag = { half: 130, travel: 310, recede: 0.06, dim: 0.35, dimFade: 400, overdrag: 0.3, flick: 0.6 } as const;
+
+/**
+ * A row's menu. It opens from `from` of its size on the entrance spring and leaves in `exitMs` at `exitScale`:
+ * the choice is made by then, so nothing waits on its going.
+ */
+export const menu = { minWidth: 172, padding: 6, radius: 16, item: { height: 44, radius: 10 }, from: 0.5, exitMs: 160, exitScale: 0.6 } as const;
+
+/**
+ * A control opening into the panel it leads to. The panel grows out of the control's own box on the entrance
+ * spring, from an opacity of `from`, while the control shrinks to `sourceHide`. What is inside fades in over
+ * `contentMs` after `contentDelay`, once the box can hold it. It closes in `closeMs`: going back is quicker
+ * than arriving.
+ */
+export const morph = { closeMs: 380, contentDelay: 120, contentMs: 200, from: 0.5, sourceHide: 0.6 } as const;
+
+/**
+ * A row's picture carried into the screen it opens, as one layer. Arriving, the new ground fades in over
+ * `groundIn` and the text rises `textRise` over `textIn` after `textDelay`, behind the picture the eye follows.
+ * Going back, the text is gone in `textOut`, the picture flies home in `back` and the ground fades over
+ * `groundOut` after `groundOutDelay`, so the list is there when the picture lands.
+ */
+export const sharedLayer = { groundIn: 260, textIn: 300, textDelay: 160, textRise: 8, textOut: 120, groundOut: 300, groundOutDelay: 80, back: 420 } as const;
+
+/**
+ * The segmented control: a knob travelling inside a track. `knobAlpha` is the white of the knob in light and in
+ * dark; where nothing may show through, the knob is the flat card in light and `knobSolidDark` in dark. The track is
+ * `surfaceAlt` in light and `trackDark`, black at 14%, in dark: on a white fill a name under a pointer reads 4.04:1.
+ */
+export const segmented = { padding: 3, radius: 20, minHeight: 44, knob: { height: 34, radius: 17 }, knobAlpha: [0.55, 0.12], knobSolidDark: "#454D55", trackDark: "#00000024" } as const;
+
+/**
+ * How a travelling knob or thumb stretches. Held, it swells to `held` (across, tall), and its speed stretches it
+ * further by `velocity` a point a millisecond, to `peak.max` at most. A drag is the knob's after `claim` points
+ * sideways and the page's after `vertical` points up or down; past either end it follows at `rubber`. `peak`,
+ * `overshoot` and `land` shape the travel from one place to the next, and a let-go lands where
+ * `project` milliseconds of its speed would carry it.
+ */
+export const stretch = {
+  held: [1.08, 1.16],
+  peak: { base: 0.1, step: 0.06, max: 0.22 },
+  overshoot: { share: 0.08, max: 8 },
+  land: [0.94, 1.05],
+  claim: 6,
+  vertical: 10,
+  rubber: 0.3,
+  velocity: 0.3,
+  project: 120,
+} as const;
+
+/**
+ * A tab's icon. Under a pointer it rises `hoverLift`; held, it shrinks to `held`. Chosen, it
+ * plays once, after the choice is already made, so none of it is waited on: the gear and the pie turn in from
+ * `turn` degrees, the bars grow through `keys`, the cart drops from `drop` above, tilting through `tilt`.
+ */
+export const tabIcon = {
+  hoverLift: 3,
+  held: 0.84,
+  gear: { turn: -150, ms: 700 },
+  pie: { turn: -120, ms: 640 },
+  bars: { ms: 460, keys: [0.08, 1.2, 0.93, 1] },
+  cart: { drop: 12, ms: 680, tilt: [-10, 5] },
+} as const;
+
+/** A row swiped aside: the drag is the row's after `slop` points, and the action fires past `threshold`, where its icon grows to `iconLift`. */
+export const rowSwipe = { slop: 10, threshold: 88, iconLift: 1.25 } as const;
+
+/** A row lifted to be reordered grows to `scale` over `lift`, while the finger is still holding it in place, and rides above the others at `layer`. */
+export const drag = { scale: 1.03, layer: 10, lift: 300 } as const;
+
+/** A new row grows into its place from this share of its size. */
+export const rowBirth = { from: 0.2 } as const;
+
+/**
+ * A figure whose digits roll (`motion.spring.digit`, `motion.digitStagger`). A column is `row` of the font size
+ * tall. The old digit leaves in `leave.ms`, `leave.shift` of that away at `leave.scale`; the new one arrives
+ * over `enter.ms` from `enter.shift` at `enter.scale`. The figure has already changed, so nobody waits on the
+ * roll, and the leaving digit is gone before the arriving one rests.
+ */
+export const digit = { row: 1.15, leave: { ms: 320, shift: 0.45, scale: 0.5 }, enter: { ms: 600, shift: 0.5, scale: 0.4 } } as const;
+
+/**
+ * A chart under a finger. The bubble follows it over `bubbleMs` on the entrance spring, so it trails rather
+ * than jumps; a chosen slice moves `sliceOut` out of the pie over `sliceMs` on `sliceEase`, which runs a little
+ * past and returns. Both answer a finger that stays on the chart.
+ */
+export const chartTouch = { bubbleMs: 450, sliceOut: 14, sliceMs: 620, sliceEase: "cubic-bezier(0.5, 0, 0.3, 1.25)" } as const;
+
+/**
+ * The launch screen melting into the first screen: the one wait the app imposes itself, so all of it is `ms`, no
+ * longer than the pause and the fade it replaced (300 + 400). The cover holds for `hold` of that and fades. The
+ * mark stays for `mark.fadeFrom` of `mark.ms`, then grows to `mark.to` and goes, a ring opening round it from
+ * `ring.from` to `ring.to`; the first screen arrives from `home.from` once `home.at` of the whole has passed. Where
+ * motion is reduced the cover only holds for `still`: a mark gone sooner is a flicker.
+ */
+export const launchMelt = {
+  ms: 700,
+  hold: 0.45,
+  mark: { to: 1.6, fadeFrom: 0.3, ms: 640 },
+  ring: { from: 0.4, to: 2.6, opacity: 0.7 },
+  home: { from: 0.96, at: 0.45 },
+  still: 400,
+} as const;
+
+/**
+ * The light on glass follows the phone, across the card over `range` degrees of tilt either way. `light` is its
+ * strength, kept to where an error's words still read under it.
+ */
+export const tilt = { range: 45, light: { light: 0.224, dark: 0.042 } } as const;

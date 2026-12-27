@@ -12,16 +12,17 @@
  * undo bar cannot take back, which a list's delete is not.
  */
 
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import {
   Animated,
   Modal,
+  PanResponder,
   Platform,
   Pressable,
+  StyleSheet,
   Text,
   View,
   useWindowDimensions,
-  type StyleProp,
   type ViewStyle,
   type ViewInstance,
 } from "react-native";
@@ -29,14 +30,19 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { create } from "zustand";
 import { tr } from "../../i18n/tr";
 import { useModalAccessibility } from "./accessibility";
-import { Body, Button, SlideUp, TextField } from "../../ui/components";
+import { Button } from "./controls";
+import { TextField } from "./fields";
+import { pane } from "./glass";
+import { useReduceTransparency } from "./glass-state";
 import { errorNotice } from "./haptics";
 import { KeyboardSafeScrollView } from "./keyboard-safe";
 import { PanelMotion } from "./layout-motion";
-import { useDragAway, useReducedMotion } from "./motion";
+import { isReducedMotion, springTo, useReducedMotion } from "./motion";
 import { closeRequest, emptyRequestQueue, enqueueRequest, presenterOf, type OpenModal, type RequestQueue } from "./request-queue";
 import { shouldPresentOptionsAsSheet } from "./responsive";
-import { circle, dialog, motion, radius, spacing, themeShadow, type, useTheme } from "../../ui/theme";
+import { pickDetent } from "./sheet-rules";
+import { Body } from "./states";
+import { alertBox, circle, controlSize, dialog, motion, sheet, sheetDrag, spacing, type, useTheme, weight } from "../../ui/theme";
 
 interface DialogRequest {
   /** Keys the dialog, so each one opens, and leaves, as its own modal. */
@@ -163,7 +169,7 @@ export function OverlaySlot({ at = null }: { at?: number | null }) {
  * on an iPhone. iOS and the web report the modal gone; Android reports nothing
  * and has no such trap, and the timer settles a modal that never presented.
  */
-function useAnswer<T>(settle: (value: T) => void): { visible: boolean; answer: (value: T) => void; gone: () => void } {
+export function useAnswer<T>(settle: (value: T) => void): { visible: boolean; answer: (value: T) => void; gone: () => void } {
   const given = useRef<{ value: T } | null>(null);
   const [visible, setVisible] = useState(true);
   const gone = () => {
@@ -182,17 +188,258 @@ function useAnswer<T>(settle: (value: T) => void): { visible: boolean; answer: (
 }
 
 /**
+ * What opens out of a control on the page rather than over all of it: a menu, a panel grown from its button. No
+ * dim, and a touch anywhere else closes it; to a screen reader that is a button, as the phone's own menus have it.
+ * It animates itself, so the caller answers (`useAnswer`) once its way out has run.
+ */
+export function ControlModal({ label, visible, onClose, onGone, children }: { label: string; visible: boolean; onClose: () => void; onGone: () => void; children: ReactNode }) {
+  const modal = useModalSlot("sheet");
+  return (
+    <Modal
+      aria-label={label}
+      transparent
+      animationType="none"
+      visible={visible}
+      // The control was measured in the whole window, so the modal must begin where that does.
+      statusBarTranslucent
+      navigationBarTranslucent
+      onRequestClose={onClose}
+      onDismiss={() => {
+        modal.onGone();
+        onGone();
+      }}
+    >
+      <Pressable accessibilityRole="button" accessibilityLabel={tr.common.close} tabIndex={-1} style={StyleSheet.absoluteFill} onPress={onClose} />
+      {children}
+      {modal.slot}
+    </Modal>
+  );
+}
+
+const WEB = Platform.OS === "web";
+
+/**
+ * How far the sheet over the page has come up, 0 closed and 1 open, moving with the finger that pulls it. The
+ * root layout may read it to set the page back; a sheet over a sheet does not move it.
+ */
+export const sheetProgress = new Animated.Value(0);
+
+const timed = (value: Animated.Value, toValue: number, duration: number) => Animated.timing(value, { toValue, duration, useNativeDriver: !WEB });
+
+/**
+ * What arrives over the page: `rise` carries the panel and `shade` the dim behind it. A browser is given its own
+ * way out as well, because a Modal's fade there is an opacity around the panel, which switches the glass's blur
+ * off for as long as it runs; on a phone the Modal fades itself.
+ */
+function useArrival(kind: OpenModal["kind"], visible: boolean): { rise: Animated.Value; shade: Animated.Value; shown: boolean } {
+  const reducedMotion = useReducedMotion();
+  const [rise] = useState(() => new Animated.Value(isReducedMotion() ? 1 : 0));
+  const [shade] = useState(() => (kind === "sheet" && !useOpenModals.getState().open.some((modal) => modal.kind === "sheet") ? sheetProgress : new Animated.Value(0)));
+  const [left, setLeft] = useState(false);
+  useEffect(() => {
+    if (reducedMotion) {
+      rise.setValue(1);
+      return shade.setValue(1);
+    }
+    if (!visible && !WEB) return;
+    const moving = visible
+      ? Animated.parallel([springTo(rise, 1), timed(shade, 1, motion.sheet.enter)])
+      : Animated.parallel([timed(rise, 0, motion.sheet.exit), timed(shade, 0, motion.sheet.exit)]);
+    moving.start(() => {
+      if (!visible) setLeft(true);
+    });
+    return () => moving.stop();
+  }, [rise, shade, visible, reducedMotion]);
+  useEffect(() => () => shade.setValue(0), [shade]);
+  return { rise, shade, shown: visible || (WEB && !reducedMotion && !left) };
+}
+
+/** Movement before a drag claims the gesture, so a tap still reaches a control inside. */
+const DRAG_CLAIM = 6;
+
+interface SheetDrag {
+  /** Its own height, which takes it out of the window. */
+  height: number;
+  /** It also rests half way. */
+  detents?: boolean;
+  /** It asks before it goes (a dirty draft): it springs back to where it stood and asks, rather than leaving off-screen. */
+  held?: boolean;
+  onClose: () => void;
+}
+
+/** What a finger has done to a sheet so far: where it stands, and whether the click a browser sends as a drag ends is still to come. */
+interface Grip {
+  y: Animated.Value;
+  shade: Animated.Value;
+  rest: number;
+  dragged: boolean;
+}
+
+function sheetGesture(grip: Grip, { height, detents, held, onClose }: SheetDrag) {
+  const stops = detents ? [0, height * (sheetDrag.half / sheetDrag.travel), height] : [0, 2 * dialog.dragAway];
+  const dim = (y: number) => 1 - Math.min(1, Math.max(0, y / height));
+  let from = 0;
+  const at = (dy: number) => (from + dy < 0 ? (from + dy) * sheetDrag.overdrag : from + dy);
+  const settle = (to: number) => {
+    grip.rest = to;
+    if (isReducedMotion()) {
+      grip.y.setValue(to);
+      return grip.shade.setValue(dim(to));
+    }
+    springTo(grip.y, to).start();
+    timed(grip.shade, dim(to), sheetDrag.dimFade).start();
+  };
+  const release = () => {
+    setTimeout(() => {
+      grip.dragged = false;
+    }, 0);
+  };
+  return PanResponder.create({
+    // Claimed on touch-down too, or the panel, itself a responder, is never asked on the move. A control inside
+    // still gets the press, since the deepest view is asked first; its drag is taken on the move.
+    onStartShouldSetPanResponder: () => true,
+    onMoveShouldSetPanResponder: (_event, { dx, dy }) => {
+      if (Math.abs(dy) <= DRAG_CLAIM || Math.abs(dy) <= Math.abs(dx)) return false;
+      // Here, because the distance starts again from nothing once it is claimed.
+      grip.dragged = true;
+      return true;
+    },
+    onPanResponderGrant: () => {
+      from = grip.rest;
+      grip.y.stopAnimation((y) => {
+        from = y;
+      });
+      grip.shade.stopAnimation();
+    },
+    onPanResponderMove: (_event, { dy }) => {
+      if (Math.abs(dy) > DRAG_CLAIM) grip.dragged = true;
+      grip.y.setValue(at(dy));
+      grip.shade.setValue(dim(at(dy)));
+    },
+    // Held once claimed: the sheet's scroll view asks for a long move.
+    onPanResponderTerminationRequest: () => false,
+    onPanResponderRelease: (_event, { dy, vy }) => {
+      release();
+      const to = pickDetent(at(dy), vy, stops);
+      if (to !== stops.at(-1)) return settle(to);
+      if (held) {
+        settle(grip.rest);
+        return onClose();
+      }
+      if (isReducedMotion()) return onClose();
+      Animated.parallel([timed(grip.y, height, motion.feedback), timed(grip.shade, 0, motion.feedback)]).start(onClose);
+    },
+    onPanResponderTerminate: () => {
+      release();
+      settle(grip.rest);
+    },
+  });
+}
+
+/**
+ * A sheet under a finger, by its handle and title and not by its body, whose own fields and lists take a vertical
+ * drag first. `pickDetent` says where it comes to rest, and the dim follows it there.
+ */
+function useSheetDrag(shade: Animated.Value, { height, detents, held, onClose }: SheetDrag) {
+  const [grip] = useState<Grip>(() => ({ y: new Animated.Value(0), shade, rest: 0, dragged: false }));
+  // A new responder drops the gesture in flight, so it is rebuilt only when an argument changes. A drag
+  // re-renders nothing, so a caller's inline `onClose` rebuilds it between gestures, never during one.
+  const { panHandlers } = useMemo(() => sheetGesture(grip, { height, detents, held, onClose }), [grip, height, detents, held, onClose]);
+  return { grip, panHandlers };
+}
+
+const [SHEET_TOP, SHEET_SIDE, SHEET_BOTTOM] = sheet.padding;
+const [ALERT_TOP, ALERT_SIDE, ALERT_BOTTOM] = alertBox.padding;
+/** A box in the middle: an alert at every width, and a sheet from a tablet up, which has no handle to leave room for. */
+const BOX = {
+  alert: { width: alertBox.width, radius: alertBox.radius, padding: { paddingTop: ALERT_TOP, paddingHorizontal: ALERT_SIDE, paddingBottom: ALERT_BOTTOM } },
+  sheet: { width: dialog.maxWidth, radius: sheet.radius, padding: { paddingTop: SHEET_SIDE, paddingHorizontal: SHEET_SIDE, paddingBottom: SHEET_BOTTOM } },
+} as const;
+
+/**
+ * The handle: pulled down it closes the sheet, and pressed it does the same, for whoever cannot pull. Its box is
+ * the least a finger needs, and takes only the drawn bar's room from the layout.
+ */
+function Grab({ onPress }: { onPress: () => void }) {
+  const { palette } = useTheme();
+  const past = circle(sheet.grab.height) - circle(controlSize.minimumTarget);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={tr.common.close}
+      onPress={onPress}
+      style={{
+        zIndex: 1,
+        alignSelf: "center",
+        width: controlSize.minimumTarget,
+        height: controlSize.minimumTarget,
+        marginTop: past,
+        marginBottom: past + spacing.sm,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <View style={{ width: sheet.grab.width, height: sheet.grab.height, borderRadius: sheet.grab.radius, backgroundColor: palette.textSecondary, opacity: sheet.grab.opacity }} />
+    </Pressable>
+  );
+}
+
+/**
+ * A panel's glass and what lies over it. Each has its own opacity as it arrives: one around both would switch the
+ * blur off. A tap on it is the panel's, not the scrim's behind it.
+ */
+function Pane({ rise, glass, style, onHeight, children }: { rise: Animated.Value; glass: ReactNode; style: ViewStyle; onHeight?: (height: number) => void; children: ReactNode }) {
+  return (
+    <Pressable accessible={false} tabIndex={-1} onPress={() => {}} onLayout={(event) => onHeight?.(event.nativeEvent.layout.height)}>
+      {glass}
+      <Animated.View style={[style, { opacity: rise }]}>{children}</Animated.View>
+    </Pressable>
+  );
+}
+
+function Heading({ title, titleRef, action }: { title: string; titleRef: RefObject<ViewInstance | null>; action?: ReactNode }) {
+  const { palette } = useTheme();
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: controlSize.compact, marginBottom: spacing.sm }}>
+      <View ref={titleRef} accessible accessibilityRole="header" aria-level={2} tabIndex={-1} style={{ flex: 1 }}>
+        <Text style={[type.heading, { color: palette.text }]}>{title}</Text>
+      </View>
+      {action}
+    </View>
+  );
+}
+
+/** How the scroll view stands around its panel: over the bottom edge, or in the middle. */
+function frameOf(asSheet: boolean, topInset: number) {
+  if (!asSheet) return { contentContainerStyle: { flexGrow: 1, justifyContent: "center", padding: spacing.lg } } as const;
+  return {
+    // A sheet taller than the window stops short of the status bar, with the page showing above it: flush with the
+    // top edge, its handle sat under the notch, where a pull is the phone's own (the owner, 2026-09-30). A margin
+    // rather than padding, so the handle and title, held at the top as its body scrolls, stop there too. The
+    // corners are for that sheet as well, whose own have scrolled away.
+    style: { marginTop: topInset + spacing.xl, marginHorizontal: sheet.inset, borderTopLeftRadius: sheet.radius, borderTopRightRadius: sheet.radius },
+    contentContainerStyle: { flexGrow: 1, justifyContent: "flex-end", paddingBottom: sheet.inset },
+    // A sheet's handle and title stay in reach however far its body is scrolled: they are what pulls it away
+    // (2026-10-09).
+    stickyHeaderIndices: [0],
+  } as const;
+}
+
+/**
  * The overlay every dialog and sheet renders, so what must not drift between
  * them is written once: the scrim that dismisses, the container Pressables
  * marked `accessible={false}` (or they swallow their children), the modal's
- * name, and the heading that takes focus.
+ * name, and the heading that takes focus. An alert is a small box in the middle at every width; a sheet floats
+ * over a phone's bottom edge, and is a box in the middle from a tablet up.
  */
 export function DialogShell({
   title,
   message,
+  messageId,
   titleRef,
   onDismiss,
   dirty,
+  detents,
   lead,
   action,
   kind = "sheet",
@@ -209,73 +456,45 @@ export function DialogShell({
   /** Beside the title: a control that acts on the whole thing the dialog is about, the item panel's star. */
   action?: ReactNode;
   message?: string;
+  /** For the field that takes focus past the message, to be described by it. */
+  messageId?: string;
   /** Drawn above the title: the tour's picture of the slide. */
   lead?: ReactNode;
   titleRef: RefObject<ViewInstance | null>;
   onDismiss: () => void;
   /** A panel holding an unsaved draft: its `onDismiss` asks first, so a drag springs home rather than leaving. */
   dirty?: boolean;
+  /** A sheet that also rests half way down, for one looked at beside the page behind it. It opens whole. */
+  detents?: boolean;
   children: ReactNode;
 }) {
-  const { palette } = useTheme();
+  const { palette, scheme } = useTheme();
+  const flat = useReduceTransparency();
   const reducedMotion = useReducedMotion();
   const { height, width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const asSheet = shouldPresentOptionsAsSheet(width);
+  const alert = kind !== "sheet";
+  const asSheet = !alert && shouldPresentOptionsAsSheet(width);
+  const box = BOX[alert ? "alert" : "sheet"];
   const modal = useModalSlot(kind);
-  // A sheet goes down by its handle and title, not by its body, whose own
-  // fields and lists take a vertical drag first.
-  const { dragY, panHandlers } = useDragAway(dialog.dragAway, height, onDismiss, dirty);
-  const surface = [
-    {
-      backgroundColor: palette.surface,
-      padding: spacing.lg,
-      borderRadius: radius.lg,
-      borderCurve: "continuous" as const,
-    },
-    themeShadow.card(palette),
-  ];
-  const header = (
-    <View {...(asSheet ? panHandlers : {})}>
-      {asSheet ? (
-        // The grab handle every bottom sheet wears: pulled down, it closes the sheet.
-        <View
-          accessible={false}
-          style={{
-            alignSelf: "center",
-            width: dialog.handle.width,
-            height: dialog.handle.height,
-            borderRadius: circle(dialog.handle.height),
-            backgroundColor: palette.surfaceStrong,
-            marginBottom: spacing.md,
-          }}
-        />
-      ) : null}
-      {lead}
-      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm, marginBottom: spacing.sm }}>
-        <View ref={titleRef} accessible accessibilityRole="header" aria-level={2} tabIndex={-1} style={{ flex: 1 }}>
-          <Text style={[type.heading, { color: palette.text }]}>{title}</Text>
-        </View>
-        {action}
-      </View>
-    </View>
-  );
+  const { rise, shade, shown } = useArrival(kind, visible);
+  const [headerHeight, setHeaderHeight] = useState(0);
+  const [bodyHeight, setBodyHeight] = useState(0);
+  // Before it is measured, and for one taller than the window, the window's.
+  const travel = Math.min(height, bodyHeight ? headerHeight + bodyHeight + sheet.inset : height);
+  const { grip, panHandlers } = useSheetDrag(shade, { height: travel, detents, held: dirty, onClose: onDismiss });
+  const [scrolled] = useState(() => new Animated.Value(0));
+  const dismiss = () => {
+    if (!grip.dragged) onDismiss();
+  };
+
+  const glass = (more: ViewStyle) => <Animated.View style={[StyleSheet.absoluteFill, pane(scheme, "thick", flat), { borderCurve: "continuous", opacity: rise }, more]} />;
+  const heading = <Heading title={title} titleRef={titleRef} action={action} />;
   const body = (
     <>
-      {message ? <Body muted>{message}</Body> : null}
+      {message ? <Body id={messageId} muted style={alert && ALERT_TEXT}>{message}</Body> : null}
       {children}
     </>
-  );
-  const travel = asSheet ? motion.travel.sheet : motion.travel.rise;
-  // A tap on the panel is the panel's, not the scrim's behind it.
-  const part = (style: StyleProp<ViewStyle>, inner: ReactNode) => (
-    <Animated.View style={{ transform: [{ translateY: dragY }] }}>
-      <Pressable accessible={false} tabIndex={-1} onPress={() => {}}>
-        <SlideUp distance={travel} style={style}>
-          {inner}
-        </SlideUp>
-      </Pressable>
-    </Animated.View>
   );
   return (
     // On the web the Modal is the element with `role="dialog"`, and takes the
@@ -283,85 +502,86 @@ export function DialogShell({
     <Modal
       aria-label={title}
       transparent
-      animationType={reducedMotion ? "none" : "fade"}
-      visible={visible}
+      animationType={WEB || reducedMotion ? "none" : "fade"}
+      visible={shown}
       onRequestClose={onDismiss}
       onDismiss={() => {
         modal.onGone();
         onGone?.();
       }}
     >
-      <Pressable
-        accessible={false}
-        tabIndex={-1}
-        style={{ flex: 1, backgroundColor: palette.scrim, justifyContent: asSheet ? "flex-end" : "center" }}
-        onPress={onDismiss}
-      >
-        <KeyboardSafeScrollView
-          // The panel carries the dialog's name on a phone, or a screen reader
-          // announces an anonymous dialog as it takes focus.
-          accessibilityViewIsModal
-          aria-label={title}
-          // A sheet taller than the window stops short of the status bar, with
-          // the page showing above it: flush with the top edge, its handle sat
-          // under the notch, where a pull is the phone's own (the owner,
-          // 2026-09-30). A margin rather than padding, so the handle and title,
-          // held at the top as its body scrolls, stop there too.
-          style={asSheet ? { marginTop: insets.top + spacing.xl } : undefined}
-          contentContainerStyle={{ flexGrow: 1, ...(asSheet ? { justifyContent: "flex-end" } : { justifyContent: "center", padding: spacing.lg }) }}
-          // A sheet's handle and title stay in reach however far its body is
-          // scrolled: they are what pulls it away (2026-10-09).
-          stickyHeaderIndices={asSheet ? [0] : undefined}
-          bottomOffset={Math.min(dialog.keyboardGap, Math.round(height * dialog.keyboardGapShare))}
-          extraKeyboardSpace={spacing.lg}
-          keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
-          keyboardShouldPersistTaps="handled"
-          automaticallyAdjustContentInsets={false}
-          showsVerticalScrollIndicator={false}
-          bounces={false}
-        >
-          {asSheet ? (
-            // Two parts of one surface, attached to the bottom edge: only the
-            // top corners round, and the body's padding carries the home
-            // indicator. The shadow is the body's, under the header, which
-            // the sticky header is drawn above.
-            [
-              <View key="header" style={{ zIndex: 1 }}>
-                {part(
-                  {
-                    backgroundColor: palette.surface,
-                    padding: spacing.lg,
-                    paddingBottom: dialog.seam,
-                    marginBottom: -dialog.seam,
-                    borderTopLeftRadius: radius.xl,
-                    borderTopRightRadius: radius.xl,
-                    borderCurve: "continuous",
-                  },
-                  header,
-                )}
-              </View>,
-              <PanelMotion key="body">
-                {part([{ backgroundColor: palette.surface, paddingHorizontal: spacing.lg, paddingBottom: spacing.lg + insets.bottom }, themeShadow.card(palette)], body)}
-              </PanelMotion>,
-            ]
-          ) : (
-            <View style={{ alignSelf: "center", width: "100%", maxWidth: dialog.maxWidth }}>
-              <PanelMotion>
-                {part(surface, (
-                  <>
-                    {header}
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: palette.scrim, opacity: shade, pointerEvents: "none" }]} />
+      <Pressable accessible={false} tabIndex={-1} style={{ flex: 1 }} onPress={dismiss}>
+        <Animated.View style={{ flex: 1, transform: [{ translateY: grip.y }, { translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [motion.travel[asSheet ? "sheet" : "rise"], 0] }) }] }}>
+          <KeyboardSafeScrollView
+            // The panel carries the dialog's name on a phone, or a screen reader
+            // announces an anonymous dialog as it takes focus.
+            accessibilityViewIsModal
+            aria-label={title}
+            {...frameOf(asSheet, insets.top)}
+            onScroll={(event) => scrolled.setValue(event.nativeEvent.contentOffset.y)}
+            scrollEventThrottle={16}
+            bottomOffset={Math.min(dialog.keyboardGap, Math.round(height * dialog.keyboardGapShare))}
+            extraKeyboardSpace={spacing.lg}
+            keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
+            keyboardShouldPersistTaps="handled"
+            automaticallyAdjustContentInsets={false}
+            showsVerticalScrollIndicator={false}
+            bounces={false}
+          >
+            {asSheet ? (
+              // One pane under two parts: the body draws it, reaching up behind
+              // the header, which is held at the top as the body scrolls.
+              [
+                <View key="header" style={{ zIndex: 1 }} {...panHandlers}>
+                  <Pane
+                    rise={rise}
+                    onHeight={setHeaderHeight}
+                    style={{ paddingTop: SHEET_TOP, paddingHorizontal: SHEET_SIDE }}
+                    // Once the body runs under it the header has a ground of its own, and a solid one on a phone, which
+                    // does not blur what passes behind a pane.
+                    glass={
+                      <Animated.View
+                        style={[
+                          StyleSheet.absoluteFill,
+                          pane(scheme, "thick", flat || !WEB),
+                          { borderCurve: "continuous", borderTopLeftRadius: sheet.radius, borderTopRightRadius: sheet.radius, opacity: scrolled.interpolate({ inputRange: [0, spacing.md], outputRange: [0, 1], extrapolate: "clamp" }) },
+                        ]}
+                      />
+                    }
+                  >
+                    <Grab onPress={dismiss} />
+                    {lead}
+                    {heading}
+                  </Pane>
+                </View>,
+                <PanelMotion key="body">
+                  <Pane rise={rise} onHeight={setBodyHeight} style={{ paddingHorizontal: SHEET_SIDE, paddingBottom: Math.max(SHEET_BOTTOM, insets.bottom) }} glass={glass({ top: -headerHeight, borderRadius: sheet.radius })}>
                     {body}
-                  </>
-                ))}
-              </PanelMotion>
-            </View>
-          )}
-        </KeyboardSafeScrollView>
+                  </Pane>
+                </PanelMotion>,
+              ]
+            ) : (
+              <View style={{ alignSelf: "center", width: "100%", maxWidth: box.width }}>
+                <PanelMotion>
+                  <Pane rise={rise} style={box.padding} glass={glass({ borderRadius: box.radius })}>
+                    {lead}
+                    {heading}
+                    {body}
+                  </Pane>
+                </PanelMotion>
+              </View>
+            )}
+          </KeyboardSafeScrollView>
+        </Animated.View>
       </Pressable>
       {modal.slot}
     </Modal>
   );
 }
+
+/** An alert's sentence is set a step under a sheet's. */
+const ALERT_TEXT = [type.button, { fontWeight: weight.regular }];
 
 export function Actions({ children }: { children: ReactNode }) {
   return <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: spacing.sm, flexWrap: "wrap", marginTop: spacing.lg }}>{children}</View>;
@@ -369,17 +589,20 @@ export function Actions({ children }: { children: ReactNode }) {
 
 function PromptBody({ request }: { request: PromptRequest }) {
   const [value, setValue] = useState(request.initialValue);
-  const titleRef = useModalAccessibility(true, request.id, false);
+  const messageId = useId();
   const { visible, answer: onClose, gone } = useAnswer((answer: string | null) => closeRequest(usePromptStore, request, (open) => open.resolve(answer)));
+  const titleRef = useModalAccessibility(visible, request.id, { heading: false });
   const ready = value.trim() !== "" || (request.clearable === true && request.initialValue.trim() !== "");
   return (
-    <DialogShell kind="prompt" visible={visible} onGone={gone} title={request.title} message={request.message} titleRef={titleRef} onDismiss={() => onClose(null)}>
+    <DialogShell kind="prompt" visible={visible} onGone={gone} title={request.title} message={request.message} messageId={messageId} titleRef={titleRef} onDismiss={() => onClose(null)}>
       <TextField
         value={value}
         maxLength={request.maxLength}
         onChangeText={setValue}
         accessibilityLabel={request.title}
         accessibilityHint={request.message}
+        // A browser reads no hint. React Native types no `aria-describedby`.
+        {...{ "aria-describedby": messageId }}
         placeholder={request.placeholder}
         examples={request.examples}
         autoFocus
@@ -394,8 +617,8 @@ function PromptBody({ request }: { request: PromptRequest }) {
         style={[{ marginTop: spacing.lg }, request.multiline && { height: dialog.multilineHeight, textAlignVertical: "top" }]}
       />
       <Actions>
-        <Button label={tr.common.cancel} variant="ghost" size="sm" onPress={() => onClose(null)} />
-        <Button label={request.confirmLabel} size="sm" disabled={!ready} onPress={() => onClose(value)} />
+        <Button label={tr.common.cancel} variant="ghost" onPress={() => onClose(null)} />
+        <Button label={request.confirmLabel} disabled={!ready} onPress={() => onClose(value)} />
       </Actions>
     </DialogShell>
   );
@@ -426,18 +649,18 @@ function DialogHost() {
 }
 
 function DialogBody({ request }: { request: DialogRequest }) {
-  const titleRef = useModalAccessibility(true, request.id);
   const { visible, answer: close, gone } = useAnswer((confirmed: boolean) => closeRequest(useDialogStore, request, (open) => open.resolve(confirmed)));
+  const titleRef = useModalAccessibility(visible, request.id);
   return (
     <DialogShell kind="dialog" visible={visible} onGone={gone} title={request.title} message={request.message} titleRef={titleRef} onDismiss={() => close(false)}>
       <Actions>
         {request.confirmLabel ? (
           <>
-            <Button label={tr.common.cancel} variant="ghost" size="sm" onPress={() => close(false)} />
-            <Button label={request.confirmLabel} size="sm" onPress={() => close(true)} />
+            <Button label={tr.common.cancel} variant="ghost" onPress={() => close(false)} />
+            <Button label={request.confirmLabel} onPress={() => close(true)} />
           </>
         ) : (
-          <Button label={tr.common.done} size="sm" onPress={() => close(false)} />
+          <Button label={tr.common.done} onPress={() => close(false)} />
         )}
       </Actions>
     </DialogShell>

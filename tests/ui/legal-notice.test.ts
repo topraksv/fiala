@@ -36,7 +36,7 @@ describe("the privacy notice", () => {
 
   it("is one body in two frames, so the copy read before consent is the copy Ayarlar shows", () => {
     for (const file of ["src/app/privacy.tsx", "src/kit/ui/legal-notice.tsx"]) expect(read(file), file).toContain("<LegalNoticeBody");
-    expect(read("src/app/privacy.tsx")).not.toContain("tr.legal.");
+    expect(read("src/app/privacy.tsx").replace("tr.legal.title", ""), "the frame names the page and writes nothing else").not.toContain("tr.legal.");
   });
 
   it("holds sign-up until the notice is accepted at its end, and says why on the form", () => {

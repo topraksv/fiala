@@ -15,8 +15,9 @@ describe("system text size is never opted out of", () => {
   // A ceiling is allowed only at the shared 200% WCAG 1.4.4 asks for, on a box that
   // cannot grow with its text; opting out, or a literal below 2, costs a user their size.
   it("no component disables font scaling", () => {
+    // A digit strip needs its row's exact height, so it multiplies the size by the system's scale itself, up to the same ceiling.
     const offenders = sourceFiles("src", { atLeast: 100 }).filter((file) =>
-      /allowFontScaling\s*=\s*\{?\s*false/.test(source(file)),
+      /allowFontScaling\s*=\s*\{?\s*false/.test(source(file)) && !source(file).includes("Math.min(fontScale, maxFontScale.measuredBox)"),
     );
     expect(offenders).toEqual([]);
   });
@@ -51,9 +52,9 @@ describe("password-manager metadata on the sign-in form", () => {
     expect(signIn).toMatch(/reset: \{[^\n]*password: "new"/);
     // The e-mail and the e-mailed code take the shared field props.
     expect(signIn).toContain("{...EMAIL_FIELD}");
-    expect(signIn).toContain("{...CODE_FIELD}");
-    const components = source("src/kit/ui/components.tsx");
-    expect(components).toMatch(/EMAIL_FIELD = \{[\s\S]*?autoComplete: "email"[\s\S]*?textContentType: "emailAddress"/);
-    expect(components).toMatch(/CODE_FIELD = \{[\s\S]*?autoComplete: "one-time-code"[\s\S]*?textContentType: "oneTimeCode"/);
+    expect(signIn).toContain("<CodeField");
+    const fields = source("src/kit/ui/fields.tsx");
+    expect(fields).toMatch(/EMAIL_FIELD = \{[\s\S]*?autoComplete: "email"[\s\S]*?textContentType: "emailAddress"/);
+    expect(fields).toMatch(/CODE_FIELD = \{[\s\S]*?autoComplete: "one-time-code"[\s\S]*?textContentType: "oneTimeCode"/);
   });
 });

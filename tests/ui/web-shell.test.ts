@@ -82,7 +82,7 @@ describe("the offline worker's cache-first rule", () => {
   it("serves from the cache first only what a build names by its content", () => {
     const hashed = worker().hashed as (path: string) => boolean;
     expect(hashed(`${base}_expo/static/js/web/entry-0f1e2d3c4b5a69788796a5b4c3d2e1f0.js`)).toBe(true);
-    expect(hashed(`${base}assets/assets/fonts/Inter_600SemiBold.01a8a409ba37ab3934865fbb212fb2c9.ttf`)).toBe(true);
+    expect(hashed(`${base}assets/assets/brand/mark.01a8a409ba37ab3934865fbb212fb2c9.png`)).toBe(true);
     for (const path of ["favicon.ico", "icons/icon-192.png", "icons/email-mark.png", "manifest.webmanifest", "og-cover.jpg"]) {
       expect(hashed(`${base}${path}`), path).toBe(false);
     }

@@ -11,8 +11,9 @@ import TriangleAlert from "lucide-react-native/icons/triangle-alert";
 import { tr } from "../../i18n/tr";
 import { Button, EmptyState } from "../../ui/components";
 
-/** `onShown` is told once the fallback is laid out: the launch screen leaves for it as it would for the routes. */
-export class ErrorBoundary extends Component<{ children: ReactNode; onShown?: () => void }, { failed: boolean }> {
+/** `onShown` is told once the fallback is laid out: the launch screen leaves for it as it would for the routes.
+ *  `onError` is for an app that keeps its own record on the device. */
+export class ErrorBoundary extends Component<{ children: ReactNode; onShown?: () => void; onError?: (error: unknown) => void }, { failed: boolean }> {
   override state = { failed: false };
 
   static getDerivedStateFromError() {
@@ -21,6 +22,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode; onShown?: ()
 
   override componentDidCatch(error: unknown, info: { componentStack?: string | null }) {
     if (__DEV__) console.error("error-boundary", error, info.componentStack);
+    this.props.onError?.(error);
   }
 
   override render() {

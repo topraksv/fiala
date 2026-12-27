@@ -23,7 +23,7 @@ import { selectionTap } from "./haptics";
 import { interactionSurface } from "./interaction";
 import { useReducedMotion } from "./motion";
 import { shouldPresentOptionsAsSheet } from "./responsive";
-import { alpha, borderWidth, controlSize, font, legalNotice, offset, radius, spacing, themeShadow, type, useTheme } from "../../ui/theme";
+import { alpha, borderWidth, controlSize, legalNotice, offset, radius, spacing, themeShadow, type, useTheme, weight } from "../../ui/theme";
 
 /** Article 11's own lettering, so a reader holding the statute lines them up. */
 const ARTICLE_11_LETTERS = ["a", "b", "c", "ç", "d", "e", "f", "g"] as const;
@@ -38,11 +38,11 @@ function NoticeItem({ text, marker }: { text: string; marker?: string }) {
   const match = /^\*\*(.+?)\*\*\s*(.*)$/s.exec(text);
   return (
     <View style={{ flexDirection: "row", gap: spacing.sm, marginBottom: spacing.sm }}>
-      {marker ? <Body muted style={{ minWidth: legalNotice.marker, fontFamily: type.label.fontFamily }}>{`${marker})`}</Body> : null}
+      {marker ? <Body muted style={{ minWidth: legalNotice.marker, fontWeight: type.label.fontWeight }}>{`${marker})`}</Body> : null}
       <Body muted style={{ flex: 1 }}>
         {match ? (
           <>
-            <Text style={{ color: palette.text, fontFamily: type.label.fontFamily }}>{match[1]}</Text>
+            <Text style={{ color: palette.text, fontWeight: type.label.fontWeight }}>{match[1]}</Text>
             {` ${match[2]}`}
           </>
         ) : (
@@ -68,7 +68,7 @@ function Section({ title, intro, items, lettered = false }: { title: string; int
 /** The notice itself, with no opinion about what frames it. */
 export function LegalNoticeBody() {
   const { palette } = useTheme();
-  const { legal } = tr;
+  const legal = tr.legal;
   return (
     <>
       <Card>
@@ -78,7 +78,7 @@ export function LegalNoticeBody() {
       <Section title={legal.controllerTitle} intro={legal.controllerBody(legal.controllerName, legal.contactEmail)} />
       <Section title={legal.collectedTitle} intro={legal.collectedIntro} items={legal.collected} />
       <Section title={legal.methodTitle} intro={legal.methodBody} />
-      <Section title={legal.purposeTitle} items={legal.purposes} />
+      <Section title={legal.purposeTitle} intro={(legal as { purposeIntro?: string }).purposeIntro} items={legal.purposes} />
       <Section title={legal.transferTitle} intro={legal.transferIntro} items={legal.transfers} />
       {/* The way out of the transfer, apart from who receives what: the one
           paragraph here that describes a choice rather than a fact. */}
@@ -90,7 +90,7 @@ export function LegalNoticeBody() {
       <Section title={legal.selfServiceTitle} items={legal.selfService} />
       <Section title={legal.contactTitle} intro={legal.contactBody(legal.contactEmail)} />
       <View style={{ marginTop: spacing.lg, paddingTop: spacing.md, borderTopWidth: borderWidth.outline, borderTopColor: palette.border }}>
-        <Body muted style={{ fontSize: type.small.fontSize }}>{legal.disclaimer}</Body>
+        <Body muted style={{ ...type.small }}>{legal.disclaimer}</Body>
       </View>
     </>
   );
@@ -248,7 +248,7 @@ export function LegalConsentControl({ consented, onOpen, invalid = false }: { co
         </View>
         <Text style={[type.small, { flex: 1, color: consented ? palette.successText : palette.text }]}>{consented ? tr.legal.consentGiven : tr.legal.consentOpen}</Text>
         {consented ? (
-          <Text style={[type.small, { color: palette.accentText, fontFamily: font.semibold }]}>{tr.legal.consentView}</Text>
+          <Text style={[type.small, { color: palette.accentText, fontWeight: weight.semibold }]}>{tr.legal.consentView}</Text>
         ) : (
           <ChevronRight accessible={false} size={legalNotice.chevron} color={palette.textSecondary} />
         )}

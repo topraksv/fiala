@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { AppState, Platform, View, useColorScheme } from "react-native";
-import { router, Stack } from "expo-router";
+import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider } from "expo-router";
 import Head from "expo-router/head";
 import { StatusBar } from "expo-status-bar";
-import { useFonts } from "expo-font";
 import * as SplashScreen from "expo-splash-screen";
 import * as SystemUI from "expo-system-ui";
 import DatabaseZap from "lucide-react-native/icons/database-zap";
@@ -12,7 +11,7 @@ import { useSession } from "../kit/auth/session";
 import { takeDatabaseRebuilt } from "../kit/db/client";
 import { migrateDb } from "../kit/db/migrate";
 import { tr } from "../i18n/tr";
-import { kv } from "../kit/services/kv";
+import { APPEARANCE_KEYS, kv } from "../kit/services/kv";
 import { useAccountFrozen } from "../data/hooks";
 import { scheduleSync, syncNow } from "../sync/engine";
 import { followShared, startLive, stopLive } from "../kit/sync/live";
@@ -21,21 +20,18 @@ import { heldInvite, holdInvite, inviteFromPage } from "../sync/sharing";
 import { Button, EmptyState } from "../ui/components";
 import { appError, OverlaySlot } from "../kit/ui/dialog";
 import { FOCUS_PROPERTY } from "../kit/ui/focus-ring";
+import { glassSwitch } from "../kit/ui/glass-state";
+import { Ground } from "../kit/ui/ground";
+import { groundSwitch } from "../kit/ui/ground-state";
 import { KeyboardSafeRoot } from "../kit/ui/keyboard-safe";
 import { useDatabaseHandoff } from "../kit/ui/database-handoff";
 import { Launch, useMarkDrawn } from "../kit/ui/launch";
-import { APPEARANCE_KEYS, isThemePreference, PALETTES, resolvePaletteId, ThemeContext } from "../ui/theme";
+import { DEFAULT_PALETTE_ID, isThemePreference, PALETTES, resolvePaletteId, ThemeContext, useTheme } from "../ui/theme";
 import { subscribeAppearance, ThemeDissolve, type Appearance } from "../kit/ui/theme-transition";
 import { ErrorBoundary } from "../kit/ui/error-boundary";
 import { FrozenGate, OperationWait } from "../kit/ui/operation-wait";
 import { LockScreen, RootFrame, SIGNED_IN_ROUTES, SignedInHosts, useDeviceLock, useNavigationAcrossLock, useSharedIds } from "../parts/root-parts";
 import { clearUndo, UndoSnackbar } from "../kit/ui/undo";
-
-// Subset faces copied byte for byte: no member has a subsetting script (`docs/ARCHITECTURE.md`).
-const Inter_400Regular = require("../../assets/fonts/Inter_400Regular.ttf");
-const Inter_500Medium = require("../../assets/fonts/Inter_500Medium.ttf");
-const Inter_600SemiBold = require("../../assets/fonts/Inter_600SemiBold.ttf");
-const IBMPlexSerif_600SemiBold = require("../../assets/fonts/IBMPlexSerif_600SemiBold.ttf");
 
 const WEB = Platform.OS === "web" && typeof location !== "undefined";
 
@@ -85,37 +81,32 @@ function useDatabase() {
 export default function RootLayout() {
   const systemScheme = useColorScheme();
   const [appearance, setAppearanceState] = useState<Appearance | null>(null);
-  const [fontGrace, setFontGrace] = useState(false);
-  const [fontsLoaded, fontsError] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, IBMPlexSerif_600SemiBold });
   const { database, failed, heldElsewhere, retry } = useDatabase();
   // The first real screen — the routes, or a failure's own — has drawn.
   const [settled, setSettled] = useState(false);
   const settle = useCallback(() => setSettled(true), []);
 
   useEffect(() => {
-    // Fonts are cosmetic: a slow web fetch must not hold the app on a blank screen.
-    const timer = setTimeout(() => setFontGrace(true), 2500);
-    return () => clearTimeout(timer);
-  }, []);
-
-  useEffect(() => {
     const unsubscribe = subscribeAppearance((next) => setAppearanceState((current) => current && { ...current, ...next }));
-    Promise.all([kv.get(APPEARANCE_KEYS.theme), kv.get(APPEARANCE_KEYS.palette)])
+    // The two switches are waited for with the theme: the first frame then draws the ground and the glass as chosen.
+    Promise.all([kv.get(APPEARANCE_KEYS.theme), kv.get(APPEARANCE_KEYS.palette), groundSwitch.ready, glassSwitch.ready])
       .catch(() => [null, null] as const)
       .then(([theme, palette]) => {
-        setAppearanceState({ theme: isThemePreference(theme) ? theme : "system", palette: resolvePaletteId(palette) });
+        setAppearanceState({ theme: isThemePreference(theme) ? theme : "system", palette: resolvePaletteId(palette, DEFAULT_PALETTE_ID) });
       });
     return unsubscribe;
   }, []);
 
   const preference = appearance?.theme ?? "system";
-  const paletteId = appearance?.palette ?? resolvePaletteId(null);
+  const paletteId = appearance?.palette ?? DEFAULT_PALETTE_ID;
   const scheme = preference === "system" ? (systemScheme === "dark" ? "dark" : "light") : preference;
   const theme = { palette: PALETTES[paletteId][scheme], scheme, paletteId, preference };
 
   useEffect(() => {
     if (Platform.OS !== "web" || typeof document === "undefined") return;
     document.documentElement.style.colorScheme = scheme;
+    // The shell painted the theme the page opened in (`paint-ground.ts`); a browser shows it past the page's ends.
+    document.documentElement.style.background = theme.palette.background;
     document.documentElement.style.setProperty(FOCUS_PROPERTY, theme.palette.focus);
     // A browser takes the first `theme-color` whose media matches, so the shell's two are
     // overwritten and lose their media rather than a third being added.
@@ -132,7 +123,7 @@ export default function RootLayout() {
     void SystemUI.setBackgroundColorAsync(theme.palette.background).catch(() => {});
   }, [theme.palette.background]);
 
-  const ready = appearance != null && database !== "opening" && (fontsLoaded || fontsError != null || fontGrace);
+  const ready = appearance != null && database !== "opening";
   // Both branches keep `Launch` in one place, so becoming ready does not
   // remount it and restart the draw.
   return (
@@ -140,26 +131,31 @@ export default function RootLayout() {
       <WebTitle />
       {ready ? (
         <RootFrame>
-          <KeyboardSafeRoot>
-            <View style={{ flex: 1, backgroundColor: theme.palette.background }}>
-              {failed ? (
-                <BootFailure
-                  retrying={database === "retrying"}
-                  heldElsewhere={heldElsewhere}
-                  onShown={settle}
-                  onRetry={retry}
-                />
-              ) : (
-                <ErrorBoundary onShown={settle}>
-                  <Routes background={theme.palette.background} onSettled={settle} />
-                </ErrorBoundary>
-              )}
-              <StatusBar style={scheme === "dark" ? "light" : "dark"} />
-              <UndoSnackbar />
-              <OverlaySlot />
-              <ThemeDissolve />
-            </View>
-          </KeyboardSafeRoot>
+          {/* The ground lies outside `KeyboardSafeRoot`, which on a phone is an animated view: Skia's canvas
+              must have no animated ancestor (`ground.native.tsx`). Its colour is what shows should the ground not draw. */}
+          <View style={{ flex: 1, backgroundColor: theme.palette.background }}>
+            <Ground />
+            <KeyboardSafeRoot>
+              <View style={{ flex: 1 }}>
+                {failed ? (
+                  <BootFailure
+                    retrying={database === "retrying"}
+                    heldElsewhere={heldElsewhere}
+                    onShown={settle}
+                    onRetry={retry}
+                  />
+                ) : (
+                  <ErrorBoundary onShown={settle}>
+                    <Routes background={theme.palette.background} onSettled={settle} />
+                  </ErrorBoundary>
+                )}
+                <StatusBar style={scheme === "dark" ? "light" : "dark"} />
+                <UndoSnackbar />
+                <OverlaySlot />
+                <ThemeDissolve />
+              </View>
+            </KeyboardSafeRoot>
+          </View>
         </RootFrame>
       ) : (
         // The web document already wears the stored ground (`+html.tsx`); a colour here would differ
@@ -260,26 +256,40 @@ function Routes({ background, onSettled }: { background: string; onSettled: () =
   );
 }
 
-/** The first screen: the device lock, the frozen account's gate, or the routes. */
+// The ground at the root shows through the navigators. React Navigation fills every container it draws with
+// its theme's `background`, so the theme's is cleared for every navigator below, not screen by screen.
+const CLEAR = { backgroundColor: "transparent" } as const;
+const NAVIGATION = {
+  light: { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: "transparent" } },
+  dark: { ...DarkTheme, colors: { ...DarkTheme.colors, background: "transparent" } },
+};
+
+/** The first screen: the device lock, the frozen account's gate, or the routes, in a boundary of their own: the root's would
+ *  take the lock, sync and an undo on offer away with a screen that throws. */
 function Screens({ lockedHere, locked, unlock, signedIn, background }: { lockedHere: boolean | null; locked: boolean; unlock: () => Promise<unknown> | void; signedIn: boolean; background: string }) {
+  const { scheme } = useTheme();
   return lockedHere ? (
     <LockScreen unlock={unlock} background={background} />
   ) : locked ? (
     <FrozenGate />
   ) : (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: background } }}>
-      <Stack.Protected guard={signedIn}>
-        {SIGNED_IN_ROUTES.map((name) => (
-          <Stack.Screen key={name} name={name} />
-        ))}
-      </Stack.Protected>
-      <Stack.Protected guard={!signedIn}>
-        <Stack.Screen name="(auth)/sign-in" />
-      </Stack.Protected>
-      <Stack.Screen name="privacy" />
-      {/* Signed out too: sign-in sends a failure here. */}
-      <Stack.Screen name="feedback" />
-    </Stack>
+    <ErrorBoundary>
+      <ThemeProvider value={NAVIGATION[scheme]}>
+        <Stack screenOptions={{ headerShown: false, contentStyle: CLEAR }}>
+          <Stack.Protected guard={signedIn}>
+            {SIGNED_IN_ROUTES.map((name) => (
+              <Stack.Screen key={name} name={name} />
+            ))}
+          </Stack.Protected>
+          <Stack.Protected guard={!signedIn}>
+            <Stack.Screen name="(auth)/sign-in" />
+          </Stack.Protected>
+          <Stack.Screen name="privacy" />
+          {/* Signed out too: sign-in sends a failure here. */}
+          <Stack.Screen name="feedback" />
+        </Stack>
+      </ThemeProvider>
+    </ErrorBoundary>
   );
 }
 

@@ -1,27 +1,33 @@
 /**
- * What every member's settings page shows alike: the appearance choices (a
- * theme, a colour family) and the sync card. The page around them, and what
- * else it holds, is the app's.
+ * What every member's settings page shows alike: the appearance choices (a theme, a colour family, the living
+ * ground, the glass) and the sync card. The page around them is `settings-page.tsx`.
  */
 
-import type { ReactNode } from "react";
-import { Text, View, useWindowDimensions } from "react-native";
+import { type ReactNode, useState, useSyncExternalStore } from "react";
+import { Text, View, type ViewInstance } from "react-native";
 import { router } from "expo-router";
+import Blend from "lucide-react-native/icons/blend";
 import Check from "lucide-react-native/icons/check";
 import CloudOff from "lucide-react-native/icons/cloud-off";
 import CloudUpload from "lucide-react-native/icons/cloud-upload";
-import Monitor from "lucide-react-native/icons/monitor";
-import Moon from "lucide-react-native/icons/moon";
-import Sun from "lucide-react-native/icons/sun";
+import Waves from "lucide-react-native/icons/waves";
 
 import { useSession } from "../auth/session";
 import { tr } from "../../i18n/tr";
 import { syncNow } from "../../sync/engine";
 import { useSyncStatus } from "../sync/status";
-import { Body, Button, Card, ChoiceTile, ListRow, screenGutter } from "../../ui/components";
+import { appearanceTile, borderWidth, circle, composite, density, ground, groundStrength, PALETTES, radius, spacing, type, useTheme, weight, type PaletteId, type ThemePreference } from "../../ui/theme";
+import { Card, Divider } from "./components";
+import { Button, radioChoice } from "./controls";
+import { pane } from "./glass";
+import { glassSwitch } from "./glass-state";
+import { groundSwitch } from "./ground-state";
+import { interactionSurface } from "./interaction";
 import { radioGroupKeys } from "./keys";
-import { shouldPairTiles } from "./responsive";
-import { alpha, appearanceTile, borderWidth, circle, density, PALETTES, radius, spacing, type, useTheme, type Palette, type PaletteId, type ThemePreference } from "../../ui/theme";
+import { useReducedMotion, useSystemReduceTransparency } from "./motion";
+import { Press } from "./press";
+import { ListRow, ToggleRow } from "./rows";
+import { Body } from "./states";
 import { setAppearance } from "./theme-transition";
 
 const THEMES: readonly [ThemePreference, string][] = [
@@ -30,48 +36,69 @@ const THEMES: readonly [ThemePreference, string][] = [
   ["dark", tr.settings.themeDark],
 ];
 
-const FAMILIES = (Object.keys(PALETTES) as PaletteId[]).map((id) => {
-  const key = `palette${id[0]!.toUpperCase()}${id.slice(1)}` as `palette${Capitalize<PaletteId>}`;
-  return [id, tr.settings[key], tr.settings[`${key}Desc`]] as const;
-});
+const FAMILIES = (Object.keys(PALETTES) as PaletteId[]).map((id) => [id, tr.settings[`palette${id[0]!.toUpperCase()}${id.slice(1)}` as `palette${Capitalize<PaletteId>}`]] as const);
 
-/** The theme and the colour family, as two radio groups in one card; `children` follow them in it. */
-export function Appearance({ children }: { children?: ReactNode }) {
+type Scheme = keyof typeof ground.base;
+
+/** The theme and the colour family, each drawn rather than described, and the two switches for what moves and what shows through. */
+export function Appearance() {
   const { palette, scheme, paletteId, preference } = useTheme();
-  const { width } = useWindowDimensions();
-  // The tiles share the page's width less its gutters.
-  const stacked = !shouldPairTiles(width - 2 * screenGutter(width));
+  const living = useSyncExternalStore(groundSwitch.subscribe, groundSwitch.get, groundSwitch.get);
+  const glassDrawn = useSyncExternalStore(glassSwitch.subscribe, glassSwitch.get, glassSwitch.get);
+  const systemFlat = useSystemReduceTransparency();
+  const still = useReducedMotion();
   return (
     <Card>
       <Body style={{ marginBottom: spacing.sm }}>{tr.settings.theme}</Body>
-      <View role="radiogroup" {...radioGroupKeys()} accessibilityLabel={tr.settings.theme} style={{ flexDirection: "row", gap: spacing.sm, marginBottom: spacing.lg }}>
+      <Choices label={tr.settings.theme}>
         {THEMES.map(([value, label]) => (
-          <ThemeChoice
+          <Choice
             key={value}
-            value={value}
             label={label}
             selected={preference === value}
-            light={PALETTES[paletteId].light}
-            dark={PALETTES[paletteId].dark}
-            onPress={() => setAppearance({ theme: value }, palette.background)}
-          />
+            tick={PALETTES[paletteId][value === "system" ? "dark" : value]}
+            onPress={(origin) => setAppearance({ theme: value }, palette.background, origin)}
+          >
+            {value === "system" ? <SplitScreen family={paletteId} /> : <MiniScreen family={paletteId} scheme={value} />}
+          </Choice>
         ))}
-      </View>
-      <Body style={{ marginBottom: spacing.sm }}>{tr.settings.palette}</Body>
-      <View role="radiogroup" {...radioGroupKeys()} accessibilityLabel={tr.settings.palette} style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-        {FAMILIES.map(([id, label, description]) => (
-          <PaletteChoice
+      </Choices>
+      <Body style={{ marginTop: spacing.lg, marginBottom: spacing.sm }}>{tr.settings.palette}</Body>
+      <Choices label={tr.settings.palette}>
+        {FAMILIES.map(([id, label]) => (
+          <Choice
             key={id}
             label={label}
-            description={description}
-            swatch={PALETTES[id][scheme]}
             selected={paletteId === id}
-            stacked={stacked}
-            onPress={() => setAppearance({ palette: id }, palette.background)}
-          />
+            tick={PALETTES[id][scheme]}
+            dot
+            onPress={(origin) => setAppearance({ palette: id }, palette.background, origin)}
+          >
+            <MiniScreen family={id} scheme={scheme} dot />
+          </Choice>
         ))}
+      </Choices>
+      {/* Where the system already asks for stillness or solid panes a switch could not undo it, so it is not offered. */}
+      <View style={{ marginTop: spacing.md }}>
+        {still ? null : (
+          <>
+            <Divider flush />
+            <ToggleRow icon={Waves} title={tr.settings.liveGround} subtitle={tr.settings.liveGroundHint} value={living} onValueChange={groundSwitch.set} />
+          </>
+        )}
+        {systemFlat ? null : (
+          <>
+            <Divider flush />
+            <ToggleRow
+              icon={Blend}
+              title={tr.settings.reduceTransparency}
+              subtitle={tr.settings.reduceTransparencyHint}
+              value={!glassDrawn}
+              onValueChange={(reduce) => glassSwitch.set(!reduce)}
+            />
+          </>
+        )}
       </View>
-      {children}
     </Card>
   );
 }
@@ -108,7 +135,7 @@ export function SyncCard() {
       {state === "error" ? (
         <Text accessibilityRole="alert" style={[type.small, { color: palette.errorText, marginTop: spacing.xs }]}>{error ?? tr.sync.errGeneric}</Text>
       ) : null}
-      <Body muted style={{ fontSize: type.small.fontSize, marginTop: spacing.xs, marginBottom: density.list.cardPadding }}>{tr.settings.syncExplain}</Body>
+      <Body muted style={{ ...type.small, marginTop: spacing.xs, marginBottom: density.list.cardPadding }}>{tr.settings.syncExplain}</Body>
       {state === "attention" ? (
         <ListRow icon={CloudOff} title={tr.sync.issues} subtitle={tr.sync.errQuarantined} chevron onPress={() => router.push("/sync-issues")} />
       ) : null}
@@ -116,116 +143,107 @@ export function SyncCard() {
   );
 }
 
-/** A window split in its own light and dark grounds, with the mode's mark over it. */
-function ThemeChoice({ value, label, selected, light, dark, onPress }: {
-  value: ThemePreference;
-  label: string;
-  selected: boolean;
-  light: Palette;
-  dark: Palette;
-  onPress: () => void;
-}) {
-  const Icon = value === "light" ? Sun : value === "dark" ? Moon : Monitor;
-  const tile = appearanceTile.theme;
+/** Three choices across at every width: each takes an even share, and a name too long for its share wraps. */
+function Choices({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <ChoiceTile label={label} selected={selected} onPress={onPress} minHeight={tile.minHeight}>
-      <View
-        accessible={false}
-        style={{
-          width: tile.swatch.width,
-          height: tile.swatch.height,
-          overflow: "hidden",
-          flexDirection: "row",
-          borderRadius: radius.sm,
-          borderWidth: borderWidth.outline,
-          borderColor: selected ? light.primary : light.border + alpha.edge,
-        }}
-      >
-        <View style={{ flex: 1, backgroundColor: value === "dark" ? dark.background : light.background }} />
-        {value === "system" ? <View style={{ flex: 1, backgroundColor: dark.background }} /> : null}
-        <View style={{ position: "absolute", inset: 0, alignItems: "center", justifyContent: "center" }}>
-          <Icon size={tile.icon} color={value === "dark" ? dark.textStrong : light.textStrong} />
-        </View>
-      </View>
-    </ChoiceTile>
+    <View role="radiogroup" {...radioGroupKeys()} accessibilityLabel={label} style={{ flexDirection: "row", gap: spacing.sm }}>
+      {children}
+    </View>
   );
 }
 
-/** A miniature of the palette's own page: a card on its ground, its accent, its status pair. */
-function PaletteChoice({ label, description, swatch, selected, stacked, onPress }: {
+const TILE = appearanceTile;
+
+/**
+ * One look as a small screen with its name under it. The chosen one wears the accent's ring and a tick on the
+ * accent; `dot` shows that accent before it is chosen too, since it is what tells the palettes apart. `onPress`
+ * hears the middle of that screen, from which a browser opens the new look: a key press has no point of its own.
+ */
+function Choice({ label, selected, tick, dot = false, onPress, children }: {
   label: string;
-  description: string;
-  swatch: Palette;
   selected: boolean;
-  stacked: boolean;
-  onPress: () => void;
+  tick: { primary: string; onPrimary: string };
+  dot?: boolean;
+  onPress: (origin: { x: number; y: number } | undefined) => void;
+  children: ReactNode;
 }) {
-  const tile = appearanceTile.palette;
-  const lineColours = [swatch.textStrong, swatch.border, swatch.surfaceStrong];
+  const { palette } = useTheme();
+  const [screen, setScreen] = useState<ViewInstance | null>(null);
+  const press = () => {
+    const box = screen?.getBoundingClientRect();
+    onPress(box && { x: box.left + box.width / 2, y: box.top + box.height / 2 });
+  };
   return (
-    <ChoiceTile
-      label={label}
-      description={description}
-      selected={selected}
-      onPress={onPress}
-      layout={stacked ? "row" : "stack"}
-      basis={stacked ? "100%" : undefined}
-      minHeight={stacked ? tile.minHeight : tile.wideMinHeight}
-      surface={swatch}
+    <Press
+      {...radioChoice({ label, selected, onPress: press })}
+      style={(state) => ({ flex: 1, minWidth: 0, gap: spacing.xs, paddingBottom: spacing.xs, borderRadius: radius.md, ...interactionSurface(palette, state) })}
     >
       <View
+        ref={setScreen}
         accessible={false}
         style={{
-          width: stacked ? tile.swatch.width : "100%",
-          height: stacked ? tile.swatch.height : tile.swatch.wideHeight,
-          flexShrink: 0,
+          height: TILE.height,
           overflow: "hidden",
           borderRadius: radius.md,
-          borderWidth: borderWidth.outline,
-          borderColor: swatch.border + alpha.edge,
-          backgroundColor: swatch.background,
+          borderCurve: "continuous",
+          borderWidth: borderWidth.selected,
+          borderColor: selected ? palette.primary : palette.controlBorder,
         }}
       >
-        <View
-          style={{
-            position: "absolute",
-            left: spacing.sm,
-            top: spacing.sm,
-            right: stacked ? tile.cardRight : tile.wideCardRight,
-            bottom: spacing.sm,
-            padding: spacing.sm,
-            gap: tile.lineGap,
-            borderRadius: radius.sm,
-            backgroundColor: swatch.surface,
-          }}
-        >
-          {tile.lines.map((line, i) => (
-            <View key={line.width} style={{ width: line.width, height: line.height, borderRadius: line.radius, backgroundColor: lineColours[i] }} />
-          ))}
-        </View>
-        <View style={{ position: "absolute", right: spacing.sm, top: spacing.sm, width: tile.dot, height: tile.dot, borderRadius: circle(tile.dot), backgroundColor: swatch.primary }} />
-        <View style={{ position: "absolute", right: spacing.sm, bottom: spacing.sm, flexDirection: "row", gap: tile.pipGap }}>
-          <View style={{ width: tile.pip, height: tile.pip, borderRadius: circle(tile.pip), backgroundColor: swatch.success }} />
-          <View style={{ width: tile.pip, height: tile.pip, borderRadius: circle(tile.pip), backgroundColor: swatch.error }} />
-        </View>
-        {selected ? (
+        {children}
+        {dot || selected ? (
           <View
             style={{
               position: "absolute",
-              right: spacing.sm + (tile.dot - tile.check) / 2,
-              top: spacing.sm + (tile.dot - tile.check) / 2,
-              width: tile.check,
-              height: tile.check,
-              borderRadius: circle(tile.check),
+              right: spacing.sm,
+              top: spacing.sm,
+              width: TILE.dot,
+              height: TILE.dot,
+              borderRadius: circle(TILE.dot),
               alignItems: "center",
               justifyContent: "center",
-              backgroundColor: swatch.primary,
+              backgroundColor: tick.primary,
             }}
           >
-            <Check size={tile.checkIcon} color={swatch.onPrimary} strokeWidth={tile.checkStroke} />
+            {selected ? <Check size={TILE.checkIcon} color={tick.onPrimary} strokeWidth={TILE.checkStroke} /> : null}
           </View>
         ) : null}
       </View>
-    </ChoiceTile>
+      <Text style={[type.small, { color: selected ? palette.textStrong : palette.text, fontWeight: weight.semibold, textAlign: "center" }]}>{label}</Text>
+    </Press>
+  );
+}
+
+/** A palette's own ground in one scheme, a card on it, and a line of its accent. `dot` leaves the accent's corner free. */
+function MiniScreen({ family, scheme, dot = false }: { family: PaletteId; scheme: Scheme; dot?: boolean }) {
+  const look = PALETTES[family][scheme];
+  // As much of each fold as the living ground shows (`ground.fold`, `ground.calm`), so the tile is the page it promises.
+  const share = ground.fold[scheme] * groundStrength(ground.calm[scheme].live);
+  const folds = PALETTES[family].ground[scheme].map((fold) => composite(ground.base[scheme][1], fold, share));
+  const lines = [look.textStrong, look.textSecondary, look.primary];
+  return (
+    <View style={{ flex: 1, padding: spacing.sm, paddingRight: dot ? TILE.cardRight : spacing.sm, backgroundImage: `linear-gradient(to bottom right, ${folds.join(", ")})` }}>
+      {/* The solid pane in either setting: this small, over a gradient this plain, the glass would show nothing. */}
+      <View style={{ ...pane(scheme, "card", true), flex: 1, justifyContent: "center", padding: spacing.sm, gap: TILE.lineGap, borderRadius: radius.sm }}>
+        {TILE.lines.map((line, i) => (
+          <View key={line.width} style={{ width: line.width, height: line.height, borderRadius: line.radius, backgroundColor: lines[i] }} />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** One screen cut down its middle, light on the left and dark on the right: what follows the system. */
+function SplitScreen({ family }: { family: PaletteId }) {
+  return (
+    <View style={{ flex: 1, flexDirection: "row" }}>
+      {(["light", "dark"] as const).map((scheme, half) => (
+        <View key={scheme} style={{ flex: 1, overflow: "hidden" }}>
+          <View style={{ position: "absolute", top: 0, bottom: 0, width: "200%", left: half ? "-100%" : 0 }}>
+            <MiniScreen family={family} scheme={scheme} />
+          </View>
+        </View>
+      ))}
+    </View>
   );
 }

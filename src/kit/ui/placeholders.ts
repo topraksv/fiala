@@ -44,11 +44,11 @@ function subscribe(listener: () => void): () => void {
 const still = () => () => {};
 const read = () => tick;
 
-/** An example from `pool`, starting at a random one, with the app's one "Ör." before it. */
-export function useRotatingPlaceholder(pool: readonly string[], active = true): string {
+/** An example from `pool`, starting at a random one, with the app's one "Ör." before it; `bare` leaves that out where a narrow figure box has no room for it. */
+export function useRotatingPlaceholder(pool: readonly string[], active = true, bare = false): string {
   const [start] = useState(() => Math.floor(Math.random() * pool.length));
   const reducedMotion = useReducedMotion();
   const offset = useSyncExternalStore(active && !reducedMotion ? subscribe : still, read, read);
   const sample = pool[(start + offset) % pool.length];
-  return sample ? tr.placeholders.example(sample) : "";
+  return !sample || bare ? (sample ?? "") : tr.placeholders.example(sample);
 }

@@ -32,16 +32,15 @@ import { lockName } from "../../kit/services/app-lock";
 import { LOCK_KEY } from "../../parts/identity";
 import { BrandMark } from "../../ui/brand";
 import { PersonMark } from "../../ui/named-choices";
-import { Body, Card, ChoiceTile, ListRow, Screen, SectionHeader, ToggleRow } from "../../ui/components";
+import { Body, Card, ListRow, SectionHeader, ToggleRow } from "../../ui/components";
 import { appError } from "../../kit/ui/dialog";
-import { authHero, controlSize, spacing, type, useTheme } from "../../ui/theme";
-import { radioGroupKeys } from "../../kit/ui/keys";
+import { authHero, spacing, type, useTheme } from "../../ui/theme";
 import { leaveAccount } from "../../kit/ui/operation-wait";
 import { TourModal } from "../../kit/ui/tour";
-import { Appearance, SyncCard } from "../../kit/ui/settings-blocks";
+import { SettingsPage } from "../../kit/ui/settings-page";
+import { Chips } from "../../kit/ui/tiles";
 
-/** Cards of rows, each a mark, a name, a line and its control at the trailing edge (`docs/UI.md`
- *  section 1); what changes the account lives a row away, on Hesap Güvenliği. */
+/** The family's settings page, with Fiala's sections and rows in it (`docs/UI.md` section 12). */
 export default function SettingsScreen() {
   const settings = useSettings();
   const people = usePeople();
@@ -49,50 +48,47 @@ export default function SettingsScreen() {
   const own = useHouseholds().me;
   const me = people.data.find((person) => person.id === profileChoice(settings.data, "me", own, people.data));
   const [touring, setTouring] = useState(false);
+  const dataRow = <ListRow icon={DatabaseBackup} title={tr.dataPrivacy.title} subtitle={tr.dataPrivacy.row} chevron onPress={() => router.push("/data-privacy")} />;
   return (
-    <Screen title={tr.tabs.settings} width="workspace">
-      <Greeting me={me} />
-      <Card rows>
-        <ListRow icon={CircleUserRound} title={tr.profile.title} subtitle={tr.profile.row} chevron onPress={() => router.push("/profile")} />
-        <ListRow icon={House} title={tr.households.row} subtitle={tr.households.rowHint} chevron onPress={() => router.push("/households")} />
-      </Card>
-      <SectionHeader>{tr.settings.appSection}</SectionHeader>
-      <Appearance />
-      {remindersAvailable ? <Reminders /> : null}
-      <PharmacyPreferences />
-      {isSupabaseConfigured ? (
-        <>
-          <SectionHeader>{tr.settings.syncSection}</SectionHeader>
-          <SyncCard />
-        </>
-      ) : null}
-      <Card rows>
-        <ListRow icon={DatabaseBackup} title={tr.dataPrivacy.title} subtitle={tr.dataPrivacy.row} chevron onPress={() => router.push("/data-privacy")} />
-        <ListRow icon={ShieldCheck} title={tr.legal.title} subtitle={tr.legal.subtitle} chevron onPress={() => router.push("/privacy")} />
-      </Card>
-      {isSupabaseConfigured ? (
-        <>
-          <SectionHeader>{tr.account.section}</SectionHeader>
-          <Card rows>
-            <ListRow icon={KeyRound} title={tr.account.security} subtitle={tr.account.securityDesc} chevron onPress={() => router.push("/account-security")} />
-            {Platform.OS === "web" ? null : <AppLock />}
-          </Card>
-          <Card rows>
-            <ListRow icon={LogOut} title={tr.account.signOut} subtitle={tr.account.signOutDescription} chevron onPress={() => void leaveAccount()} />
-          </Card>
-        </>
-      ) : null}
-      {/* Last: the rows here that change nothing, and a person looking for
-          them is looking for the bottom of the page. */}
-      <SectionHeader>{tr.help.title}</SectionHeader>
-      <Card rows>
-        <ListRow icon={CircleQuestionMark} title={tr.help.title} subtitle={tr.help.row} chevron onPress={() => router.push("/help")} />
-        <ListRow icon={BookOpen} title={tr.tour.replay} subtitle={tr.tour.replayDesc} chevron onPress={() => setTouring(true)} />
-        <ListRow icon={MessageSquare} title={tr.feedback.title} subtitle={tr.feedback.settingsDesc} chevron onPress={() => router.push("/feedback")} />
-      </Card>
-      <Body muted style={{ fontSize: type.small.fontSize, textAlign: "center", marginTop: spacing.md }}>{tr.settings.footer}</Body>
+    <>
+      <SettingsPage
+        greeting={<Greeting me={me} />}
+        own={
+          <>
+            <Card rows>
+              <ListRow icon={CircleUserRound} title={tr.profile.title} subtitle={tr.profile.row} chevron onPress={() => router.push("/profile")} />
+              <ListRow icon={House} title={tr.households.row} subtitle={tr.households.rowHint} chevron onPress={() => router.push("/households")} />
+              {/* A device with no account has no account section to hold it. */}
+              {isSupabaseConfigured ? null : dataRow}
+            </Card>
+            {remindersAvailable ? <Reminders /> : null}
+            <PharmacyPreferences />
+          </>
+        }
+        device={Platform.OS === "web" ? undefined : <AppLock />}
+        account={
+          <>
+            <Card rows>
+              <ListRow icon={KeyRound} title={tr.account.security} subtitle={tr.account.securityDesc} chevron onPress={() => router.push("/account-security")} />
+              {dataRow}
+            </Card>
+            <Card rows>
+              <ListRow icon={LogOut} title={tr.account.signOut} subtitle={tr.account.signOutDescription} chevron onPress={() => void leaveAccount()} />
+            </Card>
+          </>
+        }
+        help={
+          <>
+            <ListRow icon={CircleQuestionMark} title={tr.help.title} subtitle={tr.help.row} chevron onPress={() => router.push("/help")} />
+            <ListRow icon={BookOpen} title={tr.tour.replay} subtitle={tr.tour.replayDesc} chevron onPress={() => setTouring(true)} />
+            <ListRow icon={ShieldCheck} title={tr.legal.title} subtitle={tr.legal.subtitle} chevron onPress={() => router.push("/privacy")} />
+            <ListRow icon={MessageSquare} title={tr.feedback.title} subtitle={tr.feedback.settingsDesc} chevron onPress={() => router.push("/feedback")} />
+          </>
+        }
+        footer={tr.settings.footer}
+      />
       {touring ? <TourModal onClose={() => setTouring(false)} /> : null}
-    </Screen>
+    </>
   );
 }
 
@@ -149,11 +145,12 @@ function Reminders() {
       {on ? (
         <Card>
           <Body style={{ marginBottom: spacing.sm }}>{tr.reminders.hour}</Body>
-          <View role="radiogroup" {...radioGroupKeys()} accessibilityLabel={tr.reminders.hour} style={{ flexDirection: "row", gap: spacing.sm }}>
-            {REMINDER_HOURS.map((offered) => (
-              <ChoiceTile key={offered} label={tr.reminders.at(offered)} selected={hour === offered} minHeight={controlSize.minimumTarget} onPress={() => change({ hour: offered }, saveReminderHour(offered))} />
-            ))}
-          </View>
+          <Chips
+            label={tr.reminders.hour}
+            options={REMINDER_HOURS.map((offered) => ({ id: offered, name: tr.reminders.at(offered) }))}
+            chosen={hour as (typeof REMINDER_HOURS)[number]}
+            onChoose={(offered) => change({ hour: offered }, saveReminderHour(offered))}
+          />
         </Card>
       ) : null}
     </>

@@ -21,10 +21,11 @@ import { deviceLogins, lastLogin } from "../kit/domain/logins";
 import { tr } from "../i18n/tr";
 import { kv } from "../kit/services/kv";
 import { isSupabaseConfigured } from "../kit/sync/supabase";
-import { Body, Button, Card, CODE_FIELD, CODE_LENGTH, Divider, EMAIL_FIELD, ListRow, PanelHeader, Screen, TextField } from "../ui/components";
+import { Body, Button, Card, CODE_LENGTH, CodeField, EMAIL_FIELD, ListRow, PanelHeader, Screen, TextField } from "../ui/components";
 import { appConfirm, appError, appPrompt } from "../kit/ui/dialog";
 import { useDirtyExitGuard } from "../kit/ui/dirty-exit";
-import { spacing, type, useTheme } from "../ui/theme";
+import { HoldButton } from "../kit/ui/hold-button";
+import { spacing, type } from "../ui/theme";
 import { showNotice } from "../kit/ui/undo";
 
 export default function AccountSecurityScreen() {
@@ -35,7 +36,6 @@ export default function AccountSecurityScreen() {
 
 function CloudAccountSecurity() {
   const { email, previousLoginAt, verifyPassword, changePassword, freezeAccount, deleteAccount, signOutOthers } = useSession();
-  const { palette } = useTheme();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [busy, setBusy] = useState<Busy>(null);
@@ -75,17 +75,16 @@ function CloudAccountSecurity() {
     showNotice(tr.account.passwordChanged);
   });
 
-  /** The last word before an ending: the password, checked before anything is touched. */
-  const passwordFor = async (body: string, confirmLabel: string): Promise<boolean> => {
-    const password = await appPrompt(tr.account.confirmPasswordTitle, body, { confirmLabel, kind: "password" });
+  /** The last word before an ending: what it does and the password in one dialog, checked before anything is touched. */
+  const passwordFor = async (title: string, body: string, confirmLabel: string): Promise<boolean> => {
+    const password = await appPrompt(title, body, { confirmLabel, kind: "password" });
     if (password == null) return false;
     const refused = await verifyPassword(password);
     if (refused) await appError(refused);
     return refused == null;
   };
   const freeze = run("freeze", async () => {
-    if (!(await appConfirm(tr.account.freezeTitle, tr.account.freezeBody, tr.account.freezeConfirm))) return;
-    if (!(await passwordFor(tr.account.freezePasswordBody, tr.account.freezeConfirm))) return;
+    if (!(await passwordFor(tr.account.freezeTitle, `${tr.account.freezeBody} ${tr.account.freezePasswordBody}`, tr.account.freezeConfirm))) return;
     const refused = await freezeAccount();
     if (refused) await appError(refused);
   });
@@ -96,8 +95,7 @@ function CloudAccountSecurity() {
     showNotice(tr.account.signedOutOthers);
   });
   const remove = run("delete", async () => {
-    if (!(await appConfirm(tr.account.deleteTitle, tr.account.deleteBody, tr.account.deleteConfirm))) return;
-    if (!(await passwordFor(tr.account.deletePasswordBody, tr.account.deleteConfirm))) return;
+    if (!(await passwordFor(tr.account.deleteTitle, `${tr.account.deleteBody} ${tr.account.deletePasswordBody}`, tr.account.deleteConfirm))) return;
     const refused = await deleteAccount();
     if (refused) await appError(refused);
   });
@@ -127,7 +125,7 @@ function CloudAccountSecurity() {
           autoComplete="new-password"
           textContentType="newPassword"
           placeholder={tr.account.newPasswordPlaceholder}
-          error={newPassword !== "" && !isValidNewPassword(newPassword) ? tr.auth.passwordHint : null}
+          strength
           style={{ marginBottom: spacing.md }}
         />
         <Button label={tr.account.changePassword} loading={busy === "password"} disabled={!passwordReady || busy != null} onPress={() => void submitPassword()} />
@@ -160,15 +158,11 @@ function CloudAccountSecurity() {
           chevron
           onPress={busy ? undefined : () => void freeze()}
         />
-        <Divider flush />
-        <ListRow
-          icon={Trash}
-          iconColor={palette.error}
-          title={tr.account.delete}
-          subtitle={tr.account.deleteSignatureDescription}
-          chevron
-          onPress={busy ? undefined : () => void remove()}
-        />
+      </Card>
+
+      <Card>
+        <PanelHeader icon={Trash} title={tr.account.delete} description={tr.account.deleteBody} />
+        <HoldButton label={tr.account.delete} disabled={busy != null} onDone={() => void remove()} />
       </Card>
     </Screen>
   );
@@ -225,7 +219,7 @@ function EmailCard({ email, busy, run, onDraft }: CardProps) {
     })();
   /** The last digit typed sends both codes, as the sign-up code does. */
   const typeEmailCode = (side: keyof EmailChangeCodes) => (typed: string) => {
-    const codes = { ...emailCodes, [side]: typed.replace(/\D/g, "") };
+    const codes = { ...emailCodes, [side]: typed };
     setEmailCodes(codes);
     if (codeComplete(codes[side]) && !busy && codesReady(codes)) void confirmCodes(codes);
   };
@@ -234,7 +228,6 @@ function EmailCard({ email, busy, run, onDraft }: CardProps) {
     setEmailCodes(NO_CODES);
     setAcceptedCodes(NONE_ACCEPTED);
   };
-
 
   return (
       <Card>
@@ -249,12 +242,11 @@ function EmailCard({ email, busy, run, onDraft }: CardProps) {
               acceptedCodes[side] ? (
                 <Body key={side} muted style={{ marginBottom: spacing.md }}>{tr.account.emailCodeAccepted(address)}</Body>
               ) : (
-                <TextField
+                <CodeField
                   key={side}
                   label={tr.account.emailCodeFor(address)}
                   value={emailCodes[side]}
                   onChangeText={typeEmailCode(side)}
-                  {...CODE_FIELD}
                   autoFocus={index === 0}
                   style={{ marginBottom: spacing.md }}
                 />
@@ -279,6 +271,7 @@ function EmailCard({ email, busy, run, onDraft }: CardProps) {
               value={newEmail}
               onChangeText={setNewEmail}
               {...EMAIL_FIELD}
+              suggest="email"
               style={{ marginBottom: spacing.md }}
             />
             <TextField
@@ -292,7 +285,7 @@ function EmailCard({ email, busy, run, onDraft }: CardProps) {
               style={{ marginBottom: spacing.md }}
             />
             <Button label={tr.account.changeEmail} loading={busy === "email"} disabled={!emailReady || busy != null} onPress={() => void submitEmail()} />
-            <Body muted style={{ fontSize: type.small.fontSize, marginTop: spacing.sm }}>{tr.account.emailChangeHint}</Body>
+            <Body muted style={{ ...type.small, marginTop: spacing.sm }}>{tr.account.emailChangeHint}</Body>
           </>
         )}
       </Card>
@@ -330,17 +323,15 @@ function ResetCard({ email, busy, run, onDraft }: CardProps) {
     setResetPasswordDraft("");
   };
 
-
   return (
       <Card>
         <PanelHeader icon={RotateCcw} title={tr.auth.forgotPassword} description={resetSent && email ? tr.auth.resetSentToOwnAddress(email) : tr.account.resetCodeHint} />
         {resetSent ? (
           <>
-            <TextField
+            <CodeField
               label={tr.auth.code}
               value={resetCode}
-              onChangeText={(typed) => setResetCode(typed.replace(/\D/g, ""))}
-              {...CODE_FIELD}
+              onChangeText={setResetCode}
               autoFocus
               style={{ marginBottom: spacing.md }}
             />
@@ -352,7 +343,7 @@ function ResetCard({ email, busy, run, onDraft }: CardProps) {
               autoComplete="new-password"
               textContentType="newPassword"
               placeholder={tr.account.newPasswordPlaceholder}
-              error={resetPasswordDraft !== "" && !isValidNewPassword(resetPasswordDraft) ? tr.auth.passwordHint : null}
+              strength
               style={{ marginBottom: spacing.md }}
             />
             <Button label={tr.account.changePassword} loading={busy === "resetSave"} disabled={!resetReady || busy != null} onPress={() => void saveResetPassword()} />
