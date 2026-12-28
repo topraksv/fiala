@@ -8,6 +8,28 @@ Notlar kısa tutulur: ne değişti, tek cümle. Sebebi ve ölçümü commit'te.
 `scripts/release-notes.mjs` bir bölümü etiketinin GitHub sürüm notuna çevirir;
 bölümü olmayan sürüm yayımlanamaz.
 
+## 0.4.0
+
+### Minor Changes
+
+- Ayarlar'da tema ve renk paleti, ekranın küçük resmini gösteren kutulardan seçiliyor. Paletler Adaçayı, Amber ve Petrol; Adaçayı'nın yeşili değişiyor, Servi kullanıyorsan uygulama Adaçayı ile açılıyor.
+- Ekranların arkasına yavaşça hareket eden bir zemin geliyor, kartlar cam gibi görünüyor. Ayarlar'da "Canlı zemin" hareketi durduruyor, "Saydamlığı azalt" kartları düz renkle çiziyor.
+- Yazılar büyüyor ve cihazın kendi yazı tipiyle gösteriliyor.
+- Kutu, doz planı, belge, kişi, yer ve etiket soru sorulmadan siliniyor. Altta 6 saniye duran "Geri Al" silineni geri getiriyor.
+- Hane silmek, haneden ayrılmak, üye çıkarmak ve hesap silmek için düğmeyi basılı tutman gerekiyor.
+- Dolabında zaten olan bir kutuyu eklerken uyarı formun içinde yazıyor, ayrı bir soru açılmıyor.
+- Kutunun açıldığı gün, belgenin tarihi ve doz planının başlangıcı ile bitişi takvimden seçiliyor. Önceden elle yazılıyordu.
+- Kartları Düzenle'de kartların sırası sürüklenerek değişiyor.
+- Kutu sayfasında önce kalan miktar ve "Kullan" düğmesi duruyor. Seri ve parti numarası yalnızca kayıtlıysa görünüyor.
+
+### Patch Changes
+
+- Hane daveti hazırlanırken rol değiştirilemiyor. Önceden bağlantı, ekranda seçili görünenden başka bir rol taşıyabiliyordu.
+- Haneye düzenleyici olarak katılan kişiden, ilk kez kutu ya da belge düzenlerken sağlık verisi için açık rıza isteniyor. Önceden istenmiyordu.
+- Kaydet'e art arda basınca doz planı ya da belge iki kez kaydedilmiyor.
+- Birden fazla kutu birlikte değiştirilince ya da arşivlenince yazan kutu sayısı doğru. Önceden iki katı yazıyordu.
+- Geniş ekranda Dolabım ve Rehber, Durum ve Ayarlar ile aynı hizada duruyor.
+
 ## 0.3.3
 
 ### Patch Changes
