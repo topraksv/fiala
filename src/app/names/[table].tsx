@@ -19,10 +19,11 @@ import { addNamed, renameNamed, type NamedTable } from "../../data/cabinet";
 import { useHouseholds, useLocations, usePeople, useTags } from "../../data/hooks";
 import { deleteRows, undoRows } from "../../kit/db/mutations";
 import { tr } from "../../i18n/tr";
-import { Body, Button, Card, IconButton, ListRow, Screen, SectionHeader } from "../../ui/components";
+import { Body, Card, IconButton, ListRow, Screen, SectionHeader } from "../../ui/components";
 import { appError, appPrompt } from "../../kit/ui/dialog";
 import { PersonMark } from "../../ui/named-choices";
 import { RowMotion } from "../../kit/ui/layout-motion";
+import { MorphPrompt } from "../../kit/ui/morph";
 import { bornHere } from "../../kit/ui/row-birth";
 import { motion, spacing, type } from "../../ui/theme";
 import { showUndo } from "../../kit/ui/undo";
@@ -65,8 +66,8 @@ function Names({ table, cabinetId }: { table: NamedTable; cabinetId: string }) {
   const people = usePeople().data.filter((each) => each.cabinetId === cabinetId);
   const named = { people, locations: useLocations().data, tags: useTags().data }[table].filter((each) => each.cabinetId === cabinetId);
 
-  const add = async () => {
-    const name = (await appPrompt(tr.names.add[table], tr.names.hint[table], { confirmLabel: tr.addBox.add, examples: EXAMPLES[table], maxLength: 80 }))?.trim();
+  const add = async (typed: string) => {
+    const name = typed.trim();
     if (!name) return;
     bornHere(adder);
     await write(async () => void (await addNamed(table, cabinetId, name)), tr.errors.saveFailed);
@@ -116,7 +117,17 @@ function Names({ table, cabinetId }: { table: NamedTable; cabinetId: string }) {
       {rows.length === 0 ? <Body muted style={{ marginBottom: spacing.md }}>{tr.names.empty[table]}</Body> : <Card rows>{rows}</Card>}
       {editable ? (
         <View ref={adder} collapsable={false} style={{ alignSelf: "flex-start" }}>
-          <Button label={tr.names.add[table]} icon={ICONS[table]} variant="secondary" onPress={() => void add()} />
+          <MorphPrompt
+            labelled
+            icon={ICONS[table]}
+            label={tr.names.add[table]}
+            title={tr.names.add[table]}
+            message={tr.names.hint[table]}
+            examples={EXAMPLES[table]}
+            confirmLabel={tr.addBox.add}
+            maxLength={80}
+            onAnswer={(typed) => void add(typed)}
+          />
         </View>
       ) : null}
     </>

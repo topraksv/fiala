@@ -13,6 +13,7 @@ import { DIGIT_STRIP, isDigit, pairColumns, rollTo, rose } from "./digits";
 import { pane } from "./glass";
 import { useReduceTransparency } from "./glass-state";
 import { useReducedMotion } from "./motion";
+import { TiltLight } from "./tilt";
 
 const ON_UI = Platform.OS !== "web";
 const STRIP = [...DIGIT_STRIP].join("\n");
@@ -244,7 +245,8 @@ export function HeroFigure({ eyebrow, value, label, pill, under, trio, action }:
       </View>
       {under}
       {trio?.length ? (
-        <View style={{ ...pane(scheme, "card", flat), borderRadius: radius.xl, borderCurve: "continuous", flexDirection: "row", flexWrap: "wrap" }}>
+        <View style={{ ...pane(scheme, "card", flat), borderRadius: radius.xl, borderCurve: "continuous", flexDirection: "row", flexWrap: "wrap", overflow: "hidden" }}>
+          <TiltLight />
           {trio.map(({ label: name, value: amount, color, icon: Icon }, at) => (
             <View
               key={name}

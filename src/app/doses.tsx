@@ -7,7 +7,7 @@
  */
 
 import { useState } from "react";
-import { Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import CalendarClock from "lucide-react-native/icons/calendar-clock";
 import ChevronLeft from "lucide-react-native/icons/chevron-left";
@@ -22,9 +22,11 @@ import { dosesOfDay, shiftDay, weekdayOf, type DayDose, type DoseStatus } from "
 import { tr } from "../i18n/tr";
 import { Body, Button, Card, EmptyState, IconButton, ReadFailed, Screen, SectionHeader, StatusPill } from "../ui/components";
 import { answerWithUndo, doseAmount, PlanRows, WeekChips } from "../ui/doses";
+import { FOCUS_BOX } from "../kit/ui/focus-ring";
+import { Menu } from "../kit/ui/menu";
 import { Chips } from "../kit/ui/tiles";
 import { useWriter } from "../ui/named-choices";
-import { offset, spacing, type, useTheme, weight } from "../ui/theme";
+import { controlSize, iconSize, iconStroke, offset, radius, spacing, type, useTheme, weight } from "../ui/theme";
 
 /** The two a dose is mostly given; putting it off and saying it was missed wait behind "…" (F7.14). */
 const ANSWERS: readonly DoseStatus[] = ["taken", "skipped"];
@@ -163,7 +165,7 @@ function DoseCard({ dose, plan, said, answerable, onAnswer }: { dose: DayDose; p
 function AnswerButtons({ state, onAnswer }: { state: DayDose["state"]; onAnswer: (status: DoseStatus | null) => void }) {
   // Put off, a dose is still to be answered.
   const final = state === "taken" || state === "skipped" || state === "missed";
-  const [more, setMore] = useState(false);
+  const { palette } = useTheme();
   const answer = (status: DoseStatus) => (
     <Button key={status} label={tr.doses.answers[status]} variant={status === "taken" ? "primary" : "secondary"} size="sm" onPress={() => onAnswer(status)} />
   );
@@ -174,8 +176,24 @@ function AnswerButtons({ state, onAnswer }: { state: DayDose["state"]; onAnswer:
       ) : (
         <>
           {ANSWERS.map(answer)}
-          <IconButton icon={Ellipsis} label={tr.doses.moreAnswers} on={more} onPress={() => setMore(!more)} />
-          {more ? MORE_ANSWERS.filter((status) => status !== state).map(answer) : null}
+          <Menu label={tr.doses.moreAnswers} items={MORE_ANSWERS.filter((status) => status !== state).map((status) => ({ label: tr.doses.answers[status], onPress: () => onAnswer(status) }))}>
+            {/* An `IconButton`'s chip: the menu is the button here, and draws no face of its own. */}
+            <View
+              {...FOCUS_BOX}
+              style={{
+                width: controlSize.compact,
+                height: controlSize.compact,
+                alignItems: "center",
+                justifyContent: "center",
+                borderRadius: radius.full,
+                borderWidth: StyleSheet.hairlineWidth,
+                borderColor: palette.controlBorder,
+                backgroundColor: palette.surfaceAlt,
+              }}
+            >
+              <Ellipsis accessible={false} size={iconSize.control} color={palette.textSecondary} strokeWidth={iconStroke.regular} />
+            </View>
+          </Menu>
         </>
       )}
     </View>

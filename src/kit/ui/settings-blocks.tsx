@@ -29,6 +29,7 @@ import { Press } from "./press";
 import { ListRow, ToggleRow } from "./rows";
 import { Body } from "./states";
 import { setAppearance } from "./theme-transition";
+import { showPending } from "./undo";
 
 const THEMES: readonly [ThemePreference, string][] = [
   ["system", tr.settings.themeSystem],
@@ -114,6 +115,18 @@ export function SyncCard() {
   const never = state === "idle" && !lastSyncAt;
   const tone = never ? palette.textSecondary : state === "idle" ? palette.success : state === "error" ? palette.error : palette.warning;
   const said = never ? tr.sync.never : tr.sync[state];
+  // The bar follows the person off this page and says how the sync ended; a sync that only left records waiting
+  // has still ended, and says so in the status's own word.
+  const run = (id: string) =>
+    syncNow(id).then(() => {
+      if (useSyncStatus.getState().state === "error") throw new Error("sync");
+    });
+  const now = (id: string) =>
+    showPending(tr.sync.syncing, run(id), {
+      done: () => tr.sync[useSyncStatus.getState().state],
+      failed: () => useSyncStatus.getState().error ?? tr.sync.errGeneric,
+      retry: () => run(id),
+    });
   return (
     <Card rows>
       <ListRow
@@ -128,7 +141,7 @@ export function SyncCard() {
             size="sm"
             loading={state === "syncing"}
             disabled={!userId || state === "syncing"}
-            onPress={() => userId && void syncNow(userId)}
+            onPress={() => userId && now(userId)}
           />
         }
       />

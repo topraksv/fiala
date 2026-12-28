@@ -14,12 +14,12 @@ import { confirmDiscard } from "./dirty-exit";
 import { interactionSurface } from "./interaction";
 import { Press } from "./press";
 
-/** What is only read, its way out in words beside the title. */
-export function ReadSheet({ visible, ...sheetProps }: { title: string; visible: boolean; onClose: () => void; children: ReactNode }) {
+/** What is only read, its way out in words beside the title. `detents` rests it at half height on a phone, for a long list. */
+export function ReadSheet({ visible, ...sheetProps }: { title: string; visible: boolean; onClose: () => void; detents?: boolean; children: ReactNode }) {
   return visible ? <ReadPanel {...sheetProps} /> : null;
 }
 
-function ReadPanel({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+function ReadPanel({ title, onClose, detents, children }: { title: string; onClose: () => void; detents?: boolean; children: ReactNode }) {
   const { palette } = useTheme();
   const titleRef = useModalAccessibility(true);
   const close = (
@@ -42,7 +42,7 @@ function ReadPanel({ title, onClose, children }: { title: string; onClose: () =>
     </Press>
   );
   return (
-    <DialogShell title={title} titleRef={titleRef} onDismiss={onClose} action={close}>
+    <DialogShell title={title} titleRef={titleRef} onDismiss={onClose} action={close} detents={detents}>
       {children}
     </DialogShell>
   );

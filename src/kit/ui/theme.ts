@@ -810,6 +810,13 @@ export const header = { bar: 44, collapse: 50, shrink: 0.2, smallFrom: 0.6 } as 
 export const pull = { factor: 0.6, max: 96, threshold: 64, busy: 56, fade: 40, pill: { width: 150, height: 36, top: 8, travel: 52, rest: 12 } } as const;
 
 /**
+ * A page pulled past its top stretches like a sheet of rubber held there: a card a whole window down goes `stretch`
+ * of the pull further than the page does, a card nearer the top in its proportion, so the gaps open as it is pulled
+ * and close as it is let go. An iPhone's page only; Android stretches its own.
+ */
+export const elastic = { stretch: 0.25 } as const;
+
+/**
  * The mark a finished action leaves, drawn in a box `box` across: a ring of radius `r` (`ring` is its length)
  * closes in `ringMs`, the tick (`tick` long) is drawn through it in `tickMs`, the mark swells to `pulse` and
  * `particles` specks, `dot` across, fly from `from` to `to` points off the centre in `particleMs`, down to
@@ -964,11 +971,11 @@ export const rowBirth = { from: 0.2, within: 1000 } as const;
 export const digit = { row: 1.15, leave: { ms: 320, shift: 0.45, scale: 0.5 }, enter: { ms: 600, shift: 0.5, scale: 0.4 } } as const;
 
 /**
- * A chart under a finger. The bubble follows it over `bubbleMs` on the entrance spring, so it trails rather
- * than jumps; a chosen slice moves `sliceOut` out of the pie over `sliceMs` on `sliceEase`, which runs a little
- * past and returns. Both answer a finger that stays on the chart.
+ * A chart under a finger. A chosen slice moves `sliceOut` out of the pie over `sliceMs` on `sliceEase`, which runs a
+ * little past and returns. A point's reading is a line above the chart and not a bubble at the finger: with several
+ * series it is longer than a bubble holds, and a finger covers what sits under it.
  */
-export const chartTouch = { bubbleMs: 450, sliceOut: 14, sliceMs: 620, sliceEase: "cubic-bezier(0.5, 0, 0.3, 1.25)" } as const;
+export const chartTouch = { sliceOut: 14, sliceMs: 620, sliceEase: "cubic-bezier(0.5, 0, 0.3, 1.25)" } as const;
 
 /**
  * The launch screen melting into the first screen: the one wait the app imposes itself, so all of it is `ms`, no

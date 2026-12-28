@@ -16,7 +16,8 @@ import { useHouseholds } from "../data/hooks";
 import { chooseHousehold } from "../data/settings";
 import { tr } from "../i18n/tr";
 import { Body, Button, Card, IconButton, ListRow, Screen } from "../ui/components";
-import { appError, appPrompt } from "../kit/ui/dialog";
+import { appError } from "../kit/ui/dialog";
+import { MorphPrompt } from "../kit/ui/morph";
 import { PersonMark } from "../ui/named-choices";
 import { spacing, type } from "../ui/theme";
 
@@ -34,8 +35,8 @@ export default function HouseholdsScreen() {
     }
   };
 
-  const add = async () => {
-    const name = (await appPrompt(tr.households.open, tr.households.openBody, { confirmLabel: tr.households.openConfirm, examples: tr.households.examples, maxLength: 80 }))?.trim();
+  const add = async (typed: string) => {
+    const name = typed.trim();
     if (!name || !me) return;
     try {
       await choose(await openHousehold(me, name));
@@ -64,7 +65,17 @@ export default function HouseholdsScreen() {
       ) : null}
       <Card>
         <View style={{ gap: spacing.sm }}>
-          <Button label={tr.households.open} icon={HousePlus} variant="secondary" onPress={() => void add()} />
+          <MorphPrompt
+            labelled
+            icon={HousePlus}
+            label={tr.households.open}
+            title={tr.households.open}
+            message={tr.households.openBody}
+            examples={tr.households.examples}
+            confirmLabel={tr.households.openConfirm}
+            maxLength={80}
+            onAnswer={(typed) => void add(typed)}
+          />
           <Button label={tr.sharing.join} icon={LogIn} variant="ghost" onPress={() => router.push("/invite")} />
         </View>
       </Card>

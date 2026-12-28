@@ -18,7 +18,7 @@ import { followShared, startLive, stopLive } from "../kit/sync/live";
 import { realtimeAccess } from "../kit/sync/supabase";
 import { heldInvite, holdInvite, inviteFromPage } from "../sync/sharing";
 import { Button, EmptyState } from "../ui/components";
-import { appError, OverlaySlot } from "../kit/ui/dialog";
+import { appError, OverlaySlot, SetBack } from "../kit/ui/dialog";
 import { FOCUS_PROPERTY } from "../kit/ui/focus-ring";
 import { glassSwitch } from "../kit/ui/glass-state";
 import { Ground } from "../kit/ui/ground";
@@ -275,19 +275,21 @@ function Screens({ lockedHere, locked, unlock, signedIn, background }: { lockedH
   ) : (
     <ErrorBoundary>
       <ThemeProvider value={NAVIGATION[scheme]}>
-        <Stack screenOptions={{ headerShown: false, contentStyle: CLEAR }}>
-          <Stack.Protected guard={signedIn}>
-            {SIGNED_IN_ROUTES.map((name) => (
-              <Stack.Screen key={name} name={name} />
-            ))}
-          </Stack.Protected>
-          <Stack.Protected guard={!signedIn}>
-            <Stack.Screen name="(auth)/sign-in" />
-          </Stack.Protected>
-          <Stack.Screen name="privacy" />
-          {/* Signed out too: sign-in sends a failure here. */}
-          <Stack.Screen name="feedback" />
-        </Stack>
+        <SetBack>
+          <Stack screenOptions={{ headerShown: false, contentStyle: CLEAR }}>
+            <Stack.Protected guard={signedIn}>
+              {SIGNED_IN_ROUTES.map((name) => (
+                <Stack.Screen key={name} name={name} />
+              ))}
+            </Stack.Protected>
+            <Stack.Protected guard={!signedIn}>
+              <Stack.Screen name="(auth)/sign-in" />
+            </Stack.Protected>
+            <Stack.Screen name="privacy" />
+            {/* Signed out too: sign-in sends a failure here. */}
+            <Stack.Screen name="feedback" />
+          </Stack>
+        </SetBack>
       </ThemeProvider>
     </ErrorBoundary>
   );

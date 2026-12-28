@@ -220,10 +220,24 @@ export function ControlModal({ label, visible, onClose, onGone, children }: { la
 const WEB = Platform.OS === "web";
 
 /**
- * How far the sheet over the page has come up, 0 closed and 1 open, moving with the finger that pulls it. The
- * root layout may read it to set the page back; a sheet over a sheet does not move it.
+ * How far the sheet over the page has come up, 0 closed and 1 open, moving with the finger that pulls it. A sheet
+ * over a sheet does not move it.
  */
 export const sheetProgress = new Animated.Value(0);
+
+const FILL = { flex: 1 } as const;
+const SET_BACK = { transform: [{ scale: sheetProgress.interpolate({ inputRange: [0, 1], outputRange: [1, 1 - sheetDrag.recede] }) }] };
+
+/**
+ * The page a sheet comes up over, drawn by the root layout around its routes: it sets back as the sheet rises and
+ * comes forward with the finger that pulls the sheet down, so which layer is in front is seen, not read. A wide
+ * window shows the same panel in its middle and the page stays put, as it does for whoever asked for less motion.
+ */
+export function SetBack({ children }: { children: ReactNode }) {
+  const { width } = useWindowDimensions();
+  const still = useReducedMotion() || !shouldPresentOptionsAsSheet(width);
+  return <Animated.View style={[FILL, still ? null : SET_BACK]}>{children}</Animated.View>;
+}
 
 const timed = (value: Animated.Value, toValue: number, duration: number) => Animated.timing(value, { toValue, duration, useNativeDriver: !WEB });
 

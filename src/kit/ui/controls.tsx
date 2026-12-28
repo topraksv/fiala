@@ -6,7 +6,7 @@
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { Animated, Easing, Platform, type PressableStateCallbackType, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import { useReducedMotion, useSpringTo } from "./motion";
-import { alpha, borderWidth, buttonWork, checkMark, chip, circle, controlSize, disabledPrimary, field as fieldSize, iconSize, iconStroke, maxFontScale, motion, offset, type Palette, pillButton, progressBar, radius, spacing, themeShadow, toggleSize, type, useTheme, weight } from "../../ui/theme";
+import { alpha, borderWidth, buttonWork, checkMark, chip, circle, controlSize, disabledPrimary, field as fieldSize, iconSize, iconStroke, maxFontScale, motion, offset, type Palette, pillButton, progressBar, radius, shine, spacing, themeShadow, toggleSize, type, useTheme, weight } from "../../ui/theme";
 import Check from "lucide-react-native/icons/check";
 import { tr } from "../../i18n/tr";
 import { budgetLevel, springOver } from "./control-rules";
@@ -107,9 +107,11 @@ export function Toggle({ value, onValueChange, label, disabled = false }: { valu
         <Animated.View
           style={{
             ...THUMB,
-            backgroundColor: disabled || !value ? palette.textSecondary : palette.onPrimary,
-            borderWidth: StyleSheet.hairlineWidth,
-            borderColor: palette.border,
+            // One knob by day and by night, on and off: the tick and the dash say the state, a knob that changed colour said it backwards.
+            // Its ring is what parts it from the track, where white on a pale track or a pale accent would not.
+            backgroundColor: shine,
+            borderWidth: borderWidth.outline,
+            borderColor: lit ? palette.onPrimary : palette.controlBorder,
             ...themeShadow.toggleThumb(palette),
             transform: [{ translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [0, toggleSize.travel] }) }, { scale: swell }],
           }}

@@ -277,6 +277,16 @@ describe.each(schemes)("%s", (_, p, scheme, folds) => {
       expect(worst("pane", p[role])).toBeGreaterThanOrEqual(NON_TEXT);
     });
 
+    // A switch's knob is one white by day and by night, which the pale track of a switch that is off by day (1.3:1)
+    // and a pale accent by night (1.9:1) would swallow. Its edge reads where the knob or its ring parts from the
+    // track, or the ring from the knob it is drawn on.
+    it("shows the edge of a switch's knob at 3:1, off and on", () => {
+      const knob = rgb(shine);
+      const edge = (track: RGB, ring: RGB) => Math.max(contrast(knob, track), contrast(ring, track), contrast(ring, knob));
+      const off = (place: "ground" | "pane") => Math.min(...under[place].map((at) => over(at, p.surfaceStrong)).map((track) => edge(track, over(track, p.controlBorder))));
+      least({ "off on the ground": off("ground"), "off on a pane": off("pane"), on: edge(rgb(p.primary), rgb(p.onPrimary)) }, NON_TEXT);
+    });
+
     // Inactive controls are left out (SC 1.4.3), the disabled main button among them. So is the instant of a press,
     // whose denser ink reads 4.13:1 at worst: an ink that passed there would leave no step between text and secondary.
     it.each(["ground", "pane"] as const)("text on a tinted fill reaches 4.5:1 on the %s, and hovered where it is a control", (place) => {

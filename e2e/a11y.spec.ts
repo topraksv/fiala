@@ -99,6 +99,10 @@ test("every screen has no WCAG A/AA violation, no sideways scroll and no control
   await skipTour(page);
   const routes = [...ROUTES, ...(await addBoxAndOpenIt(page))];
 
+  // An address that repeats `ids` hands Boxes a list: both are read, and the screen does not crash.
+  await page.goto("/fiala/boxes?ids=1&ids=2");
+  await expect(page.getByRole("heading", { name: "2 kutu", exact: true })).toBeVisible();
+
   // The detectors are live before the sweep is trusted: an unnamed button and a control off the edge.
   await page.evaluate(() => {
     const probe = document.createElement("div");

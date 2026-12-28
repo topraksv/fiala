@@ -1,9 +1,9 @@
 /** The family's components, the same in every app; an app's own are in `src/ui/components.tsx`, which re-exports these. */
 
-import { type ReactNode, type RefObject, useCallback, useContext, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Animated, type NativeScrollEvent, type NativeSyntheticEvent, Platform, RefreshControl, type ScrollViewInstance, type ScrollViewProps, type StyleProp, StyleSheet, Text, useWindowDimensions, View, type ViewStyle } from "react-native";
+import { createContext, type ReactNode, type RefObject, useCallback, useContext, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, Animated, Dimensions, type NativeScrollEvent, type NativeSyntheticEvent, Platform, RefreshControl, type ScrollViewInstance, type ScrollViewProps, type StyleProp, StyleSheet, Text, useWindowDimensions, View, type ViewStyle } from "react-native";
 import { shouldUseWideGutter, tileColumns } from "./responsive";
-import { circle, contentWidth, type ContentWidth, controlSize, density, dialog, header, iconSize, iconStroke, maxFontScale, navigationInset, offset, pull, radius, spacing, type, useTheme } from "../../ui/theme";
+import { circle, contentWidth, type ContentWidth, controlSize, density, dialog, elastic, header, iconSize, iconStroke, maxFontScale, navigationInset, offset, pull, radius, spacing, type, useTheme } from "../../ui/theme";
 import { type Href, useRouter, useScrollToTop, useSegments } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardSafeScrollView, type KeyboardSafeScrollViewProps } from "./keyboard-safe";
@@ -33,6 +33,9 @@ export function useTileColumns(wanted: number, tileWidth?: number): number {
   const { width, fontScale } = useWindowDimensions();
   return tileColumns(width - 2 * screenGutter(width), fontScale, wanted, tileWidth);
 }
+
+/** How far an iPhone's page is pulled past its top, negative as its scroll reports it. Null where no page stretches (`elastic`). */
+const Pulled = createContext<Animated.AnimatedInterpolation<number> | null>(null);
 
 // The native driver attaches a scroll event only through a component `Animated` made.
 const AnimatedScrollView = Animated.createAnimatedComponent(KeyboardSafeScrollView) as unknown as (props: KeyboardSafeScrollViewProps) => ReactNode;
@@ -300,7 +303,9 @@ export function Screen({
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={column}
       >
-        <PulledPage held={held}>{page}</PulledPage>
+        <Stretching scrollY={scrollY}>
+          <PulledPage held={held}>{page}</PulledPage>
+        </Stretching>
       </AnimatedScrollView>
     </View>
   );
@@ -346,6 +351,13 @@ function HeaderBar({ children }: { children: ReactNode }) {
 }
 
 /** What a pull moves: the page itself, held down while it refreshes. A page that never pulls gets no view for it. */
+/** Tells the cards of an iPhone's page how far it is pulled; whoever asked for less motion gets a page that only moves. */
+function Stretching({ scrollY, children }: { scrollY: Animated.Value; children: ReactNode }) {
+  const reducedMotion = useReducedMotion();
+  const [pulled] = useState(() => scrollY.interpolate({ inputRange: [-1, 0], outputRange: [-1, 0], extrapolateRight: "clamp" }));
+  return <Pulled value={Platform.OS === "ios" && !reducedMotion ? pulled : null}>{children}</Pulled>;
+}
+
 function PulledPage({ held, children }: { held?: Animated.Value; children: ReactNode }) {
   if (!held) return children;
   return <Animated.View style={{ flexGrow: 1, transform: [{ translateY: held }] }}>{children}</Animated.View>;
@@ -361,23 +373,40 @@ function PulledPage({ held, children }: { held?: Animated.Value; children: React
 export function Card({ children, rows = false, bleed = false, style, testID }: { children: ReactNode; rows?: boolean; bleed?: boolean; style?: StyleProp<ViewStyle>; testID?: string }) {
   const { scheme } = useTheme();
   const flat = useReduceTransparency();
+  const pulled = useContext(Pulled);
+  // How much of the pull this card adds to its own, set from where it stands and never drawn by React.
+  const [stretch] = useState(() => {
+    if (!pulled) return null;
+    const share = new Animated.Value(0);
+    return { share, by: Animated.multiply(pulled, share) };
+  });
+  const look = [
+    {
+      ...pane(scheme, "card", flat),
+      ...cardEdge(scheme),
+      paddingHorizontal: bleed ? 0 : density.list.cardPadding,
+      paddingVertical: rows || bleed ? 0 : density.list.cardPadding,
+      marginBottom: spacing.md,
+      overflow: "hidden",
+    } as const,
+    style,
+  ];
+  const inside = <InCard value={rows ? "rows" : "padded"}>{children}</InCard>;
+  if (!stretch) {
+    return (
+      <View testID={testID} style={look}>
+        {inside}
+      </View>
+    );
+  }
   return (
-    <View
+    <Animated.View
       testID={testID}
-      style={[
-        {
-          ...pane(scheme, "card", flat),
-          ...cardEdge(scheme),
-          paddingHorizontal: bleed ? 0 : density.list.cardPadding,
-          paddingVertical: rows || bleed ? 0 : density.list.cardPadding,
-          marginBottom: spacing.md,
-          overflow: "hidden",
-        },
-        style,
-      ]}
+      onLayout={({ nativeEvent: { layout } }) => stretch.share.setValue(-elastic.stretch * Math.min(1, layout.y / Dimensions.get("window").height))}
+      style={[look, { transform: [{ translateY: stretch.by }] }]}
     >
-      <InCard value={rows ? "rows" : "padded"}>{children}</InCard>
-    </View>
+      {inside}
+    </Animated.View>
   );
 }
 

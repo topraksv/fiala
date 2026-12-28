@@ -33,7 +33,9 @@ import { Attention } from "../../ui/attention";
 import { openCabinet } from "../../ui/cabinet-link";
 import { Body, Button, Card, EmptyState, IconButton, ListRow, Notice, ReadFailed, Screen, SectionHeader } from "../../ui/components";
 import { Figure } from "../../kit/ui/figure";
+import { usePullSync } from "../../kit/ui/pull-sync";
 import { ActionTile, CountTile, TileGrid } from "../../kit/ui/tiles";
+import { TiltLight } from "../../kit/ui/tilt";
 import { boxPill } from "../../ui/expiry-pill";
 import { PersonMark } from "../../ui/named-choices";
 import { answerWithUndo } from "../../ui/doses";
@@ -87,6 +89,7 @@ function Summary({ products, boxes, counts, onAdd }: { products: number; boxes: 
   const total = { ...type.keypad, fontWeight: weight.semibold, color: palette.textStrong };
   return (
     <Card>
+      <TiltLight />
       <Body muted style={type.small}>{tr.status.summaryHint}</Body>
       {/* Two figures: a roll pairs its columns from the right, so in one the boxes' tenth would move the medicines too. */}
       <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: spacing.sm, marginBottom: spacing.md }}>
@@ -128,6 +131,7 @@ export default function Status() {
   const plans = useDosePlans().data.filter((plan) => shows(plan.cabinetId));
   const answers = useDoseAnswers(localDay(), localDay()).data.filter((answer) => shows(answer.cabinetId));
   const { unread } = useNotices();
+  const pull = usePullSync();
   const [layout, setLayout] = useState<CardLayout | null>(null);
   useFocusEffect(useCallback(() => void readCardLayout().then(setLayout, () => setLayout(layoutFrom(null))), []));
   const add = () => router.push("/add-box");
@@ -252,6 +256,7 @@ export default function Status() {
     <Screen
       title={tr.tabs.status}
       width="workspace"
+      onRefresh={pull}
       actions={
         <View style={{ flexDirection: "row", gap: spacing.xs }}>
           <IconButton icon={SlidersHorizontal} label={tr.statusCards.title} onPress={() => router.push("/status-cards")} />

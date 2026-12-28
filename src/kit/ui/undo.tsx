@@ -89,21 +89,32 @@ export function showNotice(message: string, detail?: UndoDetail): void {
  * ended. `retry` starts the work again from the same bar. A bar cleared meanwhile takes its answer with it, so
  * work whose failure must be heard after an account change is not this function's.
  */
-export function showPending(message: string, work: Promise<unknown>, answers: { done: string; failed: string; retry?: () => Promise<unknown> }): void {
+export function showPending(message: string, work: Promise<unknown>, answers: Answers): void {
   follow(present({ message, tone: "busy", left: null, hold: motion.noticeHold }), message, work, answers);
 }
 
-function follow(id: number, message: string, work: Promise<unknown>, answers: { done: string; failed: string; retry?: () => Promise<unknown> }): void {
-  const { done, failed, retry } = answers;
+/** `done` and `failed` are read when the work ends, for work whose ending decides what is said. */
+interface Answers {
+  done: string | (() => string);
+  failed: string | (() => string);
+  retry?: () => Promise<unknown>;
+}
+
+const said = (answer: string | (() => string)) => (typeof answer === "string" ? answer : answer());
+
+function follow(id: number, message: string, work: Promise<unknown>, answers: Answers): void {
+  const { retry } = answers;
   work.then(
     () => {
       if (!standing(id)) return;
+      const done = said(answers.done);
       successNotice();
       announce(done);
       change(id, { message: done, tone: "success", left: motion.noticeHold, hold: motion.noticeHold });
     },
     () => {
       if (!standing(id)) return;
+      const failed = said(answers.failed);
       errorNotice();
       announce(failed);
       const onRetry = retry && (() => {

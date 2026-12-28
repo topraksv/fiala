@@ -26,6 +26,7 @@ import { undoRows } from "../../kit/db/mutations";
 import { takeCabinetFilter } from "../../ui/cabinet-link";
 import { appError } from "../../kit/ui/dialog";
 import { RowMotion } from "../../kit/ui/layout-motion";
+import { usePullSync } from "../../kit/ui/pull-sync";
 import { RowSwipe } from "../../kit/ui/row-swipe";
 import { useSelection } from "../../kit/ui/selection";
 import { kv } from "../../kit/services/kv";
@@ -78,6 +79,7 @@ export default function Cabinet() {
   const { palette } = useTheme();
   const cabinet = useShownCabinet();
   const { open, shows, writes } = useHouseholds();
+  const pull = usePullSync();
   const people = usePeople().data.filter((each) => shows(each.cabinetId));
   const locations = useLocations().data.filter((each) => shows(each.cabinetId));
   const tags = useTags().data.filter((each) => shows(each.cabinetId));
@@ -209,7 +211,7 @@ export default function Cabinet() {
   const pair = <Shelves household={open} documents={documents.length} />;
 
   return (
-    <Screen width="workspace" title={header.title} actions={header.actions}>
+    <Screen width="workspace" title={header.title} actions={header.actions} onRefresh={pull}>
       {!holding ? (
         <>
           {pair}

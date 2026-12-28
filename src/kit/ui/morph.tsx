@@ -7,15 +7,18 @@
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { Animated, Platform, ScrollView, Text, useWindowDimensions, View, type ViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import type { LucideIcon } from "lucide-react-native";
 import X from "lucide-react-native/icons/x";
 import { tr } from "../../i18n/tr";
 import { dialog, morph, radius, spacing, type, useTheme } from "../../ui/theme";
 import { useModalAccessibility } from "./accessibility";
-import { IconButton } from "./controls";
-import { ControlModal, useAnswer } from "./dialog";
+import { Button, IconButton } from "./controls";
+import { Actions, ControlModal, useAnswer } from "./dialog";
+import { TextField } from "./fields";
 import { pane } from "./glass";
 import { useReduceTransparency } from "./glass-state";
 import { isReducedMotion, springTo, useSpringTo } from "./motion";
+import { Body } from "./states";
 
 interface Box {
   x: number;
@@ -29,8 +32,9 @@ const timed = (value: Animated.Value, toValue: number, duration: number, delay =
 /**
  * `from` is the control itself, drawn here where it stands: it is measured as the panel opens, and gives way to it.
  * `title` heads the panel and names it to a screen reader, beside the button that closes it.
+ * `field` says the panel opens into a field that takes the focus itself, which the heading would otherwise take from it.
  */
-export function Morph({ open, onClose, from, title, children }: { open: boolean; onClose: () => void; from: ReactNode; title: string; children: ReactNode }) {
+export function Morph({ open, onClose, from, title, field, children }: { open: boolean; onClose: () => void; from: ReactNode; title: string; field?: boolean; children: ReactNode }) {
   const source = useRef<ViewInstance>(null);
   const [box, setBox] = useState<Box | null>(null);
   const [away] = useState(() => new Animated.Value(0));
@@ -49,7 +53,7 @@ export function Morph({ open, onClose, from, title, children }: { open: boolean;
         {from}
       </Animated.View>
       {box ? (
-        <Panel box={box} open={open} title={title} onClose={onClose} onGone={() => setBox(null)}>
+        <Panel box={box} open={open} title={title} field={field} onClose={onClose} onGone={() => setBox(null)}>
           {children}
         </Panel>
       ) : null}
@@ -57,12 +61,74 @@ export function Morph({ open, onClose, from, title, children }: { open: boolean;
   );
 }
 
-function Panel({ box, open, title, onClose, onGone, children }: { box: Box; open: boolean; title: string; onClose: () => void; onGone: () => void; children: ReactNode }) {
+/**
+ * A "+" that asks for one name: the button opens into the field that takes it, where a prompt would have covered the
+ * page the name is added to. `onAnswer` is given what was typed as the panel closes. `labelled` draws the button with
+ * its name beside the icon, where the page's adder is one.
+ */
+export function MorphPrompt({
+  icon,
+  label,
+  title,
+  message,
+  examples,
+  confirmLabel,
+  maxLength,
+  labelled,
+  onAnswer,
+}: {
+  icon: LucideIcon;
+  /** The button's name. */
+  label: string;
+  title: string;
+  message: string;
+  examples?: readonly string[];
+  confirmLabel: string;
+  maxLength?: number;
+  labelled?: boolean;
+  onAnswer: (value: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState("");
+  const ready = value.trim() !== "";
+  const confirm = () => {
+    // A second press while the panel folds away would answer twice.
+    if (!ready || !open) return;
+    setOpen(false);
+    onAnswer(value);
+  };
+  const ask = () => {
+    setValue("");
+    setOpen(true);
+  };
+  return (
+    <Morph field open={open} onClose={() => setOpen(false)} title={title} from={labelled ? <Button icon={icon} label={label} variant="secondary" onPress={ask} /> : <IconButton icon={icon} label={label} tone="primary" onPress={ask} />}>
+      <Body muted>{message}</Body>
+      <TextField
+        value={value}
+        maxLength={maxLength}
+        onChangeText={setValue}
+        accessibilityLabel={title}
+        accessibilityHint={message}
+        examples={examples}
+        autoFocus
+        returnKeyType="done"
+        onSubmitEditing={confirm}
+        style={{ marginTop: spacing.lg }}
+      />
+      <Actions>
+        <Button label={confirmLabel} disabled={!ready} onPress={confirm} />
+      </Actions>
+    </Morph>
+  );
+}
+
+function Panel({ box, open, title, field, onClose, onGone, children }: { box: Box; open: boolean; title: string; field?: boolean; onClose: () => void; onGone: () => void; children: ReactNode }) {
   const { palette, scheme } = useTheme();
   const flat = useReduceTransparency();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
-  const titleRef = useModalAccessibility(open);
+  const titleRef = useModalAccessibility(open, undefined, { heading: !field });
   const { visible, answer, gone } = useAnswer((_closed: null) => onGone());
   // The scale the panel starts at, which its own size decides: unseen until that is known.
   const [least, setLeast] = useState<number | null>(null);

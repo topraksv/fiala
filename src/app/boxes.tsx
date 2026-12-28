@@ -20,7 +20,9 @@ import { showUndo } from "../kit/ui/undo";
 type Patch = { personId: string | null } | { locationId: string | null };
 
 export default function BoxesScreen() {
-  const ids = (useLocalSearchParams<{ ids?: string }>().ids ?? "").split(",").filter(Boolean);
+  // An address that repeats `ids` hands over a list.
+  const asked = useLocalSearchParams<{ ids?: string | string[] }>().ids ?? [];
+  const ids = [asked].flat().flatMap((part) => part.split(",")).filter(Boolean);
   const router = useRouter();
   const cabinet = useCabinet();
   const people = usePeople();
