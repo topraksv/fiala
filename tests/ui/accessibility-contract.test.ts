@@ -18,9 +18,10 @@ describe("system text size is never opted out of", () => {
   it("no component disables font scaling", () => {
     // A digit strip needs its row's exact height, so it multiplies the size by the system's scale itself, up to the same ceiling.
     const offenders = sourceFiles("src", { atLeast: 100 }).filter((file) =>
-      /allowFontScaling\s*=\s*\{?\s*false/.test(source(file)) && !source(file).includes("Math.min(fontScale, maxFontScale.measuredBox)"),
+      source(file).split("\n").some((line) => /allowFontScaling\s*=\s*\{?\s*false/.test(line) && !line.includes("glyphs.text")),
     );
     expect(offenders).toEqual([]);
+    expect(source("src/kit/ui/figure.tsx")).toContain("const size = written.fontSize * Math.min(fontScale, maxFontScale.measuredBox);");
   });
 
   it("caps the font multiplier only at the shared token", () => {

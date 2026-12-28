@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { dropBar, holdStack, NO_BARS, nextLeave, pushBar, settleBar, tickStack, type StackedBar, type UndoStack } from "../../src/kit/ui/undo-stack";
+import { dropBar, holdStack, NO_BARS, nextLeave, pushBar, restored, settleBar, tickStack, type StackedBar, type UndoStack } from "../../src/kit/ui/undo-stack";
 import { undoBar } from "../../src/kit/ui/theme";
 
 interface Bar extends StackedBar {
@@ -61,6 +61,13 @@ describe("the undo bar's stack", () => {
     const stack = dropBar(stackOf([1, null, 0], [2, HOLD, 0]), 1, 500);
     expect(ids(settleBar(stack, 1, { left: HOLD }, 1000))).toEqual([2]);
     expect(left(stack)).toEqual([5500]);
+  });
+
+  it("says a restore failed, also one that fails late, and lets no rejection float away", async () => {
+    expect(await restored(async () => "back")).toBe(true);
+    expect(await restored(() => Promise.reject(new Error("offline")))).toBe(false);
+    const late = () => new Promise((_, refuse) => setTimeout(() => refuse(new Error("late")), 5));
+    expect(await restored(() => Promise.resolve().then(late))).toBe(false);
   });
 
   it("counts from now again once a held stack has emptied", () => {

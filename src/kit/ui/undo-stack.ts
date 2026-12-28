@@ -22,6 +22,16 @@ export interface UndoStack<T extends StackedBar> {
 
 export const NO_BARS: UndoStack<never> = { bars: [], at: 0, held: false };
 
+/** Whether a restore held. It is awaited to its end, so one that fails late is still a failed one. */
+export async function restored(undo: () => Promise<unknown>): Promise<boolean> {
+  try {
+    await undo();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** A stack that emptied while it was held is held by nobody. */
 const of = <T extends StackedBar>(bars: readonly T[], at: number, held: boolean): UndoStack<T> => ({ bars, at, held: held && bars.length > 0 });
 

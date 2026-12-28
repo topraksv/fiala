@@ -19,7 +19,7 @@ import { errorNotice, selectionTap, successNotice } from "./haptics";
 import { webKeys } from "./keys";
 import { isReducedMotion, springTo, useReducedMotion, useSpringTo } from "./motion";
 import { announce, SuccessPop } from "./states";
-import { dropBar, holdStack, NO_BARS, nextLeave, pushBar, settleBar, tickStack, type StackedBar, type UndoStack } from "./undo-stack";
+import { dropBar, holdStack, NO_BARS, nextLeave, pushBar, restored, settleBar, tickStack, type StackedBar, type UndoStack } from "./undo-stack";
 import { alpha, borderWidth, circle, dialog, iconStroke, motion, navigationInset, offset, pillButton, rowSwipe, spacing, type, undoBar, useTheme, weight } from "../../ui/theme";
 
 const ON_UI = Platform.OS !== "web";
@@ -132,15 +132,11 @@ async function takeBack(id: number): Promise<void> {
   if (!bar?.onUndo || bar.left == null) return;
   selectionTap();
   change(id, { left: null });
-  try {
-    await bar.onUndo();
-    drop(id);
-  } catch {
-    // A failed restore must never look like a successful one: the bar stays
-    // for another try, and the dialog says what happened.
-    change(id, { tone: "warning", left: motion.undoHold, hold: motion.undoHold });
-    void appError(tr.errors.undoFailed);
-  }
+  if (await restored(bar.onUndo)) return drop(id);
+  // A failed restore must never look like a successful one: the bar stays
+  // for another try, and the dialog says what happened.
+  change(id, { tone: "warning", left: motion.undoHold, hold: motion.undoHold });
+  void appError(tr.errors.undoFailed);
 }
 
 const MARK = {
