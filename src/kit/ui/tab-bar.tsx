@@ -233,6 +233,9 @@ export function Knob({ knob, slot, inset, left, corner, white, solid }: { knob: 
           backgroundColor: shine + alphaHex(white[scheme === "light" ? 0 : 1]),
           // The pane's edge and not its filter: a frost that moved would be drawn again on every frame.
           boxShadow: pane(scheme, "card", flat).boxShadow,
+          // The ring is what says which one is chosen: the knob's fill reads 1.14:1 on its track where nothing shows through.
+          borderWidth: borderWidth.outline,
+          borderColor: palette.controlBorder,
           transform: [{ translateX: Animated.multiply(knob.place, slot) }, { scaleX: knob.scaleX }, { scaleY: knob.scaleY }],
         },
         flat && solid,

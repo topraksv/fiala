@@ -727,7 +727,6 @@ export const legalNotice = {
   acceptBox: 22,
   boxIcon: 14,
   boxStroke: 3,
-  closeIcon: 20,
   chevron: 16,
 } as const;
 
@@ -874,7 +873,11 @@ export const codeBox = { width: 44, height: 52, radius: 12, gap: 8, ring: 2, hal
 
 export const chip = { height: 44, padX: 14, radius: 22 } as const;
 
-/** A choice drawn as a tile: the chosen one carries a ring of the accent and a tick. */
+/**
+ * A choice drawn as a tile: the chosen one carries a ring of the accent and its tint. A tile laid out as a row adds
+ * the tick at its trailing end, whose room is always kept, and one with a picture above its label the disc of
+ * `appearanceTile` in its corner. One that stacks words alone has no tick: it would cover them.
+ */
 export const optionTile = { radius: 16, minHeight: 52, ring: 2, tick: 18 } as const;
 
 /** A sheet floats `inset` off the screen's edges; `padding` is its top, sides and bottom. Its grabber is the dialog's handle. */
@@ -906,12 +909,11 @@ export const menu = { minWidth: 172, padding: 6, radius: 16, item: { height: 44,
 export const morph = { closeMs: 380, contentDelay: 120, contentMs: 200, from: 0.5, sourceHide: 0.6 } as const;
 
 /**
- * A row's picture carried into the screen it opens, as one layer. Arriving, the new ground fades in over
- * `groundIn` and the text rises `textRise` over `textIn` after `textDelay`, behind the picture the eye follows.
- * Going back, the text is gone in `textOut`, the picture flies home in `back` and the ground fades over
- * `groundOut` after `groundOutDelay`, so the list is there when the picture lands.
+ * A row's mark carried into the screen its press opens, as one layer. `within` is how long after the press that
+ * screen's mark may still take off: long enough for a slow phone's first commit, and past it the page is already
+ * there and a mark would rise out of nowhere.
  */
-export const sharedLayer = { groundIn: 260, textIn: 300, textDelay: 160, textRise: 8, textOut: 120, groundOut: 300, groundOutDelay: 80, back: 420 } as const;
+export const sharedLayer = { within: 400 } as const;
 
 /**
  * The segmented control: a knob travelling inside a track. `knobAlpha` is the white of the knob in light and in

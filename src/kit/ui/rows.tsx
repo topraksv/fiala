@@ -16,18 +16,16 @@ import { isReducedMotion } from "./motion";
 import { Press } from "./press";
 
 /**
- * A record's state in a word or two, tinted by how pressing it is: red is past, amber is near, the palette's quiet
- * second is fine. The tint is laid on the solid surface: on glass, a hover's wash under it took red to 3.91:1.
+ * A record's state in a word or two, tinted by how pressing it is: red is past, amber is near, green is
+ * fine. The tint is laid on the solid surface: on glass, a hover's wash under it took red to 3.91:1.
  */
 export function StatusPill({ tone, label }: { tone: "error" | "warning" | "ok"; label: string }) {
   const { palette } = useTheme();
-  const look =
-    tone === "ok"
-      ? { background: palette.secondarySoft, color: palette.secondaryText }
-      : { background: composite(palette.surface, palette[tone], Number.parseInt(alpha.noticeTint, 16) / 255), color: tone === "error" ? palette.errorText : palette.warningText };
+  const role = tone === "ok" ? "success" : tone;
+  const background = composite(palette.surface, palette[role], Number.parseInt(alpha.noticeTint, 16) / 255);
   return (
-    <View style={{ flexShrink: 0, backgroundColor: look.background, borderRadius: radius.full, paddingHorizontal: spacing.sm, paddingVertical: offset.tuck }}>
-      <Text style={[type.small, { color: look.color, fontWeight: weight.semibold }]}>{label}</Text>
+    <View style={{ flexShrink: 0, backgroundColor: background, borderRadius: radius.full, paddingHorizontal: spacing.sm, paddingVertical: offset.tuck }}>
+      <Text style={[type.small, { color: palette[`${role}Text`], fontWeight: weight.semibold }]}>{label}</Text>
     </View>
   );
 }

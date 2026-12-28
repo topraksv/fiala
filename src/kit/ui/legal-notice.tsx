@@ -13,16 +13,16 @@ import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWind
 import Check from "lucide-react-native/icons/check";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
 import ShieldCheck from "lucide-react-native/icons/shield-check";
-import X from "lucide-react-native/icons/x";
 
 import { tr } from "../../i18n/tr";
 import { useModalAccessibility } from "./accessibility";
-import { Body, Button, Card, PanelHeader, SectionHeader } from "../../ui/components";
+import { Body, Card, PanelHeader, SectionHeader } from "../../ui/components";
 import { useModalSlot } from "./dialog";
 import { selectionTap } from "./haptics";
 import { interactionSurface } from "./interaction";
 import { useReducedMotion } from "./motion";
 import { shouldPresentOptionsAsSheet } from "./responsive";
+import { CloseWord } from "./sheets";
 import { alpha, borderWidth, controlSize, legalNotice, offset, radius, spacing, themeShadow, type, useTheme, weight } from "../../ui/theme";
 
 /** Article 11's own lettering, so a reader holding the statute lines them up. */
@@ -135,21 +135,7 @@ export function LegalNoticeSheet({ onClose, onAccept }: { onClose: () => void; o
             <View ref={titleRef} accessible accessibilityRole="header" aria-level={2} tabIndex={-1} style={{ flex: 1 }}>
               <Text style={[type.heading, { color: palette.textStrong }]}>{tr.legal.title}</Text>
             </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={tr.common.close}
-              onPress={onClose}
-              style={(state) => ({
-                width: controlSize.minimumTarget,
-                height: controlSize.minimumTarget,
-                alignItems: "center",
-                justifyContent: "center",
-                borderRadius: radius.sm,
-                ...interactionSurface(palette, state),
-              })}
-            >
-              <X accessible={false} size={legalNotice.closeIcon} color={palette.textSecondary} />
-            </Pressable>
+            <CloseWord onPress={onClose} />
           </View>
           <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.lg }} showsVerticalScrollIndicator={Platform.OS === "web"}>
             <LegalNoticeBody />
@@ -189,9 +175,6 @@ export function LegalNoticeSheet({ onClose, onAccept }: { onClose: () => void; o
               </Pressable>
             ) : null}
           </ScrollView>
-          <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.lg, borderTopWidth: borderWidth.outline, borderTopColor: palette.border }}>
-            <Button label={tr.common.close} variant="secondary" onPress={onClose} />
-          </View>
         </View>
       </View>
       {modal.slot}

@@ -7,7 +7,6 @@ import { type ReactNode, useState, useSyncExternalStore } from "react";
 import { Text, View, type ViewInstance } from "react-native";
 import { router } from "expo-router";
 import Blend from "lucide-react-native/icons/blend";
-import Check from "lucide-react-native/icons/check";
 import CloudOff from "lucide-react-native/icons/cloud-off";
 import CloudUpload from "lucide-react-native/icons/cloud-upload";
 import Waves from "lucide-react-native/icons/waves";
@@ -16,9 +15,9 @@ import { useSession } from "../auth/session";
 import { tr } from "../../i18n/tr";
 import { syncNow } from "../../sync/engine";
 import { useSyncStatus } from "../sync/status";
-import { appearanceTile, borderWidth, circle, composite, density, ground, groundStrength, PALETTES, radius, spacing, type, useTheme, weight, type PaletteId, type ThemePreference } from "../../ui/theme";
+import { appearanceTile, borderWidth, composite, density, ground, groundStrength, PALETTES, radius, spacing, type, useTheme, weight, type PaletteId, type ThemePreference } from "../../ui/theme";
 import { Card, Divider } from "./components";
-import { Button, radioChoice } from "./controls";
+import { Button, CornerDisc, radioChoice } from "./controls";
 import { pane } from "./glass";
 import { glassSwitch } from "./glass-state";
 import { groundSwitch } from "./ground-state";
@@ -204,23 +203,7 @@ function Choice({ label, selected, tick, dot = false, onPress, children }: {
         }}
       >
         {children}
-        {dot || selected ? (
-          <View
-            style={{
-              position: "absolute",
-              right: spacing.sm,
-              top: spacing.sm,
-              width: TILE.dot,
-              height: TILE.dot,
-              borderRadius: circle(TILE.dot),
-              alignItems: "center",
-              justifyContent: "center",
-              backgroundColor: tick.primary,
-            }}
-          >
-            {selected ? <Check size={TILE.checkIcon} color={tick.onPrimary} strokeWidth={TILE.checkStroke} /> : null}
-          </View>
-        ) : null}
+        {dot || selected ? <CornerDisc fill={tick.primary} ink={selected ? tick.onPrimary : undefined} /> : null}
       </View>
       <Text style={[type.small, { color: selected ? palette.textStrong : palette.text, fontWeight: weight.semibold, textAlign: "center" }]}>{label}</Text>
     </Press>

@@ -39,6 +39,7 @@ function CloudAccountSecurity() {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [busy, setBusy] = useState<Busy>(null);
+  const [passwordDone, setPasswordDone] = useState(false);
   const [cardDrafts, setCardDrafts] = useState({ email: false, reset: false });
   const draftIn = (card: keyof typeof cardDrafts) => (dirty: boolean) => setCardDrafts((held) => (held[card] === dirty ? held : { ...held, [card]: dirty }));
   // A save clears its fields, so only a draft still typed asks before leaving.
@@ -68,10 +69,13 @@ function CloudAccountSecurity() {
 
   const passwordReady = currentPassword !== "" && isValidNewPassword(newPassword);
   const submitPassword = run("password", async () => {
+    setPasswordDone(false);
     const refused = (await verifyPassword(currentPassword)) ?? (await changePassword(currentPassword, newPassword));
     if (refused) return void (await appError(refused));
     setCurrentPassword("");
     setNewPassword("");
+    // The tick answers on the button the eye is on; the words stay for a screen reader and for whoever looked away.
+    setPasswordDone(true);
     showNotice(tr.account.passwordChanged);
   });
 
@@ -128,7 +132,7 @@ function CloudAccountSecurity() {
           strength
           style={{ marginBottom: spacing.md }}
         />
-        <Button label={tr.account.changePassword} loading={busy === "password"} disabled={!passwordReady || busy != null} onPress={() => void submitPassword()} />
+        <Button label={tr.account.changePassword} loading={busy === "password"} done={passwordDone} disabled={!passwordReady || busy != null} onPress={() => void submitPassword()} />
       </Card>
 
       <ResetCard email={email} busy={busy} run={run} onDraft={draftIn("reset")} />

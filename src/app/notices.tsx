@@ -25,10 +25,10 @@ import UserPlus from "lucide-react-native/icons/user-plus";
 import { formatDay, localDay } from "../domain/boxes";
 import { routeOf, type Reminder, type ReminderKind } from "../domain/reminders";
 import { tr } from "../i18n/tr";
-import { Body, Card, EmptyState, ListRow, ReadFailed, Screen, SectionHeader } from "../ui/components";
+import { Card, EmptyState, Intro, ListRow, ReadFailed, Screen, SectionHeader } from "../ui/components";
 import { Attention } from "../ui/attention";
 import { useNotices } from "../ui/notices";
-import { spacing, type, useTheme } from "../ui/theme";
+import { useTheme } from "../ui/theme";
 
 const ICONS: Record<ReminderKind, LucideIcon> = {
   dose: Pill,
@@ -67,7 +67,7 @@ export default function Notices() {
               icon={ICONS[notice.kind]}
               iconColor={WARNED.has(notice.kind) ? palette.error : undefined}
               title={tr.reminders.kinds[notice.kind]}
-              subtitle={tr.common.joined(tr.reminders.body(notice.kind, notice.name, notice.by, notice.count), formatDay(localDay(notice.at)))}
+              subtitle={`${tr.reminders.body(notice.kind, notice.name, notice.by, notice.count)} ${formatDay(localDay(notice.at))}`}
               chevron
               onPress={() => router.push(routeOf(notice.target))}
             />
@@ -90,7 +90,7 @@ export default function Notices() {
         <EmptyState icon={Bell} title={tr.notices.emptyTitle} hint={tr.notices.emptyHint} />
       ) : (
         <>
-          <Body muted style={[type.small, { marginBottom: spacing.md }]}>{tr.notices.hint}</Body>
+          <Intro>{tr.notices.hint}</Intro>
           {section(tr.notices.newSection, fresh)}
           {section(tr.notices.readSection, read)}
         </>

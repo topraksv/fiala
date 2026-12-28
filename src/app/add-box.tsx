@@ -26,7 +26,7 @@ import { tr } from "../i18n/tr";
 import { canScan, launchScanner, onScanned } from "../kit/services/barcode-scan";
 import { catalogueByGtin, catalogueEntry, type CatalogueEntry } from "../services/guide";
 import { CatalogueRows, CatalogueSearch } from "../ui/catalogue";
-import { Body, Button, Card, FieldCard, FieldLabel, ListRow, Notice, Screen, SectionHeader, TextField } from "../ui/components";
+import { Body, Button, Card, FieldCard, FieldLabel, Intro, ListRow, Notice, QuietButton, Screen, SectionHeader, TextField } from "../ui/components";
 import { askHealthConsent, CabinetChoice, NamedChoices, useCabinetChoice } from "../ui/named-choices";
 import { DateField } from "../kit/ui/date-field";
 import { appConfirm } from "../kit/ui/dialog";
@@ -306,21 +306,19 @@ export default function AddBoxScreen() {
     <Screen back="/cabinet" title={tr.addBox.title} width="form">
       {canScan ? (
         <>
-          <Body muted style={[type.small, { marginBottom: spacing.md }]}>{tr.addBox.scanHint}</Body>
+          <Intro>{tr.addBox.scanHint}</Intro>
           <View style={{ alignItems: "flex-start", marginBottom: spacing.md }}>
             <Button label={tr.addBox.scan} icon={ScanLine} variant="secondary" onPress={() => void scan()} />
           </View>
         </>
       ) : (
-        <Body muted style={[type.small, { marginBottom: spacing.md }]}>{tr.addBox.typeHint}</Body>
+        <Intro>{tr.addBox.typeHint}</Intro>
       )}
       {held ? null : <CatalogueSearch autoFocus={searchFirst === "1"} onPick={pickListed} />}
       {scanNote ? <Notice tone={scanNote.tone} text={scanNote.text} /> : null}
       <CatalogueRows entries={choices} lead={tr.catalogue.several} onPick={(entry) => fillListed(entry, true)} />
       {held ? null : (
-        <View style={{ alignItems: "flex-start", marginBottom: spacing.md }}>
-          <Button label={tr.importFile.title} icon={FileUp} variant="ghost" size="sm" onPress={() => router.push("/import")} />
-        </View>
+        <QuietButton gap={spacing.md} label={tr.importFile.title} icon={FileUp} onPress={() => router.push("/import")} />
       )}
 
       <CabinetChoice household={held ? null : target.open} own={target.own} onChoose={chooseOwn} />
@@ -367,9 +365,7 @@ export default function AddBoxScreen() {
       {alreadyThere ? <Notice tone="warning" text={tr.addBox.duplicate} /> : null}
       {failure ? <Notice tone="error" text={failure} /> : null}
       <View style={{ gap: spacing.sm }}>
-        <View style={{ alignItems: "flex-start" }}>
-          <Button label={tr.legal.open} variant="ghost" size="sm" onPress={() => router.push("/privacy")} />
-        </View>
+        <QuietButton label={tr.legal.open} onPress={() => router.push("/privacy")} />
         <Button label={tr.addBox.save} icon={Save} loading={busy} disabled={busy} onPress={() => void save(false)} />
         <Button label={tr.addBox.saveAndNext} variant="secondary" disabled={busy} onPress={() => void save(true)} />
       </View>

@@ -16,7 +16,7 @@ import { giveHealthConsent, hasHealthConsent, readSettings } from "../data/setti
 import { PERSON_COLORS, type PACKAGE_DISPOSITIONS } from "../parts/schema";
 import { formatAmount, formatDay } from "../domain/boxes";
 import { tr } from "../i18n/tr";
-import { Body, Button, Card, ChoiceTile, SectionHeader } from "./components";
+import { AddPrompt, Body, Button, Card, ChoiceTile, SectionHeader } from "./components";
 import { appConfirm, appError, appPrompt } from "../kit/ui/dialog";
 import { radioGroupKeys } from "../kit/ui/keys";
 import { Chips } from "../kit/ui/tiles";
@@ -122,8 +122,8 @@ export function NamedChoices({
   /** Absent while boxes that differ are chosen together: no name is theirs. */
   chosen?: string | null;
   onChoose: (id: string | null) => void;
-  /** Writes the name typed; the screen chooses it, since what choosing writes is the screen's. */
-  onAdd: (name: string) => Promise<unknown>;
+  /** Writes the name typed; the screen chooses it, since what choosing writes is the screen's. Absent where no one cabinet would hold it. */
+  onAdd?: (name: string) => Promise<unknown>;
 }) {
   const person = table === "people";
   const heading = title ?? (person ? tr.addBox.whoseSection : tr.addBox.whereSection);
@@ -135,22 +135,34 @@ export function NamedChoices({
         maxLength: 80,
       })
     )?.trim();
-    if (!name) return;
+    if (!name || !onAdd) return;
     try {
       await onAdd(name);
     } catch {
       await appError(tr.errors.saveFailed);
     }
   };
+  const label = person ? tr.addBox.addPerson : tr.addBox.addLocation;
+  // One answer, already given, is no choice.
+  if (onAdd && named.length === 0 && chosen === null) {
+    return (
+      <>
+        <SectionHeader>{heading}</SectionHeader>
+        <AddPrompt text={tr.names.empty[table]} label={label} onPress={() => void add()} />
+      </>
+    );
+  }
   const options: readonly (Named | Person | { id: null; name: string })[] = [{ id: null, name: tr.cabinet.unassigned }, ...named];
   return (
     <>
       <SectionHeader>{heading}</SectionHeader>
       <Card>
         <Chips label={heading} options={options} chosen={chosen} onChoose={onChoose} />
-        <View style={{ alignItems: "flex-start" }}>
-          <Button label={person ? tr.addBox.addPerson : tr.addBox.addLocation} icon={person ? UserPlus : MapPinPlus} variant="secondary" size="sm" onPress={() => void add()} />
-        </View>
+        {onAdd ? (
+          <View style={{ alignItems: "flex-start" }}>
+            <Button label={label} icon={person ? UserPlus : MapPinPlus} variant="secondary" size="sm" onPress={() => void add()} />
+          </View>
+        ) : null}
       </Card>
     </>
   );

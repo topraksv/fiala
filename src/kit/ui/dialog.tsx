@@ -223,7 +223,7 @@ const WEB = Platform.OS === "web";
  * How far the sheet over the page has come up, 0 closed and 1 open, moving with the finger that pulls it. A sheet
  * over a sheet does not move it.
  */
-export const sheetProgress = new Animated.Value(0);
+const sheetProgress = new Animated.Value(0);
 
 const FILL = { flex: 1 } as const;
 const SET_BACK = { transform: [{ scale: sheetProgress.interpolate({ inputRange: [0, 1], outputRange: [1, 1 - sheetDrag.recede] }) }] };

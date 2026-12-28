@@ -16,7 +16,7 @@ import { RowMotion } from "../kit/ui/layout-motion";
 import { Press } from "../kit/ui/press";
 import type { RowAction } from "../kit/ui/rows";
 import { RowSwipe } from "../kit/ui/row-swipe";
-import { chip, controlSize, iconSize, iconStroke, offset, radius, spacing, type, useTheme, weight } from "./theme";
+import { chip, controlSize, density, iconSize, iconStroke, offset, pillButton, radius, spacing, type, useTheme, weight } from "./theme";
 
 export * from "../kit/ui/components";
 
@@ -52,6 +52,20 @@ export function ChipRow({ children, ...props }: ViewProps & { children: ReactNod
   );
 }
 
+/** What a screen is for, under its title; its words start where a section's name does. */
+export function Intro({ children }: { children: string }) {
+  return <Body muted style={[type.small, { marginBottom: spacing.md, paddingHorizontal: density.list.cardPadding }]}>{children}</Body>;
+}
+
+/** A quiet act standing on the ground: its words, not its unseen pill, start where a section's name does. */
+export function QuietButton({ gap, ...button }: { gap?: number } & Omit<ComponentProps<typeof Button>, "variant" | "size">) {
+  return (
+    <View style={{ alignItems: "flex-start", marginLeft: density.list.cardPadding - pillButton.padX, marginBottom: gap }}>
+      <Button {...button} variant="ghost" size="sm" />
+    </View>
+  );
+}
+
 /** A form's fields that belong together, on one pane: bare on the ground their edges and labels would not read. */
 export function FieldCard({ children }: { children: ReactNode }) {
   return (
@@ -65,12 +79,16 @@ export function FieldCard({ children }: { children: ReactNode }) {
  * A record of a list that one act takes off it: a rightward swipe, and the same act on its button. Without `finish`,
  * for whoever only reads it, neither is there. Its parent spaces the cards, so the ones left glide into the gap.
  */
-export function FinishCard({ finish, ...row }: Omit<ComponentProps<typeof ListRow>, "right"> & { finish?: Omit<RowAction, "tone"> }) {
+export function FinishCard({ finish, ...row }: Omit<ComponentProps<typeof ListRow>, "right"> & { finish?: Omit<RowAction, "tone"> & { /** Words beside the button's mark: the button then stands under the row's lines, which keep the width. */ text?: string } }) {
   return (
     <RowMotion>
       <RowSwipe right={finish ? { ...finish, tone: "secondary" } : undefined}>
         <Card rows style={{ marginBottom: 0 }}>
-          <ListRow {...row} right={finish ? <IconButton icon={finish.icon} label={finish.label} tone="primary" onPress={finish.run} /> : undefined} />
+          {finish?.text ? (
+            <ListRow {...row} footer={<View style={{ alignItems: "flex-start", marginTop: spacing.xs }}><IconButton icon={finish.icon} label={finish.label} text={finish.text} tone="primary" onPress={finish.run} /></View>} />
+          ) : (
+            <ListRow {...row} right={finish ? <IconButton icon={finish.icon} label={finish.label} tone="primary" onPress={finish.run} /> : undefined} />
+          )}
         </Card>
       </RowSwipe>
     </RowMotion>

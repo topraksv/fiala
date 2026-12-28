@@ -27,7 +27,7 @@ import { formatAmount, formatDay, localDay, parseAmount } from "../domain/boxes"
 import { EVERY_DAY, isTime, TIMES_MAX, timesOf } from "../domain/doses";
 import { tr } from "../i18n/tr";
 import { readDoseRinging, ringsHere, saveDoseRinging } from "../services/reminder-preferences";
-import { AddPrompt, Button, Card, FieldCard, IconButton, ListRow, Missing, Notice, Screen, SectionHeader, TextField, ToggleRow } from "../ui/components";
+import { AddPrompt, Button, Card, FieldCard, IconButton, ListRow, Missing, Notice, QuietButton, Screen, SectionHeader, TextField, ToggleRow } from "../ui/components";
 import { appError } from "../kit/ui/dialog";
 import { confirmDiscard, useDirtyExitGuard } from "../kit/ui/dirty-exit";
 import { daysOf, doseAmount, WeekChips } from "../ui/doses";
@@ -374,9 +374,7 @@ function PlanForm({ title, plan, products, productId: given, packageId: givenBox
 
       {failure ? <Notice tone="error" text={failure} /> : null}
       <View style={{ gap: spacing.sm }}>
-        <View style={{ alignItems: "flex-start" }}>
-          <Button label={tr.legal.open} variant="ghost" size="sm" onPress={() => router.push("/privacy")} />
-        </View>
+        <QuietButton label={tr.legal.open} onPress={() => router.push("/privacy")} />
         <Button label={tr.doses.save} icon={Save} loading={busy} disabled={busy} onPress={() => void save()} />
         {plan ? <PausePlan plan={plan} /> : null}
       </View>

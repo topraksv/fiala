@@ -19,6 +19,7 @@ import { parseDays, SOON_DAYS, WARN_DAYS_MAX } from "../../domain/boxes";
 import { tr } from "../../i18n/tr";
 import { Card, ChoiceTile, IconButton, ListRow, Missing, Screen, SectionHeader } from "../../ui/components";
 import { appError, appPrompt } from "../../kit/ui/dialog";
+import { Carried } from "../../kit/ui/shared-layer";
 import { radioGroupKeys } from "../../kit/ui/keys";
 import { askHealthConsent, PersonMark, ViewOnly } from "../../ui/named-choices";
 import { navigateBack } from "../../kit/ui/navigation";
@@ -101,7 +102,7 @@ export default function PersonScreen() {
     >
       <ViewOnly cabinetId={person.cabinetId} />
       <Card rows>
-        <ListRow leading={<PersonMark person={person} size={personMark.large} />} title={person.name} subtitle={tr.common.joined(tr.person.kinds[person.kind], tr.person.boxes(boxes))} />
+        <ListRow leading={<Carried id={person.id} lands><PersonMark person={person} size={personMark.large} /></Carried>} title={person.name} subtitle={tr.common.joined(tr.person.kinds[person.kind], tr.person.boxes(boxes))} />
       </Card>
 
       <Card rows>

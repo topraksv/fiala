@@ -29,6 +29,7 @@ import { Launch, useMarkDrawn } from "../kit/ui/launch";
 import { DEFAULT_PALETTE_ID, isThemePreference, PALETTES, resolvePaletteId, ThemeContext, useTheme } from "../ui/theme";
 import { subscribeAppearance, ThemeDissolve, type Appearance } from "../kit/ui/theme-transition";
 import { ErrorBoundary } from "../kit/ui/error-boundary";
+import { SharedLayer } from "../kit/ui/shared-layer";
 import { FrozenGate, OperationWait } from "../kit/ui/operation-wait";
 import { LockScreen, RootFrame, SIGNED_IN_ROUTES, SignedInHosts, useDeviceLock, useNavigationAcrossLock, useSharedIds } from "../parts/root-parts";
 import { clearUndo, UndoSnackbar } from "../kit/ui/undo";
@@ -151,6 +152,7 @@ export default function RootLayout() {
                 )}
                 <StatusBar style={scheme === "dark" ? "light" : "dark"} />
                 <UndoSnackbar />
+                <SharedLayer />
                 <OverlaySlot />
                 <ThemeDissolve />
               </View>

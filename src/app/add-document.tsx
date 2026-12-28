@@ -26,7 +26,7 @@ import { tr } from "../i18n/tr";
 import { UserFacingError } from "../kit/domain/user-error";
 import { readPickedBytes } from "../kit/services/picked-file";
 import { base64Of } from "../kit/sync/photos";
-import { Body, Button, Card, FieldCard, IconButton, ListRow, Notice, Screen, SectionHeader, TextField } from "../ui/components";
+import { Body, Button, Card, FieldCard, IconButton, ListRow, Notice, QuietButton, Screen, SectionHeader, TextField } from "../ui/components";
 import { KINDS } from "../ui/documents";
 import { DateField } from "../kit/ui/date-field";
 import { appConfirm, appError } from "../kit/ui/dialog";
@@ -205,9 +205,7 @@ export default function AddDocumentScreen() {
 
       {failure ? <Notice tone="error" text={failure} /> : null}
       <View style={{ gap: spacing.sm }}>
-        <View style={{ alignItems: "flex-start" }}>
-          <Button label={tr.legal.open} variant="ghost" size="sm" onPress={() => router.push("/privacy")} />
-        </View>
+        <QuietButton label={tr.legal.open} onPress={() => router.push("/privacy")} />
         <Button label={tr.documents.save} icon={Save} loading={busy} disabled={busy} onPress={() => void save()} />
       </View>
     </Screen>

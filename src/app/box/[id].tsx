@@ -207,7 +207,8 @@ export default function BoxScreen() {
 
       <SectionHeader>{tr.box.detailsSection}</SectionHeader>
       <Card rows>
-        {details.map(([label, value, onPress]) => (
+        {/* A serial and a lot are given only as a box is added: without one there is nothing to read here, nor to fill. */}
+        {details.filter(([, value, onPress]) => onPress || value !== tr.box.unknown).map(([label, value, onPress]) => (
           <ListRow key={label} title={label} subtitle={value} chevron={editable && onPress != null} onPress={editable ? onPress : undefined} />
         ))}
       </Card>
@@ -254,7 +255,7 @@ function Summary({ product, box, subtitle }: { product: CabinetProduct; box: Cab
         </View>
       ) : null}
       <Card rows>
-        <ListRow icon={Pill} title={product.name} subtitle={product.activeSubstance ?? undefined} chevron onPress={() => router.push({ pathname: "/product/[id]", params: { id: product.id } })} />
+        <ListRow icon={Pill} title={product.name} subtitle={product.activeSubstance ?? tr.box.productRow} chevron onPress={() => router.push({ pathname: "/product/[id]", params: { id: product.id } })} />
       </Card>
     </>
   );
@@ -410,7 +411,9 @@ function Leave({ onLeave }: { onLeave: (disposition: (typeof PACKAGE_DISPOSITION
       <SectionHeader description={tr.box.leaveHint}>{tr.box.leaveSection}</SectionHeader>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
         {(["archived", "lost", "disposed"] as const).map((each) => (
-          <Button key={each} label={tr.box.leave[each]} variant="secondary" size="sm" onPress={() => onLeave(each)} />
+          <View key={each} style={{ flexGrow: 1 }}>
+            <Button label={tr.box.leave[each]} variant="secondary" size="sm" onPress={() => onLeave(each)} />
+          </View>
         ))}
       </View>
     </>

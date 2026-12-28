@@ -6,7 +6,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Animated, Easing, Platform, StyleSheet, Text, View } from "react-native";
-import { controlSize, holdButton, iconSize, iconStroke, motion, pillButton, spacing, type, useTheme } from "../../ui/theme";
+import { alpha, controlSize, holdButton, iconSize, iconStroke, motion, pillButton, spacing, type, useTheme } from "../../ui/theme";
 import { appConfirm } from "./dialog";
 import { lightTap, successNotice } from "./haptics";
 import { alphaHex, interactionSurface } from "./interaction";
@@ -111,7 +111,8 @@ export function HoldButton({ label, name = label, icon: Icon = Trash2, onDone, h
       onDone();
     });
   };
-  const color = disabled ? palette.textSecondary : palette.text;
+  // Red words read on the tint alone: under the fill they fall to 3.23:1, so what is held is read in the text's own ink.
+  const color = disabled ? palette.textSecondary : left != null ? palette.text : palette.errorText;
   return (
     <View>
       <Press
@@ -141,7 +142,7 @@ export function HoldButton({ label, name = label, icon: Icon = Trash2, onDone, h
         // Without it VoiceOver plays an activation as a touch, which would start a hold and end it at once.
         onAccessibilityTap={disabled ? undefined : ask}
         style={(state) => ({
-          ...interactionSurface(palette, state, { base: palette.surfaceAlt, enabled: !disabled }),
+          ...interactionSurface(palette, state, { base: palette.error + alpha.noticeTint, enabled: !disabled }),
           minHeight: controlSize.minimumTarget,
           paddingVertical: spacing.md,
           paddingHorizontal: pillButton.padX,

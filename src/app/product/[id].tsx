@@ -26,7 +26,7 @@ import { formatAmount, formatDay, localDay, printedGtin } from "../../domain/box
 import type { NewPhoto } from "../../kit/data/photos";
 import { tr } from "../../i18n/tr";
 import { catalogueByGtin } from "../../services/guide";
-import { Button, Card, Divider, IconButton, ListRow, Missing, Screen, SectionHeader, StatusPill, ToggleRow } from "../../ui/components";
+import { Button, Card, Divider, IconButton, ListRow, Missing, QuietButton, Screen, SectionHeader, StatusPill, ToggleRow } from "../../ui/components";
 import { appError, appPrompt } from "../../kit/ui/dialog";
 import { LinkedDocuments } from "../../ui/documents";
 import { ProductPlans } from "../../ui/doses";
@@ -149,7 +149,7 @@ export default function ProductScreen() {
                 </Card>
               ) : null}
               <View ref={newTag} collapsable={false} style={{ alignSelf: "flex-start", marginBottom: spacing.lg }}>
-                <Button label={tr.names.add.tags} icon={TagPlus} variant="ghost" size="sm" onPress={() => void addTag()} />
+                <QuietButton label={tr.names.add.tags} icon={TagPlus} onPress={() => void addTag()} />
               </View>
             </>
           ) : (

@@ -19,7 +19,7 @@ import { useDocuments, useHouseholds, usePeople } from "../data/hooks";
 import { formatDay } from "../domain/boxes";
 import { tr } from "../i18n/tr";
 import { undoRows } from "../kit/db/mutations";
-import { AddPrompt, Body, Button, Card, ChoiceTile, ListRow, SectionHeader } from "./components";
+import { AddPrompt, Body, Card, ChoiceTile, ListRow, QuietButton, SectionHeader } from "./components";
 import { appError } from "../kit/ui/dialog";
 import { radioGroupKeys } from "../kit/ui/keys";
 import { RowMotion } from "../kit/ui/layout-motion";
@@ -92,9 +92,7 @@ export function LinkedDocuments({ target, editable }: { target: { package: strin
         <>
           <DocumentRows documents={linked} />
           {editable ? (
-            <View style={{ alignItems: "flex-start", marginBottom: spacing.lg }}>
-              <Button label={tr.documents.add} icon={Plus} variant="ghost" size="sm" onPress={add} />
-            </View>
+            <QuietButton gap={spacing.lg} label={tr.documents.add} icon={Plus} onPress={add} />
           ) : null}
         </>
       )}

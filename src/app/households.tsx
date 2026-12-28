@@ -15,11 +15,11 @@ import { openHousehold } from "../data/cabinet";
 import { useHouseholds } from "../data/hooks";
 import { chooseHousehold } from "../data/settings";
 import { tr } from "../i18n/tr";
-import { Body, Button, Card, IconButton, ListRow, Screen } from "../ui/components";
+import { Button, Card, IconButton, Intro, ListRow, Screen } from "../ui/components";
 import { appError } from "../kit/ui/dialog";
 import { MorphPrompt } from "../kit/ui/morph";
 import { PersonMark } from "../ui/named-choices";
-import { spacing, type } from "../ui/theme";
+import { spacing } from "../ui/theme";
 
 export default function HouseholdsScreen() {
   const router = useRouter();
@@ -46,8 +46,8 @@ export default function HouseholdsScreen() {
   };
 
   return (
-    <Screen back="/cabinet" title={tr.households.title}>
-      <Body muted style={[type.small, { marginBottom: spacing.md }]}>{tr.households.hint}</Body>
+    <Screen back="/cabinet" title={households.status === "ready" && households.data.length === 0 ? tr.households.row : tr.households.title}>
+      <Intro>{tr.households.hint}</Intro>
       {households.data.length > 0 ? (
         <Card rows>
           {households.data.map((household) => (

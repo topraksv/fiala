@@ -15,10 +15,10 @@ import { useHouseholds, useShownCabinet } from "../data/hooks";
 import { SOON_DAYS, expiryState, formatDay, isEmpty, localDay } from "../domain/boxes";
 import { undoRows } from "../kit/db/mutations";
 import { tr } from "../i18n/tr";
-import { Body, Button, Card, EmptyState, FinishCard, ListRow, ReadFailed, Screen, SectionHeader } from "../ui/components";
+import { Body, Button, Card, EmptyState, FinishCard, Intro, ListRow, ReadFailed, Screen, SectionHeader } from "../ui/components";
 import { appError } from "../kit/ui/dialog";
 import { openLink } from "../ui/guide";
-import { density, spacing, type, useTheme } from "../ui/theme";
+import { density, spacing, type, useTheme, weight } from "../ui/theme";
 import { showUndo } from "../kit/ui/undo";
 
 type Held = { product: CabinetProduct; box: CabinetBox };
@@ -26,14 +26,22 @@ type Held = { product: CabinetProduct; box: CabinetBox };
 /** The ministry's own page on medicine waste: where it goes, and why not the sink. */
 const WASTE_GUIDE = "https://sifiratik.gov.tr/sifir-atik/atik-ayirma-kilavuzu/ilac";
 
+/** The ladder's 15-point step, which only the button's role names. */
+const step = { ...type.button, fontWeight: weight.regular, fontVariant: ["tabular-nums"] as "tabular-nums"[] };
+
 function HowToDispose() {
   return (
     <>
       <SectionHeader>{tr.toDispose.howTitle}</SectionHeader>
       <Card rows>
-        {tr.toDispose.how.map((line) => (
-          <ListRow key={line} title={line} />
-        ))}
+        <View style={{ paddingVertical: spacing.md, gap: spacing.sm }}>
+          {tr.toDispose.how.map((line, at) => (
+            <View key={line} style={{ flexDirection: "row", gap: spacing.sm }}>
+              <Body muted style={step}>{`${at + 1}.`}</Body>
+              <Body style={[step, { flex: 1 }]}>{line}</Body>
+            </View>
+          ))}
+        </View>
         <ListRow icon={ExternalLink} title={tr.toDispose.guide} subtitle={tr.toDispose.guideSource} onPress={() => void openLink(WASTE_GUIDE)} />
       </Card>
     </>
@@ -77,7 +85,7 @@ export default function ToDispose() {
         <EmptyState icon={PackageCheck} title={tr.toDispose.emptyTitle} hint={tr.toDispose.emptyHint} />
       ) : (
         <>
-          <Body muted style={[type.small, { marginBottom: spacing.md }]}>{tr.toDispose.hint}</Body>
+          <Intro>{tr.toDispose.hint}</Intro>
           <View style={{ gap: density.list.rowGap, marginBottom: spacing.md }}>
             {expired.map((held) => (
               <FinishCard
@@ -86,11 +94,11 @@ export default function ToDispose() {
                 iconColor={palette.error}
                 title={nameOf(held)}
                 subtitle={tr.cabinet.expires(formatDay(held.box.expiresOn!))}
-                finish={theirs.includes(held) ? { icon: PackageCheck, label: tr.toDispose.done(nameOf(held)), run: () => void dispose([held]) } : undefined}
+                finish={theirs.includes(held) ? { icon: PackageCheck, label: tr.toDispose.done(nameOf(held)), text: tr.toDispose.doneShort, run: () => void dispose([held]) } : undefined}
               />
             ))}
           </View>
-          {theirs.length > 0 ? <Button label={tr.toDispose.all} variant="secondary" onPress={() => void dispose(theirs)} /> : null}
+          {theirs.length > 0 ? <Button label={tr.toDispose.all} onPress={() => void dispose(theirs)} /> : null}
         </>
       )}
       {cabinet.status === "loading" ? null : <HowToDispose />}

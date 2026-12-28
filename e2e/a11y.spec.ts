@@ -101,7 +101,7 @@ test("every screen has no WCAG A/AA violation, no sideways scroll and no control
 
   // An address that repeats `ids` hands Boxes a list: both are read, and the screen does not crash.
   await page.goto("/fiala/boxes?ids=1&ids=2");
-  await expect(page.getByRole("heading", { name: "2 kutu", exact: true })).toBeVisible();
+  await expect(page.getByText(/^2\u00a0kutu seçtin/)).toBeVisible();
 
   // The detectors are live before the sweep is trusted: an unnamed button and a control off the edge.
   await page.evaluate(() => {

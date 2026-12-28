@@ -19,13 +19,14 @@ import { addNamed, renameNamed, type NamedTable } from "../../data/cabinet";
 import { useHouseholds, useLocations, usePeople, useTags } from "../../data/hooks";
 import { deleteRows, undoRows } from "../../kit/db/mutations";
 import { tr } from "../../i18n/tr";
-import { Body, Card, IconButton, ListRow, Screen, SectionHeader } from "../../ui/components";
+import { Body, Card, EmptyState, IconButton, Intro, ListRow, Screen, SectionHeader } from "../../ui/components";
 import { appError, appPrompt } from "../../kit/ui/dialog";
 import { PersonMark } from "../../ui/named-choices";
 import { RowMotion } from "../../kit/ui/layout-motion";
 import { MorphPrompt } from "../../kit/ui/morph";
 import { bornHere } from "../../kit/ui/row-birth";
-import { motion, spacing, type } from "../../ui/theme";
+import { carry, Carried } from "../../kit/ui/shared-layer";
+import { motion } from "../../ui/theme";
 import { showUndo } from "../../kit/ui/undo";
 
 const TABLES: readonly NamedTable[] = ["people", "locations", "tags"];
@@ -47,19 +48,19 @@ export default function NamesScreen() {
   const cabinets = [...(open ? [{ id: open.id, name: open.name }] : []), ...(me ? [{ id: me, name: tr.households.private }] : [])];
   return (
     <Screen back="/cabinet" title={tr.names.title[table]}>
-      <Body muted style={[type.small, { marginBottom: spacing.md }]}>{tr.names.hint[table]}</Body>
+      {open ? <Intro>{tr.names.hint[table]}</Intro> : null}
       {cabinets.map((cabinet) => (
         <View key={cabinet.id}>
           {open ? <SectionHeader>{cabinet.name}</SectionHeader> : null}
-          <Names table={table} cabinetId={cabinet.id} />
+          <Names table={table} cabinetId={cabinet.id} alone={!open} />
         </View>
       ))}
     </Screen>
   );
 }
 
-/** One cabinet's names, and for whoever may change them one more. */
-function Names({ table, cabinetId }: { table: NamedTable; cabinetId: string }) {
+/** One cabinet's names, and for whoever may change them one more. `alone`, they are the whole screen, and none is its empty state. */
+function Names({ table, cabinetId, alone }: { table: NamedTable; cabinetId: string; alone: boolean }) {
   const router = useRouter();
   const adder = useRef<ViewInstance>(null);
   const editable = useHouseholds().writes(cabinetId);
@@ -95,11 +96,14 @@ function Names({ table, cabinetId }: { table: NamedTable; cabinetId: string }) {
       ? people.map((person) => (
           <RowMotion key={person.id} bornFrom={adder}>
             <ListRow
-              leading={<PersonMark person={person} />}
+              leading={<Carried id={person.id}><PersonMark person={person} /></Carried>}
               title={person.name}
               subtitle={person.kind === "pet" ? tr.person.kinds.pet : undefined}
               chevron
-              onPress={() => router.push({ pathname: "/person/[id]", params: { id: person.id } })}
+              onPress={() => {
+                carry(person.id);
+                router.push({ pathname: "/person/[id]", params: { id: person.id } });
+              }}
             />
           </RowMotion>
         ))
@@ -114,9 +118,18 @@ function Names({ table, cabinetId }: { table: NamedTable; cabinetId: string }) {
         ));
   return (
     <>
-      {rows.length === 0 ? <Body muted style={{ marginBottom: spacing.md }}>{tr.names.empty[table]}</Body> : <Card rows>{rows}</Card>}
+      {alone && rows.length > 0 ? <Intro>{tr.names.hint[table]}</Intro> : null}
+      {rows.length > 0 ? (
+        <Card rows>{rows}</Card>
+      ) : alone ? (
+        <EmptyState icon={ICONS[table]} title={tr.names.emptyTitle[table]} hint={tr.names.hint[table]} />
+      ) : (
+        <Card>
+          <Body muted>{tr.names.empty[table]}</Body>
+        </Card>
+      )}
       {editable ? (
-        <View ref={adder} collapsable={false} style={{ alignSelf: "flex-start" }}>
+        <View ref={adder} collapsable={false} style={{ alignSelf: alone && rows.length === 0 ? "center" : "flex-start" }}>
           <MorphPrompt
             labelled
             icon={ICONS[table]}

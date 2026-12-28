@@ -6,7 +6,7 @@
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { Animated, Easing, Platform, type PressableStateCallbackType, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import { useReducedMotion, useSpringTo } from "./motion";
-import { alpha, borderWidth, buttonWork, checkMark, chip, circle, controlSize, disabledPrimary, field as fieldSize, iconSize, iconStroke, maxFontScale, motion, offset, type Palette, pillButton, progressBar, radius, shine, spacing, themeShadow, toggleSize, type, useTheme, weight } from "../../ui/theme";
+import { alpha, appearanceTile, borderWidth, buttonWork, checkMark, chip, circle, controlSize, disabledPrimary, field as fieldSize, iconSize, iconStroke, maxFontScale, motion, offset, optionTile, type Palette, pillButton, progressBar, radius, shine, spacing, themeShadow, toggleSize, type, useTheme, weight } from "../../ui/theme";
 import Check from "lucide-react-native/icons/check";
 import { tr } from "../../i18n/tr";
 import { budgetLevel, springOver } from "./control-rules";
@@ -128,7 +128,7 @@ export function Toggle({ value, onValueChange, label, disabled = false }: { valu
  * share has reached; on its way up past a level it is felt once and tells `onCross`, whose caller says it aloud.
  */
 export function ProgressBar({ value, color, tall = false, budget = false, onCross }: { value: number; color?: string; tall?: boolean; budget?: boolean; onCross?: (level: "warn" | "over") => void }) {
-  const { palette, scheme } = useTheme();
+  const { palette } = useTheme();
   const [width, setWidth] = useState(0);
   // Past the end the fill would slide off the track's left side.
   const share = Math.min(1, value);
@@ -145,7 +145,7 @@ export function ProgressBar({ value, color, tall = false, budget = false, onCros
     onCross?.(level);
   }, [level, onCross]);
   const height = budget ? progressBar.budget : tall ? progressBar.tall : progressBar.height;
-  const fill = level === "over" ? palette.error : level === "warn" ? palette.warning : (color ?? (budget ? palette.primary : scheme === "light" ? palette.secondaryStrong : palette.secondary));
+  const fill = level === "over" ? palette.error : level === "warn" ? palette.warning : (color ?? palette.primary);
   return (
     <View
       accessible={false}
@@ -188,10 +188,39 @@ export function radioChoice({ label, hint, selected, disabled = false, onPress }
   } as const;
 }
 
+/** The disc in the corner of a tile that holds a picture. Without `ink` it is the bare dot a palette's tile shows before it is chosen. */
+export function CornerDisc({ fill, ink }: { fill: string; ink?: string }) {
+  return (
+    <View
+      style={{
+        position: "absolute",
+        right: spacing.sm,
+        top: spacing.sm,
+        width: appearanceTile.dot,
+        height: appearanceTile.dot,
+        borderRadius: circle(appearanceTile.dot),
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: fill,
+      }}
+    >
+      {ink ? <Check accessible={false} size={appearanceTile.checkIcon} color={ink} strokeWidth={appearanceTile.checkStroke} /> : null}
+    </View>
+  );
+}
+
+/** Where a chosen tile's tick goes (`optionTile`). A row keeps its room before it is chosen, so the words never re-wrap. */
+function TileTick({ row, pictured, selected, disabled, palette }: { row: boolean; pictured: boolean; selected: boolean; disabled: boolean; palette: Palette }) {
+  if (row) return <Check accessible={false} size={optionTile.tick} color={!selected ? "transparent" : disabled ? palette.textSecondary : palette.primary} strokeWidth={iconStroke.mark} />;
+  if (!selected || !pictured) return null;
+  return disabled ? <CornerDisc fill={palette.surfaceStrong} ink={palette.textSecondary} /> : <CornerDisc fill={palette[checkMark.fill]} ink={palette[checkMark.ink]} />;
+}
+
 /**
  * One tile, one answer. The shell will not let a caller change the box when
- * it is chosen — a thickening ring or a bolder label re-wraps the row — so
- * colour, fill and the accessible state carry the choice. Pressed again, a
+ * it is chosen — a bolder label or a ring that took room would re-wrap the row —
+ * so the accent's ring, its tint and the accessible state carry the choice, and a tick
+ * where it covers nothing (`optionTile`). Pressed again, a
  * chosen tile does nothing: no touch, and no write for its caller to make.
  */
 export function ChoiceTile({
@@ -228,6 +257,8 @@ export function ChoiceTile({
   const { palette } = useTheme();
   const p = surface ?? palette;
   const row = layout === "row";
+  const chosen = selected && !disabled;
+  const edge = chosen ? borderWidth.selected : borderWidth.outline;
   return (
     <Press
       {...radioChoice({ label: accessibilityLabel ?? label, hint: accessibilityHint, selected, disabled, onPress })}
@@ -236,17 +267,18 @@ export function ChoiceTile({
         flexBasis: basis ?? 0,
         minWidth: 0,
         minHeight,
-        padding: spacing.sm,
+        // The edge comes out of the padding, so a tile keeps its box as it is chosen.
+        padding: spacing.sm + borderWidth.selected - edge,
         gap: row ? spacing.md : spacing.xs,
         flexDirection: row ? "row" : "column",
         alignItems: "center",
         justifyContent: "center",
         borderRadius: radius.md,
-        borderWidth: borderWidth.selected,
-        borderColor: selected && !disabled ? p.primary : p.controlBorder,
+        borderWidth: edge,
+        borderColor: chosen ? p.primary : p.controlBorder,
         // Disabled is said in colour, never by fading: a refused control still explains itself.
         ...interactionSurface(p, state, {
-          base: disabled ? p.surfaceAlt : selected ? p.primary + alpha.selectedTint : p.surface,
+          base: chosen ? p.primary + alpha.selectedTint : p.surfaceAlt,
           enabled: !disabled,
         }),
       })}
@@ -257,7 +289,7 @@ export function ChoiceTile({
           style={[
             description ? type.body : type.small,
             {
-              color: selected ? p.textStrong : p.text,
+              color: disabled ? p.textSecondary : selected ? p.textStrong : p.text,
               fontWeight: weight.semibold,
               textAlign: row ? "left" : "center",
               flexShrink: 1,
@@ -272,6 +304,7 @@ export function ChoiceTile({
           </Text>
         ) : null}
       </View>
+      <TileTick row={row} pictured={children != null} selected={selected} disabled={disabled} palette={p} />
     </Press>
   );
 }

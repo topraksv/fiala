@@ -34,7 +34,7 @@ const timed = (value: Animated.Value, toValue: number, duration: number, delay =
  * `title` heads the panel and names it to a screen reader, beside the button that closes it.
  * `field` says the panel opens into a field that takes the focus itself, which the heading would otherwise take from it.
  */
-export function Morph({ open, onClose, from, title, field, children }: { open: boolean; onClose: () => void; from: ReactNode; title: string; field?: boolean; children: ReactNode }) {
+function Morph({ open, onClose, from, title, field, children }: { open: boolean; onClose: () => void; from: ReactNode; title: string; field?: boolean; children: ReactNode }) {
   const source = useRef<ViewInstance>(null);
   const [box, setBox] = useState<Box | null>(null);
   const [away] = useState(() => new Animated.Value(0));

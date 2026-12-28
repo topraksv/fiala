@@ -10,11 +10,10 @@ import { addNamed, boxesIn, editBoxes } from "../data/cabinet";
 import { useCabinet, useLocations, usePeople } from "../data/hooks";
 import { undoRows } from "../kit/db/mutations";
 import { tr } from "../i18n/tr";
-import { Body, Screen } from "../ui/components";
+import { Intro, Screen } from "../ui/components";
 import { appError } from "../kit/ui/dialog";
 import { askHealthConsent, NamedChoices } from "../ui/named-choices";
 import { navigateBack } from "../kit/ui/navigation";
-import { spacing, type } from "../ui/theme";
 import { showUndo } from "../kit/ui/undo";
 
 type Patch = { personId: string | null } | { locationId: string | null };
@@ -48,23 +47,22 @@ export default function BoxesScreen() {
     }
   };
 
-  const addAndChoose = async (table: "people" | "locations", name: string) => {
-    if (!cabinetId) return;
+  const addAndChoose = async (table: "people" | "locations", cabinetId: string, name: string) => {
     const id = await addNamed(table, cabinetId, name);
     await change(table === "people" ? { personId: id } : { locationId: id });
   };
 
   return (
-    <Screen back="/cabinet" title={tr.cabinet.boxes(ids.length)}>
-      <Body muted style={[type.small, { marginBottom: spacing.md }]}>{tr.selection.hint}</Body>
-      <NamedChoices table="people" title={tr.selection.whose} named={people.data.filter((person) => person.cabinetId === cabinetId)} chosen={shared("personId")} onChoose={(personId) => void change({ personId })} onAdd={(name) => addAndChoose("people", name)} />
+    <Screen back="/cabinet" title={tr.selection.edit}>
+      <Intro>{tr.selection.hint(ids.length)}</Intro>
+      <NamedChoices table="people" title={tr.selection.whose} named={people.data.filter((person) => person.cabinetId === cabinetId)} chosen={shared("personId")} onChoose={(personId) => void change({ personId })} onAdd={cabinetId ? (name) => addAndChoose("people", cabinetId, name) : undefined} />
       <NamedChoices
         table="locations"
         title={tr.selection.where}
         named={locations.data.filter((place) => place.cabinetId === cabinetId)}
         chosen={shared("locationId")}
         onChoose={(locationId) => void change({ locationId })}
-        onAdd={(name) => addAndChoose("locations", name)}
+        onAdd={cabinetId ? (name) => addAndChoose("locations", cabinetId, name) : undefined}
       />
     </Screen>
   );

@@ -1,8 +1,8 @@
 {
-  "src": 1246302,
-  "srcLines": 31061,
-  "tests": 717295,
-  "testsLines": 15526,
+  "src": 1260198,
+  "srcLines": 31397,
+  "tests": 720006,
+  "testsLines": 15579,
   "raised": [
     {
       "on": "2026-11-30",
@@ -553,6 +553,14 @@
       "tests": 717295,
       "testsLines": 15526,
       "reason": "The family's new design language from the kit: glass, the live ground, three palettes, and every screen rebuilt on the kit's parts"
+    },
+    {
+      "on": "2026-12-28",
+      "src": 1260198,
+      "srcLines": 31397,
+      "tests": 720006,
+      "testsLines": 15579,
+      "reason": "The redesign's layout review, the carried mark from a person's row to their page (UI.md 21), and the kit's knob ring, close word and done tick"
     }
   ]
 }

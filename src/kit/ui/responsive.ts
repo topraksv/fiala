@@ -12,13 +12,6 @@ export function shouldUseWideGutter(viewportWidth: number): boolean {
   return viewportWidth >= DESKTOP_WIDTH;
 }
 
-/** A narrow browser has no room for the blur to hide much, so the veil stays denser. */
-const COMPACT_NAV_MATERIAL_WIDTH = 600;
-
-export function shouldUseCompactNavigationMaterial(viewportWidth: number): boolean {
-  return viewportWidth < COMPACT_NAV_MATERIAL_WIDTH;
-}
-
 /**
  * Air a tab label keeps from its neighbours. 6 is the boundary
  * between "tight but separate" at 360px and "one run of text" at 320px.

@@ -24,7 +24,7 @@ import { springTo, useReducedMotion } from "./motion";
 import { headerCurve, pullState, type PullState, smallTitle } from "./page-scroll";
 
 /** The side padding `Screen` keeps, so a layout that measures its column subtracts the same. */
-export function screenGutter(viewportWidth: number): number {
+function screenGutter(viewportWidth: number): number {
   return shouldUseWideGutter(viewportWidth) ? spacing.xxl : spacing.lg;
 }
 

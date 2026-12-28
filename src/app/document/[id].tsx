@@ -32,7 +32,7 @@ import { tr } from "../../i18n/tr";
 import { openingTab, shareDocument, showPdf } from "../../services/document-file";
 import { fetchDocumentFile } from "../../sync/documents";
 import { bytesOf } from "../../kit/sync/photos";
-import { Body, Button, Card, IconButton, ListRow, Missing, Screen, SearchField, SectionHeader } from "../../ui/components";
+import { Body, Button, Card, IconButton, ListRow, Missing, QuietButton, Screen, SearchField, SectionHeader } from "../../ui/components";
 import { appConfirm, appError, appPrompt } from "../../kit/ui/dialog";
 import { archiveDocument, documentTitle, KINDS, LeafletSections, Tiles } from "../../ui/documents";
 import { askHealthConsent, NamedChoices, record, ViewOnly } from "../../ui/named-choices";
@@ -301,9 +301,7 @@ function Links({ document, editable }: { document: CabinetDocument; editable: bo
         </Card>
       )}
       {editable && !linking ? (
-        <View style={{ alignItems: "flex-start", marginBottom: spacing.lg }}>
-          <Button label={tr.documents.link} icon={Link} variant="ghost" size="sm" onPress={() => setLinking(true)} />
-        </View>
+        <QuietButton gap={spacing.lg} label={tr.documents.link} icon={Link} onPress={() => setLinking(true)} />
       ) : null}
       {editable && linking ? (
         <>

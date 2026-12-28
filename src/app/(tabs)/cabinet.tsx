@@ -133,6 +133,13 @@ export default function Cabinet() {
     );
   };
 
+  // The day of a box still good is said once: on the box, and in the short list, which draws none, in the product's line.
+  const soonest = ({ boxes }: CabinetProduct) => (boxes[0]?.expiresOn ? tr.cabinet.expires(formatDay(boxes[0].expiresOn)) : undefined);
+  const worst = (product: CabinetProduct) => {
+    const pill = productPill(product.boxes, today);
+    return pill?.tone === "ok" && (!compact || pill.label === soonest(product)) ? null : pill;
+  };
+
   // A name deleted since it was chosen filters nothing.
   const person = people.some((each) => each.id === whose) ? whose : null;
   const place = locations.some((each) => each.id === where) ? where : null;
@@ -257,14 +264,13 @@ export default function Cabinet() {
                 <ListRow
                   icon={Pill}
                   iconColor={warning(product.boxes)}
-                  pill={productPill(product.boxes, today)}
+                  pill={worst(product)}
                   title={tr.common.joined(product.name, product.strength ?? undefined)}
                   subtitle={tr.common.joined(
                     // Whose cabinet, once there are two to tell apart.
                     open ? (product.cabinetId === open.id ? open.name : tr.households.private) : undefined,
                     tr.cabinet.boxes(product.boxes.length),
-                    // The short list keeps a product's soonest day, which its first box carries; the pill says how near it is.
-                    compact && product.boxes[0]?.expiresOn ? tr.cabinet.expires(formatDay(product.boxes[0].expiresOn)) : undefined,
+                    compact ? soonest(product) : undefined,
                     ...new Set(product.boxes.map((box) => nameOf(people, box.personId))),
                     product.activeSubstance ?? undefined,
                   )}
@@ -275,6 +281,8 @@ export default function Cabinet() {
                   const choosable = writes(box.cabinetId);
                   // A swipe is one box's; while several are being chosen it is held still.
                   const swipes = choosable && !selection.active;
+                  // Of a single box, the product's pill has said how near its day is.
+                  const said = product.boxes.length === 1 && worst(product) != null;
                   return (
                     <RowMotion key={box.id}>
                       <RowSwipe
@@ -285,7 +293,7 @@ export default function Cabinet() {
                         <ListRow
                           icon={Package}
                           iconColor={warning([box])}
-                          title={box.expiresOn ? tr.common.joined(tr.cabinet.expires(formatDay(box.expiresOn)), tr.cabinet.expiryStates[expiryState(box.expiresOn, today, box.soonDays ?? SOON_DAYS)]) : tr.cabinet.noExpiry}
+                          title={box.expiresOn ? tr.common.joined(tr.cabinet.expires(formatDay(box.expiresOn)), said ? undefined : tr.cabinet.expiryStates[expiryState(box.expiresOn, today, box.soonDays ?? SOON_DAYS)]) : tr.cabinet.noExpiry}
                           subtitle={subtitle(box)}
                           footer={box.disposition ? undefined : <StockBar box={box} />}
                           chevron

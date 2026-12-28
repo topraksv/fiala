@@ -13,6 +13,7 @@ import {
   glass,
   ground,
   groundStrength,
+  holdButton,
   INTERACTION_ALPHA,
   PALETTES,
   menu,
@@ -269,7 +270,7 @@ describe.each(schemes)("%s", (_, p, scheme, folds) => {
       for (const [pair, read] of Object.entries(pairs)) expect(read, pair).toBeGreaterThanOrEqual(floor);
     };
 
-    it.each(["text", "textSecondary", "accentText", "successText", "errorText", "warningText"] as const)("%s reaches 4.5:1 on the pane", (role) => {
+    it.each(["text", "textSecondary", "textMuted", "accentText", "successText", "errorText", "warningText"] as const)("%s reaches 4.5:1 on the pane", (role) => {
       expect(worst("pane", p[role])).toBeGreaterThanOrEqual(TEXT);
     });
 
@@ -285,6 +286,21 @@ describe.each(schemes)("%s", (_, p, scheme, folds) => {
       const edge = (track: RGB, ring: RGB) => Math.max(contrast(knob, track), contrast(ring, track), contrast(ring, knob));
       const off = (place: "ground" | "pane") => Math.min(...under[place].map((at) => over(at, p.surfaceStrong)).map((track) => edge(track, over(track, p.controlBorder))));
       least({ "off on the ground": off("ground"), "off on a pane": off("pane"), on: edge(rgb(p.primary), rgb(p.onPrimary)) }, NON_TEXT);
+    });
+
+    // A segment's and a tab's knob is a paler glass on a pale track (1.14:1 where nothing shows through), so its ring
+    // is the edge.
+    it("shows the edge of a segment's and a tab's knob at 3:1", () => {
+      const at = scheme === "light" ? 0 : 1;
+      const edge = (place: "track" | "bar", white: number) =>
+        Math.min(
+          ...under[place].map((track) => {
+            const knob = mix(track, rgb(shine), white);
+            const ring = over(knob, p.controlBorder);
+            return Math.max(contrast(knob, track), contrast(ring, track), contrast(ring, knob));
+          }),
+        );
+      least({ segment: edge("track", segmented.knobAlpha[at]), tab: edge("bar", TAB_BAR.thumbAlpha[at]) }, NON_TEXT);
     });
 
     // Inactive controls are left out (SC 1.4.3), the disabled main button among them. So is the instant of a press,
@@ -306,7 +322,9 @@ describe.each(schemes)("%s", (_, p, scheme, folds) => {
       expect(worst(place, p.errorText, p.surfaceAlt, hover), "a delete's icon on a fill").toBeGreaterThanOrEqual(NON_TEXT);
     });
 
-    it("text straight on the ground, a consent's and a row's hover reach 4.5:1", () => {
+    it("text straight on the ground, a consent's and a row's hover, and a held delete reach 4.5:1", () => {
+      // The hold's fill over the button's own tint of the same red, as the one alpha the two make.
+      const held = Math.round(255 - (255 - Number.parseInt(alpha.noticeTint, 16)) * (1 - holdButton.fillAlpha)).toString(16);
       least(
         {
           "secondary on the ground": worst("ground", p.textSecondary),
@@ -316,6 +334,9 @@ describe.each(schemes)("%s", (_, p, scheme, folds) => {
           "consent, action": worst("pane", p.accentText, p.success + alpha.selectedTint, hover),
           "secondary on a hovered row": worst("pane", p.textSecondary, undefined, hover),
           "accent on a hovered ghost": worst("ground", p.accentText, undefined, hover),
+          "secondary on a hovered tile": worst("pane", p.textSecondary, p.surfaceAlt, hover),
+          "a delete to be held, hovered": worst("pane", p.errorText, p.error + alpha.noticeTint, hover),
+          "a delete while it is held": worst("pane", p.text, p.error + held),
         },
         TEXT,
       );
@@ -323,11 +344,12 @@ describe.each(schemes)("%s", (_, p, scheme, folds) => {
 
     // A state's pill stands on the solid surface under its tint, so neither the ground nor a row's hover moves it.
     it("a row says its state, its hover and the tilt's light without losing its words", () => {
-      const pill = (role: "error" | "warning") => contrast(rgb(p[`${role}Text`]), rgb(composite(p.surface, p[role], Number.parseInt(alpha.noticeTint, 16) / 255)));
+      const pill = (role: "error" | "success" | "warning") => contrast(rgb(p[`${role}Text`]), rgb(composite(p.surface, p[role], Number.parseInt(alpha.noticeTint, 16) / 255)));
       const wash = p.primary + Math.round(motion.hoverLift.tint * 255).toString(16).padStart(2, "0");
       least(
         {
           "error pill": pill("error"),
+          "success pill": pill("success"),
           "warning pill": pill("warning"),
           "secondary on the row's wash": worst("pane", p.textSecondary, wash),
           "accent on the row's wash": worst("pane", p.accentText, wash),

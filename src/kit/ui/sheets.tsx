@@ -19,14 +19,14 @@ export function ReadSheet({ visible, ...sheetProps }: { title: string; visible: 
   return visible ? <ReadPanel {...sheetProps} /> : null;
 }
 
-function ReadPanel({ title, onClose, detents, children }: { title: string; onClose: () => void; detents?: boolean; children: ReactNode }) {
+/** The way out of what is only read: the word, in the accent, at the end of the title's row. */
+export function CloseWord({ onPress }: { onPress: () => void }) {
   const { palette } = useTheme();
-  const titleRef = useModalAccessibility(true);
-  const close = (
+  return (
     <Press
       accessibilityRole="button"
       accessibilityLabel={tr.common.close}
-      onPress={onClose}
+      onPress={onPress}
       style={(state) => ({
         ...interactionSurface(palette, state),
         minHeight: controlSize.minimumTarget,
@@ -41,8 +41,12 @@ function ReadPanel({ title, onClose, detents, children }: { title: string; onClo
       <Text style={[type.heading, { color: palette.accentText }]}>{tr.common.close}</Text>
     </Press>
   );
+}
+
+function ReadPanel({ title, onClose, detents, children }: { title: string; onClose: () => void; detents?: boolean; children: ReactNode }) {
+  const titleRef = useModalAccessibility(true);
   return (
-    <DialogShell title={title} titleRef={titleRef} onDismiss={onClose} action={close} detents={detents}>
+    <DialogShell title={title} titleRef={titleRef} onDismiss={onClose} action={<CloseWord onPress={onClose} />} detents={detents}>
       {children}
     </DialogShell>
   );

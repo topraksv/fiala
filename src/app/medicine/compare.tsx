@@ -13,7 +13,7 @@ import { catalogueFields, formatDay } from "../../domain/boxes";
 import { tr } from "../../i18n/tr";
 import { catalogueEntry, type CatalogueEntry } from "../../services/guide";
 import { CatalogueSearch, EntryRow } from "../../ui/catalogue";
-import { Body, Button, Card, Missing, Screen } from "../../ui/components";
+import { Body, Button, Card, EmptyState, Missing, Screen } from "../../ui/components";
 import { useAnswer } from "../../ui/guide";
 import { spacing, type, useTheme } from "../../ui/theme";
 
@@ -43,7 +43,11 @@ export default function CompareScreen() {
   if (!first.data) {
     return (
       <Screen back="/guide" title={tr.compare.title}>
-        <Missing query={first} text={tr.medicine.notFound} />
+        {a ? (
+          <Missing query={first} text={tr.medicine.notFound} />
+        ) : (
+          <EmptyState icon={ArrowLeftRight} title={tr.compare.emptyTitle} hint={tr.compare.emptyHint} action={<Button label={tr.tabs.guide} onPress={() => router.replace("/guide")} />} />
+        )}
       </Screen>
     );
   }

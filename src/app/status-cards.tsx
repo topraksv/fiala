@@ -7,11 +7,10 @@
 import { useEffect, useState } from "react";
 
 import { tr } from "../i18n/tr";
-import { Body, Card, ListRow, Screen, Toggle } from "../ui/components";
+import { Card, Intro, ListRow, Screen, Toggle } from "../ui/components";
 import { appError } from "../kit/ui/dialog";
 import { DraggableList, ReorderGrip } from "../kit/ui/drag-list";
 import { layoutFrom, readCardLayout, saveCardLayout, type CardLayout, type StatusCard } from "../ui/status-cards";
-import { spacing, type } from "../ui/theme";
 
 /** Each card by the title it has on Durum. */
 const NAMES: Record<StatusCard, string> = {
@@ -43,7 +42,7 @@ export default function StatusCards() {
     void change({ ...layout, hidden: on ? layout.hidden.filter((each) => each !== card) : [...layout.hidden, card] }).catch(() => appError(tr.errors.saveFailed));
   return (
     <Screen back="/" title={tr.statusCards.title} scrollEnabled={!dragging}>
-      <Body muted style={[type.small, { marginBottom: spacing.md }]}>{tr.statusCards.hint}</Body>
+      <Intro>{tr.statusCards.hint}</Intro>
       <Card rows>
         <DraggableList
           items={layout.order}

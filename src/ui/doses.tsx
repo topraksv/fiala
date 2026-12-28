@@ -15,7 +15,7 @@ import { formatAmount, formatDay, localDay } from "../domain/boxes";
 import { EVERY_DAY, timesOf, type DoseStatus } from "../domain/doses";
 import { tr } from "../i18n/tr";
 import { undoRows } from "../kit/db/mutations";
-import { AddPrompt, Button, Card, chipPill, ListRow, radioChoice, rowsOf, SectionHeader, useTileColumns } from "./components";
+import { AddPrompt, Card, chipPill, ListRow, QuietButton, radioChoice, rowsOf, SectionHeader, useTileColumns } from "./components";
 import { askHealthConsent } from "./named-choices";
 import { appError } from "../kit/ui/dialog";
 import { FOCUS_BOX } from "../kit/ui/focus-ring";
@@ -126,9 +126,7 @@ export function ProductPlans({ productId, editable }: { productId: string; edita
         <>
           <PlanRows plans={plans} />
           {editable ? (
-            <View style={{ alignItems: "flex-start", marginBottom: spacing.lg }}>
-              <Button label={tr.doses.add} icon={Plus} variant="ghost" size="sm" onPress={add} />
-            </View>
+            <QuietButton gap={spacing.lg} label={tr.doses.add} icon={Plus} onPress={add} />
           ) : null}
         </>
       )}

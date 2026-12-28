@@ -118,7 +118,7 @@ export default function PharmaciesScreen() {
               setMode(next);
             }}
           />
-          <Body muted style={[type.small, { marginTop: spacing.xs, marginBottom: spacing.md }]}>{tr.pharmacies.locationNote}</Body>
+          {mode === "near" ? <Body muted style={[type.small, { marginTop: spacing.xs, marginBottom: spacing.md }]}>{tr.pharmacies.locationNote}</Body> : <View style={{ height: spacing.md }} />}
         </>
       ) : null}
       {mode === "near" ? <Locating located={located} onRetry={() => void locate()} /> : null}

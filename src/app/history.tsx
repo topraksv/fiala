@@ -42,7 +42,7 @@ import {
 import { runsOn, timesOf } from "../domain/doses";
 import { tr } from "../i18n/tr";
 import { shareText } from "../kit/services/share";
-import { Body, Button, Card, ChipRow, DisclosureChip, EmptyState, ListRow, ReadFailed, Screen, SectionHeader } from "../ui/components";
+import { Body, Button, Card, ChipRow, DisclosureChip, EmptyState, FieldLabel, ListRow, ReadFailed, Screen, SectionHeader } from "../ui/components";
 import { Chips, TileGrid } from "../kit/ui/tiles";
 import { Segmented } from "../kit/ui/segmented";
 import { appError } from "../kit/ui/dialog";
@@ -146,7 +146,10 @@ function HistoryTab({ entries, products }: { entries: readonly Activity[]; produ
   if (entries.length === 0) return <EmptyState icon={HistoryIcon} title={tr.history.emptyTitle} hint={tr.history.emptyHint} />;
   return (
     <>
+      <View style={{ height: spacing.sm }} />
+      <FieldLabel>{tr.history.kindBy}</FieldLabel>
       <Chips label={tr.history.kindBy} options={[{ id: null, name: tr.history.allKinds }, ...HISTORY_KINDS.map((each) => ({ id: each, name: tr.history.kinds[each] }))]} chosen={kind} onChoose={setKind} />
+      <FieldLabel>{tr.history.spanBy}</FieldLabel>
       <Chips label={tr.history.spanBy} options={[...HISTORY_SPANS, null].map((each) => ({ id: each, name: tr.history.span(each) }))} chosen={days} onChoose={setDays} />
       <ChipRow>
         {picks.map((pick) =>

@@ -20,12 +20,11 @@ import { checkImportRow, readImportFile, repeatedInFile, type ImportField, type 
 import { tr } from "../i18n/tr";
 import { UserFacingError } from "../kit/domain/user-error";
 import { readPickedText } from "../kit/services/picked-file";
-import { Body, Button, Card, ListRow, Notice, Screen, SectionHeader } from "../ui/components";
+import { Button, Card, Intro, ListRow, Notice, Screen, SectionHeader } from "../ui/components";
 import { appPrompt } from "../kit/ui/dialog";
 import { askHealthConsent, CabinetChoice, useCabinetChoice } from "../ui/named-choices";
 import { navigateBack } from "../kit/ui/navigation";
 import { Segmented } from "../kit/ui/segmented";
-import { spacing, type } from "../ui/theme";
 import { showUndo } from "../kit/ui/undo";
 
 const MAX_BYTES = 2_000_000;
@@ -118,7 +117,7 @@ export default function ImportScreen() {
 
   return (
     <Screen back="/cabinet" title={tr.importFile.title} width="form">
-      <Body muted style={[type.small, { marginBottom: spacing.md }]}>{tr.importFile.hint}</Body>
+      <Intro>{tr.importFile.hint}</Intro>
       <CabinetChoice household={open} own={own} onChoose={setOwn} />
       {failure ? <Notice tone="error" text={failure} /> : null}
       {file ? null : <Button label={tr.importFile.pick} icon={FileUp} onPress={() => void pick()} />}
