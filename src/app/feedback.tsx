@@ -35,16 +35,16 @@ const PROSE = { ...type.small, paddingHorizontal: density.list.cardPadding } as 
 /** A category's name over two lines of its sentence, so one that needs a single line is as tall as the rest. */
 const TILE_HEIGHT = type.body.lineHeight + offset.tuck + 2 * (type.small.lineHeight + spacing.sm + borderWidth.selected);
 
-/** A screen that reports something of its own (a product's wrong match) opens the form filled. */
-function opening(given: { email?: string; category?: string; message?: string }): { replyTo: string; category: FeedbackCategory; message: string } {
-  return { replyTo: given.email ?? "", category: isFeedbackCategory(given.category) ? given.category : "functional", message: given.message ?? "" };
+/** A screen that reports something of its own (a product's wrong match) opens the form filled. A repeated parameter arrives as a list. */
+function opening(given: Record<string, string | string[] | undefined>): { replyTo: string; category: FeedbackCategory; message: string } {
+  return { replyTo: String(given.email ?? ""), category: isFeedbackCategory(given.category) ? given.category : "functional", message: String(given.message ?? "") };
 }
 
 export default function FeedbackScreen() {
   const router = useRouter();
   const signedIn = useSession((s) => s.userId != null);
   const home = signedIn ? "/settings" : "/sign-in";
-  const given = opening(useLocalSearchParams<{ email?: string; category?: string; message?: string }>());
+  const given = opening(useLocalSearchParams());
   const [replyTo, setReplyTo] = useState(given.replyTo);
   const [category, setCategory] = useState(given.category);
   const [message, setMessage] = useState(given.message);

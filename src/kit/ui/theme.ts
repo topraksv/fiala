@@ -580,7 +580,7 @@ export const TAB_BAR = {
   padding: 4,
   /** The travelling selection's height: the bar less its inset above and below. */
   thumb: 54,
-  /** The white of the selection in light and in dark, where more of it would swallow the chosen tab's accent. */
+  /** The white of the selection by day; by night the tab bar hands its knob the opaque surface instead. */
   thumbAlpha: [0.72, 0.08],
   icon: 24,
   /** At 24 points a tab's icon is drawn in the quiet stroke; the regular one crowds it. */

@@ -236,8 +236,8 @@ export const tr = {
     title: (count: number) => `${count}\u00a0seçildi`,
     hint: (count: number) => `${count}\u00a0kutu seçtin. Tek seferde birine verebilir ya da başka bir yere taşıyabilirsin.`,
     edit: "Kişi ya da Yer Değiştir",
-    whose: "Kime Ait Olsun",
-    where: "Nereye Taşınsın",
+    whose: "Kime ait olsun",
+    where: "Nereye taşınsın",
     archive: "Arşivle",
     moved: (count: number) => `${count}\u00a0kutu değişti`,
     archived: (count: number) => `${count}\u00a0kutu arşivlendi`,
@@ -628,7 +628,7 @@ export const tr = {
     saved: (name: string) => `${name} dolabına eklendi.`,
     failed: "Kaydedilemedi. Yeniden dene.",
     duplicate: "Bu kutu zaten dolabında: barkodu ve seri numarası aynı. Kaydedersen ikinci kez eklenir.",
-    sameSubstanceTitle: "Aynı etken madde",
+    sameSubstanceTitle: "Aynı Etken Madde",
     sameSubstanceConfirm: "Yine de Ekle",
     sameSubstanceBody: (person: string, other: string, substance: string) =>
       `${person} için dolapta ${other} var; o da ${substance} içeriyor. İkisini birlikte kullanmak aynı ilacı iki kez almak olabilir. Emin değilsen eczacına ya da hekimine sor.`,
@@ -1030,7 +1030,7 @@ export const tr = {
   /** Ayarlar → Veri ve Gizlilik (F4.9). */
   dataPrivacy: {
     title: "Veri ve Gizlilik",
-    row: "Yedek, geri yükleme, dışa aktarma, izinler",
+    row: "Yedek, geri yükleme, dışa aktarma",
     exportSection: "Dışa Aktar",
     inventory: "Envanter Tablosu",
     inventoryHint: "Evdeki kutular tek bir Excel sayfasında. Paylaşacaksan kişisel alanları aşağıdan gizle.",
