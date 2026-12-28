@@ -46,7 +46,7 @@ export default function DataPrivacyScreen() {
       <Inventory />
       <Backup />
       <Documents />
-      {Platform.OS === "web" ? <SectionHeader description={tr.dataPrivacy.webPermissions}>{tr.dataPrivacy.permissionsSection}</SectionHeader> : <Permissions />}
+      {Platform.OS === "web" ? null : <Permissions />}
       <SectionHeader>{tr.dataPrivacy.resetSection}</SectionHeader>
       <Card rows>
         <ListRow icon={Eraser} title={tr.dataReset.title} subtitle={tr.dataReset.entryDescription} chevron onPress={() => router.push("/data-reset")} />

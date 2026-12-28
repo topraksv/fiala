@@ -83,7 +83,7 @@ export default function ToBuy() {
       )}
       {running.length > 0 ? (
         <View>
-          <SectionHeader>{tr.toBuy.suggestions}</SectionHeader>
+          <SectionHeader>{tr.status.stockSection}</SectionHeader>
           <Card rows>
             {running.map((product) => (
               <ListRow

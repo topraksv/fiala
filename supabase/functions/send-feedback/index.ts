@@ -175,7 +175,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
         <tr><td align="center" style="padding:0 0 18px 0;">
           <table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr>
             <td width="36" height="36" valign="middle" style="width:36px; height:36px;"><img src="https://topraksv.github.io/fiala/icons/email-mark.png" width="36" height="36" alt="" style="display:block; width:36px; height:36px; border:0; border-radius:10px;"></td>
-            <td style="padding-left:10px; font-family:${font}; font-size:20px; font-weight:600; color:#1B1F24;">Fiala <span style="font-family:${font}; font-size:13px; font-weight:500; color:#3D4550;">· Geri bildirim</span></td>
+            <td style="padding-left:10px; font-family:${font}; font-size:20px; font-weight:600; color:#1B1F24;">Fiala <span style="font-family:${font}; font-size:13px; font-weight:500; color:#3D4550;">· Geri Bildirim</span></td>
           </tr></table>
         </td></tr>
         <tr><td style="background-color:#FFFFFD; border:1px solid #E5E7E8; border-radius:18px;">

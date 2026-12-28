@@ -15,7 +15,7 @@ import { useDocuments, useHouseholds, usePeople } from "../data/hooks";
 import { DOCUMENT_KINDS } from "../parts/schema";
 import { matchesSearch } from "../domain/boxes";
 import { tr } from "../i18n/tr";
-import { Body, Button, EmptyState, IconButton, ReadFailed, Screen, SearchField } from "../ui/components";
+import { Body, Button, Card, EmptyState, FieldLabel, IconButton, ReadFailed, Screen, SearchField } from "../ui/components";
 import { DocumentRows, KINDS } from "../ui/documents";
 import { Chips } from "../kit/ui/tiles";
 
@@ -70,8 +70,16 @@ export default function Documents() {
             autoCorrect={false}
             maxLength={80}
           />
-          <Chips label={tr.documents.kindSection} options={kinds} chosen={kind} onChoose={setKind} />
-          {named.length > 0 ? <Chips label={tr.documents.whoseSection} options={[{ id: null, name: tr.cabinet.everyone.people }, ...named]} chosen={person} onChoose={setWhose} /> : null}
+          <Card>
+            <FieldLabel>{tr.documents.kindSection}</FieldLabel>
+            <Chips label={tr.documents.kindSection} options={kinds} chosen={kind} onChoose={setKind} />
+            {named.length > 0 ? (
+              <>
+                <FieldLabel>{tr.documents.whoseSection}</FieldLabel>
+                <Chips label={tr.documents.whoseSection} options={[{ id: null, name: tr.cabinet.everyone.people }, ...named]} chosen={person} onChoose={setWhose} />
+              </>
+            ) : null}
+          </Card>
           {found.length === 0 ? <Body muted>{tr.documents.noFiltered}</Body> : <DocumentRows documents={found} household={open} swipes />}
         </>
       )}

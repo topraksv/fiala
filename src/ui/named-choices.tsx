@@ -127,9 +127,10 @@ export function NamedChoices({
 }) {
   const person = table === "people";
   const heading = title ?? (person ? tr.addBox.whoseSection : tr.addBox.whereSection);
+  const label = person ? tr.addBox.addPerson : tr.addBox.addLocation;
   const add = async () => {
     const name = (
-      await appPrompt(person ? tr.addBox.addPersonTitle : tr.addBox.addLocationTitle, person ? tr.addBox.addPersonMessage : tr.addBox.addLocationMessage, {
+      await appPrompt(label, person ? tr.addBox.addPersonMessage : tr.addBox.addLocationMessage, {
         confirmLabel: tr.addBox.add,
         examples: person ? tr.placeholders.person : tr.placeholders.location,
         maxLength: 80,
@@ -142,7 +143,6 @@ export function NamedChoices({
       await appError(tr.errors.saveFailed);
     }
   };
-  const label = person ? tr.addBox.addPerson : tr.addBox.addLocation;
   // One answer, already given, is no choice.
   if (onAdd && named.length === 0 && chosen === null) {
     return (

@@ -147,23 +147,25 @@ function HistoryTab({ entries, products }: { entries: readonly Activity[]; produ
   return (
     <>
       <View style={{ height: spacing.sm }} />
-      <FieldLabel>{tr.history.kindBy}</FieldLabel>
-      <Chips label={tr.history.kindBy} options={[{ id: null, name: tr.history.allKinds }, ...HISTORY_KINDS.map((each) => ({ id: each, name: tr.history.kinds[each] }))]} chosen={kind} onChoose={setKind} />
-      <FieldLabel>{tr.history.spanBy}</FieldLabel>
-      <Chips label={tr.history.spanBy} options={[...HISTORY_SPANS, null].map((each) => ({ id: each, name: tr.history.span(each) }))} chosen={days} onChoose={setDays} />
-      <ChipRow>
-        {picks.map((pick) =>
-          options[pick.id].length === 0 ? null : (
-            <DisclosureChip
-              key={pick.id}
-              label={tr.history.filterChosen(pick.title, live(pick.id)?.name ?? tr.history.everything)}
-              icon={pick.icon}
-              expanded={picking === pick.id}
-              onPress={() => setPicking(picking === pick.id ? null : pick.id)}
-            />
-          ),
-        )}
-      </ChipRow>
+      <Card>
+        <FieldLabel>{tr.history.kindBy}</FieldLabel>
+        <Chips label={tr.history.kindBy} options={[{ id: null, name: tr.history.allKinds }, ...HISTORY_KINDS.map((each) => ({ id: each, name: tr.history.kinds[each] }))]} chosen={kind} onChoose={setKind} />
+        <FieldLabel>{tr.history.spanBy}</FieldLabel>
+        <Chips label={tr.history.spanBy} options={[...HISTORY_SPANS, null].map((each) => ({ id: each, name: tr.history.span(each) }))} chosen={days} onChoose={setDays} />
+        <ChipRow>
+          {picks.map((pick) =>
+            options[pick.id].length === 0 ? null : (
+              <DisclosureChip
+                key={pick.id}
+                label={tr.history.filterChosen(pick.title, live(pick.id)?.name ?? tr.history.everything)}
+                icon={pick.icon}
+                expanded={picking === pick.id}
+                onPress={() => setPicking(picking === pick.id ? null : pick.id)}
+              />
+            ),
+          )}
+        </ChipRow>
+      </Card>
       {picks.map((pick) =>
         picking === pick.id && options[pick.id].length > 0 ? (
           <Tiles

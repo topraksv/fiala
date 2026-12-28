@@ -98,7 +98,7 @@ export default function ToDispose() {
               />
             ))}
           </View>
-          {theirs.length > 0 ? <Button label={tr.toDispose.all} onPress={() => void dispose(theirs)} /> : null}
+          {theirs.length > 1 ? <Button label={tr.toDispose.all} onPress={() => void dispose(theirs)} /> : null}
         </>
       )}
       {cabinet.status === "loading" ? null : <HowToDispose />}

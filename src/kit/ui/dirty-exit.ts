@@ -17,7 +17,7 @@ import { registerDirtyExitFallback } from "./navigation";
 
 let confirming = false;
 
-/** Runs `action` at once on a clean draft, and after "Değişiklikleri sil" on a dirty one. */
+/** Runs `action` at once on a clean draft, and after "Değişiklikleri Sil" on a dirty one. */
 export function confirmDiscard(dirty: boolean, action: () => void): void {
   if (!dirty) return action();
   // A second back press while the question is up asks nothing twice.

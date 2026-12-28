@@ -220,8 +220,7 @@ describe.each(schemes)("%s", (_, p, scheme, folds) => {
     ["secondaryText", "secondarySoft"],
     ["tertiaryText", "tertiarySoft"],
     ["onPrimary", "primary"],
-    // The mark in a ticked item's circle, and any text drawn on `secondary`
-    // later.
+    // The mark in a ticked item's circle, and any later text on `secondary`.
     ["onSecondary", "secondary"],
   ] as const)("%s on %s reaches 4.5:1", (fg, bg) => {
     expect(ratio(p, fg, bg)).toBeGreaterThanOrEqual(TEXT);
@@ -240,7 +239,7 @@ describe.each(schemes)("%s", (_, p, scheme, folds) => {
   });
 
   // What the text of a screen lies on: the shader's base with a fold mixed in as far as the moving ground takes it,
-  // bare or under a material, and the same where the shader's rim and string light cross it (`RIM_LIGHT`).
+  // bare or under a material, and again where the shader's rim and string light cross it (`RIM_LIGHT`).
   describe("over every fold", () => {
     const { tint, alpha: cardAlpha, bar, barTint, thick } = glass[scheme];
     const reach = ground.fold[scheme] * groundStrength(ground.calm[scheme].live);
@@ -285,9 +284,9 @@ describe.each(schemes)("%s", (_, p, scheme, folds) => {
       expect(worst("ground", p.controlBorder)).toBeGreaterThanOrEqual(NON_TEXT);
     });
 
-    // A switch's knob is one white by day and by night, which the pale track of a switch that is off by day (1.3:1)
+    // A switch's knob is one white day and night, which the pale track of a switch that is off by day (1.3:1)
     // and a pale accent by night (1.9:1) would swallow. Its edge reads where the knob or its ring parts from the
-    // track, or the ring from the knob it is drawn on.
+    // track, or the ring from its knob.
     it("shows the edge of a switch's knob at 3:1, off and on", () => {
       const knob = rgb(shine);
       const edge = (track: RGB, ring: RGB) => Math.max(contrast(knob, track), contrast(ring, track), contrast(ring, knob));
@@ -295,23 +294,23 @@ describe.each(schemes)("%s", (_, p, scheme, folds) => {
       least({ "off on the ground": off("ground"), "off on a pane": off("pane"), on: edge(rgb(p.primary), rgb(p.onPrimary)) }, NON_TEXT);
     });
 
-    // A segment's and a tab's knob is a paler glass on a pale track (1.14:1 where nothing shows through), so its ring
-    // is the edge.
+    // A knob's ring is its edge: the knob is a paler glass on a pale track (1.14:1 where nothing shows through), and
+    // a tab's by night the surface.
     it("shows the edge of a segment's and a tab's knob at 3:1", () => {
       const at = scheme === "light" ? 0 : 1;
-      const edge = (place: "track" | "bar", white: number) =>
+      const edge = (place: "track" | "bar", white: number, fill?: string) =>
         Math.min(
           ...under[place].map((track) => {
-            const knob = mix(track, rgb(shine), white);
+            const knob = fill ? rgb(fill) : mix(track, rgb(shine), white);
             const ring = over(knob, p.controlBorder);
             return Math.max(contrast(knob, track), contrast(ring, track), contrast(ring, knob));
           }),
         );
-      least({ segment: edge("track", segmented.knobAlpha[at]), tab: edge("bar", TAB_BAR.thumbAlpha[at]) }, NON_TEXT);
+      least({ segment: edge("track", segmented.knobAlpha[at]), tab: edge("bar", TAB_BAR.thumbAlpha[at], at ? p.surface : undefined) }, NON_TEXT);
     });
 
-    // Inactive controls are left out (SC 1.4.3), the disabled main button among them. So is the instant of a press,
-    // whose denser ink reads 4.13:1 at worst: an ink that passed there would leave no step between text and secondary.
+    // Inactive controls are left out (SC 1.4.3), the disabled main button among them. So is the instant of a press:
+    // its denser ink reads 4.13:1 at worst, and an ink that passed there would leave no step from text to secondary.
     it.each(["ground", "pane"] as const)("text on a tinted fill reaches 4.5:1 on the %s, and hovered where it is a control", (place) => {
       const selected = p.primary + alpha.selectedTint;
       least(
@@ -368,12 +367,12 @@ describe.each(schemes)("%s", (_, p, scheme, folds) => {
     });
 
     it("a tab's name reads on the bar, at rest and chosen", () => {
-      const thumb = `${tint}${Math.round(TAB_BAR.thumbAlpha[scheme === "light" ? 0 : 1] * 255).toString(16).padStart(2, "0")}`;
+      const thumb = scheme === "light" ? `${tint}${Math.round(TAB_BAR.thumbAlpha[0] * 255).toString(16).padStart(2, "0")}` : p.surface;
       least({ "at rest": worst("bar", p.text), chosen: worst("bar", p.accentText, thumb) }, TEXT);
     });
 
     // A pointer's wash is ink laid over the track, never the track grown denser: in dark that one is black. The name
-    // under it takes the text ink, since the secondary one reads 4.21:1 there on sage's light ground.
+    // under it takes the text ink: the secondary one reads 4.21:1 there on sage's light ground.
     it("a segment's name reads on its track, at rest and under a pointer", () => {
       least({ "at rest": worst("track", p.textSecondary), "under a pointer": worst("track", p.text, undefined, hover) }, TEXT);
     });
@@ -401,8 +400,8 @@ describe.each(schemes)("%s", (_, p, scheme, folds) => {
     expect(ratio(p, disabledPrimary.label, disabledPrimary.fill)).toBeGreaterThanOrEqual(TEXT);
   });
 
-  // One alpha is what makes a hover the same size in every theme (hand-picked tokens measured spreading
-  // 1.25–1.56:1): the palette's own ink over the fill, opaque or translucent.
+  // One alpha makes a hover the same size in every theme (hand-picked tokens spread 1.25–1.56:1): the palette's own
+  // ink over the fill, opaque or not.
   it("says hover quietly and pressed louder, on every surface a control sits on", () => {
     const card = rgb(p.surface);
     const lit = (fill: string, alpha: number) => mix(over(card, fill), rgb(p.textStrong), alpha);
@@ -456,10 +455,10 @@ describe("scales", () => {
     expect(motion.toggle).toBeLessThanOrEqual(motion.feedback);
     expect(motion.tabIndicator).toBeLessThan(motion.sheet.enter);
     expect(motion.sheet.exit).toBeLessThan(motion.sheet.enter);
-    // A menu opens and a new undo bar rises on the entrance spring; each is gone in less than that took.
+    // A menu opens and a new undo bar rises on the entrance spring; each is gone in less than that.
     expect(menu.exitMs).toBeLessThan(motion.springWindow.entrance);
     expect(digit.leave.ms).toBeLessThan(digit.enter.ms);
-    // A figure rolls as one: the next column starts long before the last has come to rest.
+    // A figure rolls as one: the next column starts long before the last rests.
     expect(motion.digitStagger).toBeLessThan(motion.springWindow.digit);
     expect(motion.themeCircle).toBeGreaterThan(motion.theme);
   });
@@ -512,7 +511,7 @@ describe("theme.ts holds the only literals", () => {
   // `\w*` before Width and Height, so a stroke or border weight is a size too.
   const RAW_SIZE =
     /\b(?:margin|padding|gap|top|bottom|left|right|\w*[wW]idth|\w*[hH]eight|size|fontSize|lineHeight|borderRadius|duration)\w*\s*[:=]\s*\{?-?(?:[1-9]|0\.\d)/;
-  // An ink at an alpha is already eight digits, so two more make no colour at all, and nothing says so.
+  // An ink at an alpha is already eight digits, so two more make no colour, and nothing says so.
   const SECOND_ALPHA = new RegExp(`\\.(?:${TRANSLUCENT_ROLES.join("|")})(?:\\s*\\+\\s*(?:\\(|alpha\\.|["'\`])|\\}(?:\\$\\{|[0-9a-fA-F]{2}))`);
 
   it.each([

@@ -23,10 +23,9 @@ import ShoppingBasket from "lucide-react-native/icons/shopping-basket";
 import SlidersHorizontal from "lucide-react-native/icons/sliders-horizontal";
 
 import type { CabinetBox, CabinetProduct } from "../../data/cabinet";
-import type { CabinetDosePlan } from "../../data/doses";
 import { useDoseAnswers, useDosePlans, useHouseholds, usePeople, useShownCabinet } from "../../data/hooks";
 import { OPENED_SOON_DAYS, SOON_DAYS, expiryState, formatAmount, formatDay, inView, isEmpty, isLow, lastOpenDay, localDay, type BoxView, type ExpiryState } from "../../domain/boxes";
-import { dosesOfDay, type DayDose } from "../../domain/doses";
+import { dosesOfDay } from "../../domain/doses";
 import { tr } from "../../i18n/tr";
 import { canScan } from "../../kit/services/barcode-scan";
 import { Attention } from "../../ui/attention";
@@ -41,7 +40,7 @@ import { PersonMark } from "../../ui/named-choices";
 import { answerWithUndo } from "../../ui/doses";
 import { useNotices } from "../../ui/notices";
 import { readCardLayout, layoutFrom, type CardLayout, type StatusCard } from "../../ui/status-cards";
-import { spacing, type, useTheme, weight } from "../../ui/theme";
+import { controlSize, spacing, type, useTheme, weight } from "../../ui/theme";
 import { FirstRunTour } from "../../kit/ui/tour";
 import { WorkspaceGrid } from "../../ui/workspace-layout";
 
@@ -72,14 +71,6 @@ function sorted(home: Held[], today: string) {
     if (openState === "expired" || openState === "soon") opened.push(held);
   }
   return { by, opened, stock };
-}
-
-/** Its time come, the next dose is answered on Durum in one tap; the calendar keeps the other answers. */
-function TakeNow({ dose, plans }: { dose: DayDose | undefined; plans: readonly CabinetDosePlan[] }) {
-  const { writes } = useHouseholds();
-  const plan = plans.find((each) => each.id === dose?.planId);
-  if (dose?.state !== "due" || !plan || !writes(plan.cabinetId)) return null;
-  return <Button label={tr.doses.answers.taken} size="sm" onPress={() => void answerWithUndo(dose, "taken", writes)} />;
 }
 
 /** What the cabinet holds, the lists that ask for a look, the way to add a medicine, and three quick starts. */
@@ -120,14 +111,14 @@ function Summary({ products, boxes, counts, onAdd }: { products: number; boxes: 
  * Durum (`docs/TASKS.md` F1.22, F1.23, F1.26): what the cabinet holds, then
  * its cards in the order this device keeps — the boxes whose day has come or
  * is coming, the lists drawn from them, each box's stage, whose they are, and
- * what changed last. A card opens Dolabım's list with its filter set.
+ * what changed last. A count opens Dolabım's list with its filter set.
  */
 export default function Status() {
   const router = useRouter();
   const { palette } = useTheme();
   const cabinet = useShownCabinet();
   const people = usePeople();
-  const { shows } = useHouseholds();
+  const { shows, writes } = useHouseholds();
   const plans = useDosePlans().data.filter((plan) => shows(plan.cabinetId));
   const answers = useDoseAnswers(localDay(), localDay()).data.filter((answer) => shows(answer.cabinetId));
   const { unread } = useNotices();
@@ -190,9 +181,12 @@ export default function Status() {
         <Card rows>{rows}</Card>
       </>
     );
-  // The first few, soonest first, and a last row that opens them all in Dolabım's list, with what it does there.
+  // The first few, soonest first, and a last row to the rest when the card is cut short.
   const listCard = (title: string, held: Held[], view: BoxView, icon: typeof Clock, tone: "error" | "warning" | null, subtitle: (box: CabinetBox) => string) =>
-    card(title, held.length === 0 ? [] : [...boxRows(held.slice(0, RECENT), icon, tone, subtitle), <ListRow key="all" icon={ListFilter} title={tr.status.seeAll} chevron onPress={() => openCabinet({ view })} />]);
+    card(title, [
+      ...boxRows(held.slice(0, RECENT), icon, tone, subtitle),
+      ...(held.length > RECENT ? [<ListRow key="all" icon={ListFilter} title={tr.status.seeAll} chevron onPress={() => openCabinet({ view })} />] : []),
+    ]);
 
   // As Dolabım's chips count them, and the tile opens that list: a view with nothing in it is no tile.
   const counts = ([["expired", "error"], ["soon", "warning"], ["low", "neutral"]] as const).flatMap(([view, tone]) => {
@@ -204,26 +198,31 @@ export default function Status() {
     return count === 0 ? [] : [{ person, count }];
   });
   const doses = dosesOfDay(plans, answers, today, new Date());
-  // Put off, a dose is still to be answered, as the calendar says.
-  const next = doses.find((dose) => dose.state === "due" || dose.state === "upcoming" || dose.state === "snoozed");
-  const nameOf = (planId: string) => plans.find((plan) => plan.id === planId)?.name ?? "";
+  const doseRows = () => {
+    // Put off, a dose is still to be answered, as the calendar says.
+    const next = doses.find((dose) => dose.state === "due" || dose.state === "upcoming" || dose.state === "snoozed");
+    const plan = plans.find((each) => each.id === next?.planId);
+    return [
+      <ListRow
+        key="next"
+        icon={Pill}
+        iconColor={next?.state === "due" ? palette.warning : undefined}
+        title={next ? tr.common.joined(tr.doses.next(next.dueTime, plan?.name ?? ""), next.state === "due" ? tr.doses.states.due : undefined) : tr.doses.allAnswered}
+        subtitle={tr.doses.todayCount(doses.filter((dose) => dose.state === "taken").length, doses.length)}
+        chevron
+        onPress={() => router.push("/doses")}
+      />,
+      // Its time come, it is answered here in one tap; the calendar keeps the other answers.
+      next?.state === "due" && plan && writes(plan.cabinetId) ? (
+        <View key="take" style={{ alignItems: "flex-start", marginLeft: controlSize.compact + spacing.md, marginBottom: spacing.md }}>
+          <Button label={tr.doses.answers.taken} size="sm" onPress={() => void answerWithUndo(next, "taken", writes)} />
+        </View>
+      ) : null,
+    ];
+  };
   const recent = [...all].sort((a, b) => b.box.updatedAt.localeCompare(a.box.updatedAt)).slice(0, RECENT);
   const cards: Record<StatusCard, ReactNode> = {
-    doses:
-      doses.length === 0
-        ? null
-        : card(tr.doses.todaySection, [
-            <ListRow
-              key="next"
-              icon={Pill}
-              iconColor={next?.state === "due" ? palette.warning : undefined}
-              title={next ? tr.common.joined(tr.doses.next(next.dueTime, nameOf(next.planId)), next.state === "due" ? tr.doses.states.due : undefined) : tr.doses.allAnswered}
-              subtitle={tr.doses.todayCount(doses.filter((dose) => dose.state === "taken").length, doses.length)}
-              chevron
-              onPress={() => router.push("/doses")}
-              right={<TakeNow dose={next} plans={plans} />}
-            />,
-          ]),
+    doses: doses.length === 0 ? null : card(tr.doses.todaySection, doseRows()),
     lists: card(tr.status.listsSection, [
       <ListRow key="buy" icon={ShoppingBasket} title={tr.toBuy.title} subtitle={tr.toBuy.count(cabinet.data.filter((product) => product.wanted).length)} chevron onPress={() => router.push("/to-buy")} />,
       <ListRow key="history" icon={History} title={tr.history.title} subtitle={tr.history.hint} chevron onPress={() => router.push("/history")} />,

@@ -21,6 +21,8 @@ bölümü olmayan sürüm yayımlanamaz.
 - Kutunun açıldığı gün, belgenin tarihi ve doz planının başlangıcı ile bitişi takvimden seçiliyor. Önceden elle yazılıyordu.
 - Kartları Düzenle'de kartların sırası sürüklenerek değişiyor.
 - Kutu sayfasında önce kalan miktar ve "Kullan" düğmesi duruyor. Seri ve parti numarası yalnızca kayıtlıysa görünüyor.
+- Düğmelerin, başlıkların ve menü satırlarının yazısı her yerde aynı biçimde: kelimeler büyük harfle başlıyor ("Giriş Yap", "Geri Bildirim").
+- Durum kartlarındaki "Dolabım'da Gör" satırı yalnızca kartta gösterilen beş kutudan fazlası varken çıkıyor.
 
 ### Patch Changes
 

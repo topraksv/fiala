@@ -107,7 +107,7 @@ export default function PersonScreen() {
 
       <Card rows>
         <ListRow icon={Pill} title={tr.person.showBoxes} chevron onPress={() => openCabinet({ person: person.id })} />
-        <ListRow icon={HeartPulse} title={tr.person.card} chevron onPress={() => router.push({ pathname: "/emergency/[id]", params: { id: person.id } })} />
+        <ListRow icon={HeartPulse} title={tr.emergency.title} chevron onPress={() => router.push({ pathname: "/emergency/[id]", params: { id: person.id } })} />
       </Card>
 
       <Card rows>

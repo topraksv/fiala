@@ -32,7 +32,7 @@ import { tr } from "../../i18n/tr";
 import { openingTab, shareDocument, showPdf } from "../../services/document-file";
 import { fetchDocumentFile } from "../../sync/documents";
 import { bytesOf } from "../../kit/sync/photos";
-import { Body, Button, Card, IconButton, ListRow, Missing, QuietButton, Screen, SearchField, SectionHeader } from "../../ui/components";
+import { AddPrompt, Body, Button, Card, IconButton, ListRow, Missing, QuietButton, Screen, SearchField, SectionHeader } from "../../ui/components";
 import { appConfirm, appError, appPrompt } from "../../kit/ui/dialog";
 import { archiveDocument, documentTitle, KINDS, LeafletSections, Tiles } from "../../ui/documents";
 import { askHealthConsent, NamedChoices, record, ViewOnly } from "../../ui/named-choices";
@@ -149,7 +149,9 @@ function Details({ document, editable }: { document: CabinetDocument; editable: 
   return (
     <>
       <SectionHeader>{tr.documents.kindSection}</SectionHeader>
-      <Chips label={tr.documents.kindSection} options={KINDS} chosen={document.kind} onChoose={(kind) => void record(() => editDocument(document.id, { kind }))} />
+      <Card>
+        <Chips label={tr.documents.kindSection} options={KINDS} chosen={document.kind} onChoose={(kind) => void record(() => editDocument(document.id, { kind }))} />
+      </Card>
       <SectionHeader>{tr.product.detailsSection}</SectionHeader>
       <Card rows>
         {details.map(([label, value, onPress]) => (
@@ -271,12 +273,13 @@ function Links({ document, editable }: { document: CabinetDocument; editable: bo
     .filter((product) => shows(product.cabinetId) && matchesSearch([product.name, product.brand, product.activeSubstance, product.strength], query))
     .slice(0, LINK_OFFERS);
 
-  if (!editable && linkedBoxes.length + linkedProducts.length === 0) return null;
+  const none = linkedBoxes.length + linkedProducts.length === 0;
+  if (!editable && none) return null;
   return (
     <>
       <SectionHeader>{tr.documents.linksSection}</SectionHeader>
-      {linkedBoxes.length + linkedProducts.length === 0 ? (
-        <Body muted style={{ marginBottom: spacing.sm }}>{tr.documents.noLinks}</Body>
+      {none ? (
+        linking ? null : <AddPrompt text={tr.documents.noLinks} label={tr.documents.link} onPress={() => setLinking(true)} />
       ) : (
         <Card rows>
           {linkedProducts.map((product) => (
@@ -300,7 +303,7 @@ function Links({ document, editable }: { document: CabinetDocument; editable: bo
           ))}
         </Card>
       )}
-      {editable && !linking ? (
+      {editable && !linking && !none ? (
         <QuietButton gap={spacing.lg} label={tr.documents.link} icon={Link} onPress={() => setLinking(true)} />
       ) : null}
       {editable && linking ? (

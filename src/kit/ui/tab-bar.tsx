@@ -56,7 +56,7 @@ interface Track {
 
 type SpringConfig = Pick<Animated.SpringAnimationConfig, "damping" | "stiffness" | "mass" | "velocity" | "overshootClamping">;
 
-// Stopped first: a spring started over a running one takes that one's last speed in place of its own.
+// Stopped first: a spring started over a running one takes that one's last speed, not its own.
 function springOn(value: Animated.Value, toValue: number, config: SpringConfig): void {
   value.stopAnimation();
   Animated.spring(value, { ...config, toValue, useNativeDriver: ON_UI }).start();
@@ -107,11 +107,11 @@ function makeKnob(first: number, show: (over: number | null) => void) {
     springOn(pull, 0, springs.pull);
   };
 
-  // A mouse let go over the slot it pressed also clicks it, after the drop and in the same turn.
+  // A mouse let go over the slot it pressed also clicks it, after the drop, in the same turn.
   const forgetDrag = () => void setTimeout(() => (dragged = false));
 
   const { panHandlers } = PanResponder.create({
-    // Claims nothing: it reads where the track stands now, which a scroll or a resize may have moved.
+    // Claims nothing: it reads where the track stands now, which a scroll or resize may have moved.
     onStartShouldSetPanResponderCapture: () => {
       track?.view.current?.measureInWindow((x) => (left = x + (track?.padding ?? 0)));
       return false;
@@ -139,7 +139,7 @@ function makeKnob(first: number, show: (over: number | null) => void) {
       finger.setValue(drag.at - drag.from);
       if (!isReducedMotion()) {
         pull.setValue(Math.min(stretch.peak.max, Math.abs(drag.speed) * stretch.velocity));
-        // Let go at once: a finger that stops sends no more moves, and the knob still relaxes.
+        // Let go at once: a stopped finger sends no more moves, and the knob still relaxes.
         springOn(pull, 0, { ...motion.spring.press, overshootClamping: true });
       }
       const over = dropIndex(drag.at, 0, track.count);
@@ -151,7 +151,7 @@ function makeKnob(first: number, show: (over: number | null) => void) {
     onPanResponderRelease: (event) => {
       forgetDrag();
       if (!track || !drag) return;
-      // The gesture keeps the speed of its last move, however long the finger then rested.
+      // The gesture keeps its last move's speed, however long the finger then rested.
       const moving = Math.max(0, 1 - (event.nativeEvent.timestamp - drag.time) / stretch.project);
       const speed = (drag.speed * moving) / track.slot;
       const to = dropIndex(drag.at, speed, track.count);
@@ -194,7 +194,7 @@ type KnobState = ReturnType<typeof makeKnob>;
 /**
  * A knob on a track of equal slots: it travels to `chosen` whenever that moves,
  * and a drag anywhere on the track carries it. `over` is the slot under a
- * dragged knob, `null` when none is dragged.
+ * dragged knob, or `null`.
  */
 export function useKnob(track: Track): { knob: KnobState; over: number | null } {
   // Subscribed here, so every `isReducedMotion()` above reads the truth.
@@ -203,18 +203,18 @@ export function useKnob(track: Track): { knob: KnobState; over: number | null } 
   const [over, setOver] = useState<number | null>(null);
   const [knob] = useState(() => makeKnob(chosen, setOver));
   useEffect(() => knob.update(track));
-  // It waits for a drag to end, and so also takes home a knob whose drop was refused.
+  // It waits for a drag to end, so it also takes home a knob whose drop was refused.
   useEffect(() => {
     if (over === null) knob.settle(chosen);
   }, [knob, chosen, over]);
   return { knob, over };
 }
 
-/** On a knob's track in a browser: a finger's vertical pan stays the page's, and a dragged mouse selects no label. */
+/** A knob's track in a browser: a finger's vertical pan stays the page's, and a dragged mouse selects no label. */
 export const KNOB_TRACK = ON_UI ? null : ({ touchAction: "pan-y", userSelect: "none" } as ViewStyle);
 
-/** The knob drawn: `white` of glass on its track, its edge lit while a finger holds it. `solid` is laid over that where nothing may show through. */
-export function Knob({ knob, slot, inset, left, corner, white, solid }: { knob: KnobState; slot: number; inset: number; left: number; corner: number; white: readonly [light: number, dark: number]; solid: ViewStyle }) {
+/** The knob drawn: `white` of glass or an opaque `fill` on its track, its edge lit while held. `solid` covers it where nothing may show through. */
+export function Knob({ knob, slot, inset, left, corner, white, fill, solid }: { knob: KnobState; slot: number; inset: number; left: number; corner: number; white: readonly [light: number, dark: number]; fill?: string; solid: ViewStyle }) {
   const { palette, scheme } = useTheme();
   const flat = useReduceTransparency();
   const shape: ViewStyle = { borderRadius: corner, borderCurve: "continuous" };
@@ -230,10 +230,10 @@ export function Knob({ knob, slot, inset, left, corner, white, solid }: { knob: 
           left,
           width: slot,
           pointerEvents: "none",
-          backgroundColor: shine + alphaHex(white[scheme === "light" ? 0 : 1]),
-          // The pane's edge and not its filter: a frost that moved would be drawn again on every frame.
+          backgroundColor: fill ?? shine + alphaHex(white[scheme === "light" ? 0 : 1]),
+          // The pane's edge, not its filter: a frost that moved would be drawn again every frame.
           boxShadow: pane(scheme, "card", flat).boxShadow,
-          // The ring is what says which one is chosen: the knob's fill reads 1.14:1 on its track where nothing shows through.
+          // The ring says which one is chosen: the fill reads 1.14:1 on its track where nothing shows through.
           borderWidth: borderWidth.outline,
           borderColor: palette.controlBorder,
           transform: [{ translateX: Animated.multiply(knob.place, slot) }, { scaleX: knob.scaleX }, { scaleY: knob.scaleY }],
@@ -252,18 +252,18 @@ export interface TabIconProps {
   color: ColorValue;
   size: number;
   strokeWidth: number;
-  /** Runs evenly from 0 to 1 when the tab is chosen, and again when the chosen tab is pressed. It rests at 1, which it never leaves where motion is reduced. */
+  /** Runs evenly from 0 to 1 when the tab is chosen or pressed again. It rests at 1, and stays there where motion is reduced. */
   play: Animated.Value;
 }
 
-/** How long `play` runs: the longest of the icons' motions. A shorter one is over before it ends. */
+/** How long `play` runs: the longest of the icons' motions. A shorter one ends before it. */
 const PLAY = Math.max(tabIcon.gear.ms, tabIcon.pie.ms, tabIcon.bars.ms, tabIcon.cart.ms);
 
 type Played = Animated.AnimatedInterpolation<number>;
 
 const EASE_STEPS = 8;
 
-/** `play` led through `stops` within `ms`, each stop a share of that time and a value. A native value takes no easing, so the way between two stops is sampled. */
+/** `play` led through `stops` within `ms`, each a share of that time and a value. A native value takes no easing, so the way between two is sampled. */
 function through(play: Animated.Value, ms: number, stops: readonly (readonly [at: number, value: number])[], ease = Easing.inOut(Easing.quad)): Played {
   const points = stops.flatMap(([at, value], i) => {
     const [nextAt, next] = stops[i + 1] ?? [at, value];
@@ -333,7 +333,7 @@ function measureLabelText(node: HTMLElement | null): { width: number; wrapped: b
     for (let i = 0; i < rects.length; i += 1) width = Math.max(width, rects[i]?.width ?? 0);
     return { width: Math.ceil(width), wrapped: rects.length > 1 };
   } catch {
-    // Unmeasurable reads as "not measured yet", which the fit rule treats as fitting.
+    // Unmeasurable reads as "not measured yet", which the fit rule takes as fitting.
     return { width: 0, wrapped: false };
   }
 }
@@ -382,17 +382,16 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
     chosen: state.index,
     count: state.routes.length,
     slot: slotWidth,
-    // Dropped where it was picked up, the tab was not pressed: a listener that answers a second press would hear one.
+    // Dropped where it was picked up, the tab was not pressed: a listener for a second press would hear one.
     drop: (index) => {
       if (index !== state.index) pressTab(index);
     },
   });
 
-  // Each label's latest width, remembered with the bar width it was measured
-  // at, so a new bar width reads as "not measured yet". A report replaces, never
-  // raises, and a dropped label stays mounted unseen: shrinking the text lowers
-  // the widest and the labels come back. Keeping only a maximum and unmounting
-  // the labels would leave them dropped until the bar resized.
+  // Each label's latest width, with the bar width it was measured at, so a new
+  // bar width reads as "not measured yet". A report replaces, never raises, and
+  // a dropped label stays mounted unseen, so shrinking the text brings the labels
+  // back: a kept maximum with unmounted labels would stay dropped until a resize.
   const [measured, setMeasured] = useState<{ barWidth: number; widths: Record<string, number> }>({ barWidth: 0, widths: {} });
   const labelWidth = measured.barWidth === barWidth ? Math.max(0, ...Object.values(measured.widths)) : 0;
   const labelsFit = tabLabelsFit(labelWidth, slotWidth);
@@ -450,6 +449,8 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
             left={padding}
             corner={circle(TAB_BAR.thumb)}
             white={TAB_BAR.thumbAlpha}
+            // The night bar is 38% glass: a white switch under it left this label 2.44:1.
+            fill={scheme === "dark" ? palette.surface : undefined}
             // As solid as the bar under it, so its edge has to draw it.
             solid={{ backgroundColor: glass[scheme].bar, borderWidth: borderWidth.control, borderColor: palette.primary }}
           />
@@ -500,7 +501,7 @@ function hoverLift(hovered: boolean): ViewStyle | null {
   } as unknown as ViewStyle;
 }
 
-/** One tab. `lit` is the look of the chosen one, which follows a dragged knob while `focused` stays where the page is. */
+/** One tab. `lit` is the chosen one's look, which follows a dragged knob while `focused` stays where the page is. */
 function Tab({ name, accessibilityLabel, focused, lit, draw, onPress, onHold, children }: {
   name: string;
   accessibilityLabel: string | undefined;
