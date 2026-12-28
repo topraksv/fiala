@@ -60,7 +60,7 @@ export const WEEKDAY_TILE_WIDTH = 40;
 
 /**
  * How many of `wanted` tiles fit a row once the system text size applies:
- * a larger text size takes columns, never letters (`docs/UI.md` section 10).
+ * a larger text size takes columns, never letters (`docs/UI.md` section 22).
  */
 export function tileColumns(contentWidth: number, fontScale: number, wanted: number, tileWidth = TILE_WIDTH): number {
   return Math.max(1, Math.min(wanted, Math.floor(contentWidth / Math.max(1, fontScale) / tileWidth)));

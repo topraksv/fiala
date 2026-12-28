@@ -6,10 +6,11 @@
  * visual viewport after the browser has made room for the keyboard.
  */
 
-import { useEffect, type ReactNode, type Ref } from "react";
-import { ScrollView, type ScrollViewProps, type ScrollViewInstance } from "react-native";
+import { useEffect, useImperativeHandle, useRef, type ReactNode, type Ref } from "react";
+import { ScrollView, StyleSheet, type ScrollViewProps, type ScrollViewInstance } from "react-native";
 import { isReducedMotion } from "./motion";
 import { isMobileViewportWidth } from "./responsive";
+import { Scroller } from "./reveal";
 
 export interface KeyboardSafeScrollViewProps extends ScrollViewProps {
   ref?: Ref<ScrollViewInstance>;
@@ -19,8 +20,14 @@ export interface KeyboardSafeScrollViewProps extends ScrollViewProps {
   extraKeyboardSpace: number;
 }
 
-export function KeyboardSafeScrollView({ bottomOffset: _bottomOffset, extraKeyboardSpace: _extraKeyboardSpace, ...props }: KeyboardSafeScrollViewProps) {
-  return <ScrollView {...props} />;
+export function KeyboardSafeScrollView({ ref, bottomOffset: _bottomOffset, extraKeyboardSpace: _extraKeyboardSpace, ...props }: KeyboardSafeScrollViewProps) {
+  const view = useRef<ScrollViewInstance>(null);
+  useImperativeHandle(ref, () => view.current!);
+  return (
+    <Scroller value={{ view, room: Number(StyleSheet.flatten(props.contentContainerStyle)?.paddingBottom ?? 0) }}>
+      <ScrollView ref={view} {...props} />
+    </Scroller>
+  );
 }
 
 /** Mobile browsers resize the visual viewport after focus; the second pass lands the field once it has. */

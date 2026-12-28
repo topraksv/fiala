@@ -227,10 +227,10 @@ export interface HeroPart {
 }
 
 /**
- * The figure a summary screen is about: its name over it with a pill beside the name, the amounts it is made of
- * under it, and the one action it leads to. `label` is what a screen reader hears for the figure.
+ * The figure a summary screen is about: its name over it with a pill beside the name, what it is heading for
+ * (`under`) straight below, the amounts it is made of under that, and the one action it leads to. `label` is what a screen reader hears for the figure.
  */
-export function HeroFigure({ eyebrow, value, label, pill, trio, action }: { eyebrow: string; value: string; label: string; pill?: ReactNode; trio?: readonly HeroPart[]; action?: ReactNode }) {
+export function HeroFigure({ eyebrow, value, label, pill, under, trio, action }: { eyebrow: string; value: string; label: string; pill?: ReactNode; under?: ReactNode; trio?: readonly HeroPart[]; action?: ReactNode }) {
   const { palette, scheme } = useTheme();
   const flat = useReduceTransparency();
   return (
@@ -242,6 +242,7 @@ export function HeroFigure({ eyebrow, value, label, pill, trio, action }: { eyeb
         </View>
         <Figure value={value} label={label} style={{ color: palette.textStrong }} />
       </View>
+      {under}
       {trio?.length ? (
         <View style={{ ...pane(scheme, "card", flat), borderRadius: radius.xl, borderCurve: "continuous", flexDirection: "row", flexWrap: "wrap" }}>
           {trio.map(({ label: name, value: amount, color, icon: Icon }, at) => (

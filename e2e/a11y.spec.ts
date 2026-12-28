@@ -2,7 +2,7 @@
  * What a person on a phone, a tablet or with a screen reader meets on every
  * screen reachable without data of one's own: no WCAG A/AA violation axe can
  * find, no sideways scroll, no control outside the viewport. Directly
- * checkable risks stand in for pixel baselines (`docs/UI.md` sections 9, 10).
+ * checkable risks stand in for pixel baselines (`docs/UI.md` sections 22, 23).
  */
 
 import { AxeBuilder } from "@axe-core/playwright";

@@ -187,7 +187,7 @@ function Sheen({ pass, box: { width, height } }: { pass: Animated.Value; box: { 
 
 /**
  * The shape a tab's cards keep while a signed-in device's first pull runs,
- * where "nothing yet" would be a lie (`docs/UI.md` §7 rule 4). Nothing for `motion.reveal`, then three
+ * where "nothing yet" would be a lie (`docs/UI.md` section 20). Nothing for `motion.reveal`, then three
  * cards with a light crossing them, all on one clock; held still under Reduce Motion, since the shape is
  * the message. Scenery to a screen reader.
  */
@@ -316,7 +316,7 @@ const SIDEWAYS = { touchAction: "pan-y" } as ViewStyle;
  * grows to centre itself, so on a tall window the sentence is not left against
  * the header with the page empty beneath it; on a phone it is the padded block
  * it would have been anyway. It does not animate in: it is what a page is,
- * and a page does not replay an entrance on every visit (`docs/UI.md` §7).
+ * and a page does not replay an entrance on every visit (`docs/UI.md` section 21).
  */
 export function EmptyState({
   icon,

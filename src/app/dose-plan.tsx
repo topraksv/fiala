@@ -27,7 +27,7 @@ import { formatAmount, formatDay, localDay, parseAmount } from "../domain/boxes"
 import { EVERY_DAY, isTime, TIMES_MAX, timesOf } from "../domain/doses";
 import { tr } from "../i18n/tr";
 import { readDoseRinging, ringsHere, saveDoseRinging } from "../services/reminder-preferences";
-import { AddPrompt, Button, Card, FieldCard, FieldError, IconButton, ListRow, Missing, Notice, Screen, SectionHeader, TextField, ToggleRow } from "../ui/components";
+import { AddPrompt, Button, Card, FieldCard, IconButton, ListRow, Missing, Notice, Screen, SectionHeader, TextField, ToggleRow } from "../ui/components";
 import { appError } from "../kit/ui/dialog";
 import { confirmDiscard, useDirtyExitGuard } from "../kit/ui/dirty-exit";
 import { daysOf, doseAmount, WeekChips } from "../ui/doses";
@@ -211,10 +211,7 @@ function Period({ starts, ends, error, onStarts, onEnds }: { starts: string; end
   return (
     <>
       <DateField label={tr.doses.startsOn} value={starts} onChange={onStarts} />
-      <View>
-        <DateField label={tr.doses.endsOn} value={ends} min={starts} onChange={onEnds} onClear={() => onEnds(null)} />
-        {error ? <FieldError text={error} /> : null}
-      </View>
+      <DateField label={tr.doses.endsOn} value={ends} min={starts} onChange={onEnds} onClear={() => onEnds(null)} error={error} />
     </>
   );
 }

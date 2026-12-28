@@ -1,5 +1,5 @@
 /**
- * A control that shrinks while it is held (`docs/UI.md` section 5): a spring to
+ * A control that shrinks while it is held (`docs/UI.md` section 6): a spring to
  * `motion.press.scale` and back, which a release interrupts midway. The state
  * a Pressable hands its style callback is tracked here instead, because the
  * scale is an Animated value and a style callback's return is not animated.

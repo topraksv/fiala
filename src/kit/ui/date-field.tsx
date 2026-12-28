@@ -21,6 +21,7 @@ import { errorNotice, selectionTapIfChanged } from "./haptics";
 import { interactionSurface } from "./interaction";
 import { isReducedMotion, springTo, useReducedMotion } from "./motion";
 import { Press } from "./press";
+import { useRevealed } from "./reveal";
 
 const WEEK = 7;
 const WEB = Platform.OS === "web";
@@ -37,6 +38,7 @@ export function DateField({
   onChange,
   onClear,
   placeholder = tr.calendar.pick,
+  error,
   ...range
 }: Range & {
   label: string;
@@ -46,6 +48,8 @@ export function DateField({
   onClear?: () => void;
   /** What the field says while it holds no date. */
   placeholder?: string;
+  /** Why the date it holds was refused, said under the field. */
+  error?: string | null;
 }) {
   const { palette } = useTheme();
   const face = useRef<ViewInstance>(null);
@@ -76,7 +80,7 @@ export function DateField({
             minHeight: field.height,
             // As a text field in focus: the edge thickens out of the padding, so the date stays where it is.
             borderWidth: edge,
-            borderColor: open ? palette.focus : palette.controlBorder,
+            borderColor: error ? palette.error : open ? palette.focus : palette.controlBorder,
             borderRadius: field.radius,
             paddingHorizontal: field.padX - edge,
             paddingVertical: spacing.md - edge,
@@ -106,6 +110,7 @@ export function DateField({
           </Press>
         ) : null}
       </View>
+      {error ? <FieldError text={error} /> : null}
       {drawn ? (
         <Unfold open={open} onGone={() => setDrawn(false)}>
           <Month
@@ -134,7 +139,7 @@ function focusOn(target: ViewInstance | null): void {
  * Escape closes the month and nothing around it. react-native-web closes a Modal on the document's keyup, so this one
  * is taken on its way down to it, wherever in the sheet focus stands, and left alone while another modal is on top.
  */
-function useEscape(open: boolean, within: RefObject<ViewInstance | null>, onEscape: () => void): void {
+export function useEscape(open: boolean, within: RefObject<ViewInstance | null>, onEscape: () => void): void {
   const escaped = useEffectEvent(onEscape);
   useEffect(() => {
     if (!open || !WEB) return;
@@ -155,6 +160,8 @@ function Unfold({ open, onGone, children }: { open: boolean; onGone: () => void;
   const reducedMotion = useReducedMotion();
   const [out] = useState(() => new Animated.Value(isReducedMotion() ? 1 : 0));
   const gone = useEffectEvent(onGone);
+  const part = useRef<ViewInstance>(null);
+  useRevealed(part, open);
   useEffect(() => {
     if (reducedMotion) {
       out.setValue(open ? 1 : 0);
@@ -168,6 +175,7 @@ function Unfold({ open, onGone, children }: { open: boolean; onGone: () => void;
   }, [open, out, reducedMotion]);
   return (
     <Animated.View
+      ref={part}
       style={{
         marginTop: spacing.sm,
         pointerEvents: open ? "auto" : "none",

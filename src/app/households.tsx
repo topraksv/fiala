@@ -1,6 +1,6 @@
 /**
  * Which household Dolabım shows beside the person's own boxes, and a new one
- * opened (`docs/TASKS.md` F2.4). Reached from the row under Dolabım's title;
+ * opened (`docs/TASKS.md` F2.4). Reached from the card under Dolabım's title;
  * each household's people and invitations are a press away (F2.3), and a
  * link someone sent is joined from here (F2.2).
  */

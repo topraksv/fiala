@@ -198,18 +198,18 @@ export default function Cabinet() {
 
   if (cabinet.status === "error") {
     return (
-      <Screen title={tr.tabs.cabinet}>
+      <Screen width="workspace" title={tr.tabs.cabinet}>
         <ReadFailed queries={[cabinet]} />
       </Screen>
     );
   }
   // Rendering "empty" before the first read answers would flash the wrong screen.
-  if (cabinet.status === "loading") return <Screen title={tr.tabs.cabinet} />;
+  if (cabinet.status === "loading") return <Screen width="workspace" title={tr.tabs.cabinet} />;
 
   const pair = <Shelves household={open} documents={documents.length} />;
 
   return (
-    <Screen title={header.title} actions={header.actions}>
+    <Screen width="workspace" title={header.title} actions={header.actions}>
       {!holding ? (
         <>
           {pair}

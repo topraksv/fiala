@@ -43,7 +43,7 @@ export function DisclosureChip({ icon: Icon, label, expanded, onPress }: { icon:
   );
 }
 
-/** A row of chips and disclosure chips, wrapping onto a second line rather than running off the edge (`docs/UI.md` section 9). */
+/** A row of chips and disclosure chips, wrapping onto a second line rather than running off the edge. */
 export function ChipRow({ children, ...props }: ViewProps & { children: ReactNode }) {
   return (
     <View {...props} style={{ flexDirection: "row", flexWrap: "wrap", columnGap: spacing.sm, marginBottom: spacing.sm }}>

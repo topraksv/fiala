@@ -29,7 +29,7 @@ const checkCircle = {
   justifyContent: "center",
 } as const;
 
-/** The empty ring, or the filled circle and its tick popping in (`docs/UI.md` section 7, Check): a thing done and a thing chosen are one mark. */
+/** The empty ring, or the filled circle and its tick popping in: a thing done and a thing chosen are one mark. */
 export function CheckMark({ checked }: { checked: boolean }) {
   const { palette } = useTheme();
   return checked ? (
@@ -121,7 +121,7 @@ export function Toggle({ value, onValueChange, label, disabled = false }: { valu
 
 /**
  * A share filling on the spring from wherever it was last drawn, never from
- * zero (`docs/UI.md` section 7). Decoration: the figure beside it is the text.
+ * zero (`docs/UI.md` section 21). Decoration: the figure beside it is the text.
  * `tall` is for a summary card's headline figure. `budget` is the tallest and takes the colour of what the
  * share has reached; on its way up past a level it is felt once and tells `onCross`, whose caller says it aloud.
  */

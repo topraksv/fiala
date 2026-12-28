@@ -290,7 +290,7 @@ export const shared = {
     inviteShare: "Bağlantıyı Paylaş",
     inviteCopied: "Davet bağlantısı kopyalandı",
     /** Asked beside an invitation, so it says whose name it is: one inviter typed the other's. */
-    nameTitle: "Senin adın — diğerleri seni böyle görür",
+    nameTitle: "Senin adın: diğerleri seni böyle görür",
     leaveConfirm: "Ayrıl",
     joinTitle: "Davet",
     inviteWaiting: "Bir davet seni bekliyor: giriş yapınca açılacak.",

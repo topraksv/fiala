@@ -31,7 +31,7 @@ export default function Guide() {
     items.map((item) => <ListRow key={item.id} icon={icon} title={item.title} subtitle={item.subtitle} chevron onPress={() => open(item)} />);
 
   return (
-    <Screen title={tr.tabs.guide}>
+    <Screen width="workspace" title={tr.tabs.guide}>
       <CatalogueSearch onPick={(entry) => medicine({ id: entry.id, title: entry.name })} none={tr.guide.searchNone} unreachable={tr.guide.searchUnreachable} />
 
       {medicines.length + pharmacies.length > 0 ? (

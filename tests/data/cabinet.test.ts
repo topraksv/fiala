@@ -15,7 +15,7 @@ vi.mock("../../src/kit/db/client", async () => {
 
 vi.mock("expo-crypto", async () => (await import("../helpers")).expoCryptoMock);
 
-const { addNamed, addPackage, addTo, correctTo, deleteBoxes, editBoxes, editPerson, editProduct, findProduct, hasBox, importBoxes, moveBox, openHousehold, readCabinet, readHouseholds, removeMember, setMemberRole, writes, readActivity, readChanges, readHouseholdEvents, readMoves, readNamed, readPeople, remainingMilli, renameNamed, setPhoto, tagProduct, takeFrom } = await import("../../src/data/cabinet");
+const { addNamed, addPackage, addTo, boxesIn, correctTo, deleteBoxes, editBoxes, editPerson, editProduct, findProduct, hasBox, importBoxes, moveBox, openHousehold, readCabinet, readHouseholds, removeMember, setMemberRole, writes, readActivity, readChanges, readHouseholdEvents, readMoves, readNamed, readPeople, remainingMilli, renameNamed, setPhoto, tagProduct, takeFrom } = await import("../../src/data/cabinet");
 const { deleteRows, undoRows } = await import("../../src/kit/db/mutations");
 const { migratedDatabase } = await import("../helpers");
 const { readPhoto } = await import("../../src/kit/data/photos");
@@ -220,6 +220,7 @@ describe("changing a box", () => {
     await editBoxes([other], { note: "Benim" });
     const written = (await deleteBoxes([box, box, "none"]))!;
     expect(written.writes.map((write) => write.table)).toEqual(["packages", "package_changes"]);
+    expect(boxesIn(written), "the undo bar counts the box, not its history").toBe(1);
     expect(all("SELECT package_id, changes, deleted_at IS NOT NULL AS gone FROM package_changes ORDER BY package_id").map((row) => [row.package_id, row.gone, row.changes === "{}"]), "the other box's history stays").toEqual([[box, 1, true], [other, 0, false]]);
     expect(await deleteBoxes([box]), "nothing left to delete").toBeNull();
     await undoRows(written);

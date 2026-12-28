@@ -401,7 +401,7 @@ describe("scales", () => {
     for (const role of [type.amount, type.keypad]) expect(role.fontVariant).toContain("tabular-nums");
   });
 
-  // `docs/UI.md` section 5: a held control shrinks, and answers the finger
+  // `docs/UI.md` section 6: a held control shrinks, and answers the finger
   // faster than a thing arriving on screen settles. 0.97 moves a 44-point
   // edge 0.66 points, so a round control shrinks further.
   it("shrinks a held control to 0.97, a round one up to 58 points to 0.92, on a spring stiffer than an arrival", () => {

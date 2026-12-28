@@ -329,7 +329,7 @@ export function circle(size: number): number {
   return size / 2;
 }
 
-/** A tile: a rounded square whose corner grows with it (`docs/UI.md` section 6). */
+/** A tile: a rounded square whose corner grows with it (`docs/UI.md` section 2). */
 export function tileRadius(size: number): number {
   return size / 3;
 }
@@ -399,7 +399,7 @@ export const motion = {
   /** How long CSS runs each spring's sampled curve: a spring has no duration, so each is cut where it has come to rest. */
   springWindow: { entrance: 730, press: 600, digit: 700, lean: 1000 },
   /**
-   * How small a held control gets, `docs/UI.md` section 5. A round one up to `roundUpTo` across takes `round`:
+   * How small a held control gets, `docs/UI.md` section 6. A round one up to `roundUpTo` across takes `round`:
    * 0.97 moves a 44-point edge 0.66 points, too little to see.
    */
   press: { scale: 0.97, round: 0.92, roundUpTo: 58 },
@@ -412,7 +412,7 @@ export const motion = {
   travel: { rise: 10, bar: 24, sheet: 40 },
   /** A row flying to another tab shrinks to `shrink` on the way; the tab's icon lands at `bounce` and springs home. */
   landing: { shrink: 0.2, bounce: 1.3 },
-  /** A wait shows nothing before this, so a quick one never flashes (`docs/UI.md` §7). */
+  /** A wait shows nothing before this, so a quick one never flashes (`docs/UI.md` section 20). */
   reveal: 350,
   /** An account operation's medallion breathing in and out. */
   operation: { breath: 1100 },

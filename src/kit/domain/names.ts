@@ -19,7 +19,7 @@ export function nameFrom(input: string, limit = NAME_MAX): string | null {
   return Array.from(name).slice(0, limit).join("");
 }
 
-/** The letter a tile shows until it has a picture (`docs/UI.md` section 6). */
+/** The letter a tile shows until it has a picture. */
 export function initialOf(name: string): string {
   return (Array.from(name)[0] ?? "").toLocaleUpperCase("tr-TR");
 }

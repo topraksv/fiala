@@ -1,6 +1,6 @@
 /**
  * A row that leaves one tab for another flies to that tab and the tab
- * bounces as it lands (`docs/UI.md` section 7): the bar says where each tab
+ * bounces as it lands: the bar says where each tab
  * sits, and a screen asks.
  */
 

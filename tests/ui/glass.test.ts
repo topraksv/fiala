@@ -29,6 +29,8 @@ describe("pane", () => {
   it("filters nothing on a phone", async () => {
     const { pane } = await load("ios");
     expect(filters(pane("light", "card", false))).toEqual([]);
+    // With no blur the page's words would run through a sheet's own.
+    expect(pane("dark", "thick", false).backgroundColor).toBe(glass.dark.solid);
   });
 
   it("frosts a light card in the browser", async () => {

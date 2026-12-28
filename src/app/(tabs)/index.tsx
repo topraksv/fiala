@@ -134,15 +134,15 @@ export default function Status() {
 
   if (cabinet.status === "error") {
     return (
-      <Screen title={tr.tabs.status}>
+      <Screen width="workspace" title={tr.tabs.status}>
         <ReadFailed queries={[cabinet]} />
       </Screen>
     );
   }
-  if (cabinet.status === "loading") return <Screen title={tr.tabs.status} />;
+  if (cabinet.status === "loading") return <Screen width="workspace" title={tr.tabs.status} />;
   if (cabinet.data.length === 0) {
     return (
-      <Screen title={tr.tabs.status}>
+      <Screen width="workspace" title={tr.tabs.status}>
         <Attention />
         <EmptyState icon={House} title={tr.status.emptyTitle} hint={tr.status.emptyHint} skeleton action={<Button label={tr.cabinet.addFirst} icon={Plus} onPress={add} />} />
         <FirstRunTour />

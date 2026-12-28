@@ -1,5 +1,5 @@
 /**
- * Where a thing leaving one tab for another goes (`docs/UI.md` section 7):
+ * Where a thing leaving one tab for another goes:
  * the tab bar writes where each tab sits after its layout, a screen reads it
  * to fly a row there, and the bar bounces the tab it landed on. Module state,
  * because the bar and the screen share no parent below the navigator. Kept

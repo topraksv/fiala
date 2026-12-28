@@ -24,8 +24,9 @@ export function pane(scheme: Scheme, kind: "card" | "bar" | "thick", flat: boole
   if (flat) return { backgroundColor: kind === "bar" ? bar : solid, ...rim(scheme) };
   const isWeb = Platform.OS === "web";
   const sheet = kind === "bar" ? barTint : kind === "thick" ? thick : { tint, alpha };
-  // Unblurred, what scrolls under a phone's bar would run through its labels: there it is the denser material.
-  const fill = kind === "bar" && !isWeb ? navigationMaterial(bar, { glass: true, isWeb }) : sheet.tint + alphaHex(sheet.alpha);
+  // Unblurred, what lies under a phone's bar would run through its labels, and the page's own words through a sheet's.
+  const phone = kind === "bar" ? navigationMaterial(bar, { glass: true, isWeb }) : kind === "thick" ? solid : null;
+  const fill = !isWeb && phone ? phone : sheet.tint + alphaHex(sheet.alpha);
   const filter = kind === "bar" ? NAV_GLASS.blur : kind === "thick" ? overlayFrost : frost;
   const backdrop = isWeb && filter !== "none" ? { backdropFilter: filter, WebkitBackdropFilter: filter } : null;
   return { backgroundColor: fill, ...rim(scheme), ...backdrop } as ViewStyle;

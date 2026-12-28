@@ -19,7 +19,7 @@ import { tr } from "../../i18n/tr";
 
 /**
  * One answer of a few, as pills that wrap onto a second line rather than run
- * off the edge (`docs/UI.md` section 9). Each is a 44-point box with the
+ * off the edge. Each is a 44-point box with the
  * compact pill painted inside, as `IconButton`; the count follows its name.
  */
 export function Chips<T extends string | number | null>({

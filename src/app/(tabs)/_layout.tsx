@@ -39,7 +39,7 @@ export default function TabsLayout() {
           selectionTapIfChanged(state.routes[state.index]?.key, route.key);
         },
       })}
-      // No `animation`: a page does not move on a visit (`docs/UI.md` section 7).
+      // No `animation`: a page does not move on a visit (`docs/UI.md` section 21).
       screenOptions={{
         headerShown: false,
         // The ground at the root shows through every tab.
