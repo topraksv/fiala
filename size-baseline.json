@@ -1,8 +1,8 @@
 {
-  "src": 1261315,
-  "srcLines": 31419,
-  "tests": 720993,
-  "testsLines": 15603,
+  "src": 1261446,
+  "srcLines": 31420,
+  "tests": 721191,
+  "testsLines": 15607,
   "raised": [
     {
       "on": "2026-11-30",
@@ -569,6 +569,14 @@
       "tests": 720993,
       "testsLines": 15603,
       "reason": "A press during the theme circle lands, a closed prompt gives the focus back, a tinted icon button's edge is the accent (kit 215dd74); the person colour contrast pin is back in an app-owned test"
+    },
+    {
+      "on": "2026-12-28",
+      "src": 1261446,
+      "srcLines": 31420,
+      "tests": 721191,
+      "testsLines": 15607,
+      "reason": "Redesign: the kit's contract measures a control's edge on the bare ground, and the sync card can show refused records before a pass ends"
     }
   ]
 }

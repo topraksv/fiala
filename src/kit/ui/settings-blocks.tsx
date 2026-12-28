@@ -104,8 +104,9 @@ export function Appearance() {
 }
 
 /** Sync: its state, when it last finished, a button to run it; what the server refused
- *  opens on its own screen, since nothing is lost and nothing is urgent. */
-export function SyncCard() {
+ *  opens on its own screen, since nothing is lost and nothing is urgent. `waiting`: the app read the refused
+ *  records' table, so the row shows offline and after a failed pass too. */
+export function SyncCard({ waiting = false }: { waiting?: boolean }) {
   const { palette } = useTheme();
   const userId = useSession((s) => s.userId);
   const { state, lastSyncAt, error } = useSyncStatus();
@@ -148,7 +149,7 @@ export function SyncCard() {
         <Text accessibilityRole="alert" style={[type.small, { color: palette.errorText, marginTop: spacing.xs }]}>{error ?? tr.sync.errGeneric}</Text>
       ) : null}
       <Body muted style={{ ...type.small, marginTop: spacing.xs, marginBottom: density.list.cardPadding }}>{tr.settings.syncExplain}</Body>
-      {state === "attention" ? (
+      {waiting || state === "attention" ? (
         <ListRow icon={CloudOff} title={tr.sync.issues} subtitle={tr.sync.errQuarantined} chevron onPress={() => router.push("/sync-issues")} />
       ) : null}
     </Card>

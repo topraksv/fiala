@@ -89,7 +89,7 @@ const NON_TEXT = 3;
 // One neutral body under every palette: the design base draws all of them on it.
 const BODY = {
   light: {
-    background: "#EEF0EE", surface: "#FFFFFD", surfaceAlt: "#182C4212", surfaceStrong: "#182C4224", border: "#1422321C", controlBorder: "#14223284",
+    background: "#EEF0EE", surface: "#FFFFFD", surfaceAlt: "#182C4212", surfaceStrong: "#182C4224", border: "#1422321C", controlBorder: "#1422328E",
     textStrong: "#1B1F24", text: "#1B1F24", primaryText: "#1B1F24", textSecondary: "#3D4550", textMuted: "#3D4550",
     shadow: "rgba(28, 37, 42, 0.06)", shadowStrong: "rgba(28, 37, 42, 0.18)", scrim: "rgba(0, 0, 0, 0.4)",
     destructive: "#9E2820", onDestructive: "#FBF4F1", error: "#9E2820", errorText: "#84211B",
@@ -278,6 +278,11 @@ describe.each(schemes)("%s", (_, p, scheme, folds) => {
 
     it.each(["controlBorder", "focus", "primary"] as const)("%s reaches 3:1 on the pane", (role) => {
       expect(worst("pane", p[role])).toBeGreaterThanOrEqual(NON_TEXT);
+    });
+
+    // A chip stands on the bare ground too, where no pane pales what its edge is read against.
+    it("controlBorder reaches 3:1 on the bare ground", () => {
+      expect(worst("ground", p.controlBorder)).toBeGreaterThanOrEqual(NON_TEXT);
     });
 
     // A switch's knob is one white by day and by night, which the pale track of a switch that is off by day (1.3:1)

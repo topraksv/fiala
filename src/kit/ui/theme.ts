@@ -76,7 +76,7 @@ const lightBody: Body = {
   border: "#1422321C",
   // The design base's .45 ring read 2.55:1 on the light pane. This is the smallest alpha that reads 3:1 on the
   // page, the card, a fill and every palette's pane: 3.003 at worst, on sage's.
-  controlBorder: "#14223284",
+  controlBorder: "#1422328E",
   textStrong: "#1B1F24",
   text: "#1B1F24",
   // Text also lies on a tinted fill, on the pane or straight on the ground. Each ink here and in dark is the nearest
