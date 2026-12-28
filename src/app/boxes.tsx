@@ -48,6 +48,8 @@ export default function BoxesScreen() {
   };
 
   const addAndChoose = async (table: "people" | "locations", cabinetId: string, name: string) => {
+    // The consent before the name: a declined consent must not leave a new name in the household.
+    if (!(await askHealthConsent())) return;
     const id = await addNamed(table, cabinetId, name);
     await change(table === "people" ? { personId: id } : { locationId: id });
   };

@@ -6,7 +6,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { maxFontScale } from "../../src/ui/theme";
+import { PERSON_COLORS } from "../../src/parts/schema";
+import { maxFontScale, PALETTES, personColors } from "../../src/ui/theme";
 import { sourceFiles } from "../source-corpus";
 
 const source = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
@@ -56,5 +57,28 @@ describe("password-manager metadata on the sign-in form", () => {
     const fields = source("src/kit/ui/fields.tsx");
     expect(fields).toMatch(/EMAIL_FIELD = \{[\s\S]*?autoComplete: "email"[\s\S]*?textContentType: "emailAddress"/);
     expect(fields).toMatch(/CODE_FIELD = \{[\s\S]*?autoComplete: "one-time-code"[\s\S]*?textContentType: "oneTimeCode"/);
+  });
+});
+
+/** WCAG 2.2 relative luminance of a `#RRGGBB` colour. */
+function luminance(hex: string): number {
+  const [r, g, b] = (hex.match(/[0-9a-f]{2}/gi) ?? []).map((pair) => {
+    const c = Number.parseInt(pair, 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+describe("a person's colour", () => {
+  it("is drawn for every colour a person may be given, and its initial reads on it in every family", () => {
+    for (const scheme of ["light", "dark"] as const) {
+      expect(Object.keys(personColors[scheme]), scheme).toEqual([...PERSON_COLORS]);
+      for (const [name, fill] of Object.entries(personColors[scheme])) {
+        for (const [family, palette] of Object.entries(PALETTES)) {
+          const [light, dark] = [luminance(fill), luminance(palette[scheme].surface)].sort((x, y) => y - x) as [number, number];
+          expect((light + 0.05) / (dark + 0.05), `${family} ${scheme} ${name}`).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    }
   });
 });

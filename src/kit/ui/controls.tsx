@@ -566,7 +566,8 @@ export function IconButton({
   const inBar = useContext(InBar);
   // The button that adds what the field beside it holds is that row's main one, and filled.
   const adds = field && tone === "primary";
-  const fill = iconFill(palette, { adds: adds && !disabled, tinted: on || (tone === "primary" && !inBar), inBar });
+  const tinted = on || (tone === "primary" && !inBar);
+  const fill = iconFill(palette, { adds: adds && !disabled, tinted, inBar });
   // Red reads 3:1 on this fill, enough for the icon and not for words: those stay in the text's own ink.
   const color = disabled
     ? palette.textMuted
@@ -599,7 +600,8 @@ export function IconButton({
             alignItems: "center",
             justifyContent: "center",
             borderWidth: inBar ? 0 : StyleSheet.hairlineWidth,
-            borderColor: palette.controlBorder,
+            // The grey edge reads under 3:1 on the tint and on the pane around it; the accent parts from both.
+            borderColor: tinted ? palette.primary : palette.controlBorder,
           }}
         >
           <Icon accessible={false} size={iconSize[text ? (inBar ? "control" : "compact") : inBar ? "tile" : "control"]} color={color} fill={on ? color : "none"} strokeWidth={iconStroke.regular} />

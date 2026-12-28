@@ -1022,7 +1022,6 @@ export const tr = {
     ...shared.account,
     signOutDescription: "Bu cihazdaki oturum kapanır; hesabın ve buluttaki verilerin korunur.",
     freezeSignatureDescription: "Hesabın geçici olarak askıya alınır; verilerin korunur ve tekrar girişte yeniden açılır.",
-    deleteSignatureDescription: "Hesabın ve verilerin geri döndürülemeyecek şekilde silinir.",
     deleteBody: "Hesabın ve bütün verilerin hem bu cihazdan hem sunucudan kalıcı olarak silinir. Kurduğun haneler içindekilerle üyeleri için de silinir; üyesi olduğun hanelerde yalnız üyeliğin gider. Bu geri alınamaz.",
     deleteWipeFailed: "Hesabın silindi, ama bu cihazdaki veriler temizlenemedi. Bu cihazda bir sonraki girişte temizlenecekler.",
     freezeBody: "Verilerin silinmez. Bu cihazdan çıkış yapılır; diğer cihazlarında hesap, şifrenle yeniden açılana kadar kilitli kalır. Yeniden giriş yapınca hesabın açılır.",

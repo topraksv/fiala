@@ -90,6 +90,8 @@ interface PromptRequest {
   kind: PromptKind;
   /** Emptying a value held confirms, as a way to clear it. */
   clearable: boolean | undefined;
+  /** What had focus when the prompt was asked for. Its field takes focus as it mounts, so the modal cannot read that itself. */
+  opener: RefObject<ViewInstance | null>;
   resolve: (value: string | null) => void;
 }
 
@@ -118,6 +120,7 @@ export function appPrompt(
       multiline: opts.multiline,
       kind: opts.kind ?? "text",
       clearable: opts.clearable,
+      opener: { current: Platform.OS === "web" && typeof document !== "undefined" ? (document.activeElement as unknown as ViewInstance) : null },
       resolve,
     };
     usePromptStore.setState(enqueueRequest(usePromptStore.getState(), request));
@@ -606,7 +609,7 @@ function PromptBody({ request }: { request: PromptRequest }) {
   const [value, setValue] = useState(request.initialValue);
   const messageId = useId();
   const { visible, answer: onClose, gone } = useAnswer((answer: string | null) => closeRequest(usePromptStore, request, (open) => open.resolve(answer)));
-  const titleRef = useModalAccessibility(visible, request.id, { heading: false });
+  const titleRef = useModalAccessibility(visible, request.id, { heading: false, returnTo: request.opener });
   const ready = value.trim() !== "" || (request.clearable === true && request.initialValue.trim() !== "");
   return (
     <DialogShell kind="prompt" visible={visible} onGone={gone} title={request.title} message={request.message} messageId={messageId} titleRef={titleRef} onDismiss={() => onClose(null)}>

@@ -231,6 +231,8 @@ describe.each(schemes)("%s", (_, p, scheme, folds) => {
     ["focus", "surface"],
     ["focus", "surfaceAlt"],
     ["primary", "surface"],
+    // A tinted icon button's edge on its own fill.
+    ["primary", "primarySoft"],
     // A ticked item's circle: a graphic, not text.
     ["secondary", "surface"],
   ] as const)("%s on %s reaches 3:1", (fg, bg) => {
@@ -274,7 +276,7 @@ describe.each(schemes)("%s", (_, p, scheme, folds) => {
       expect(worst("pane", p[role])).toBeGreaterThanOrEqual(TEXT);
     });
 
-    it.each(["controlBorder", "focus"] as const)("%s reaches 3:1 on the pane", (role) => {
+    it.each(["controlBorder", "focus", "primary"] as const)("%s reaches 3:1 on the pane", (role) => {
       expect(worst("pane", p[role])).toBeGreaterThanOrEqual(NON_TEXT);
     });
 

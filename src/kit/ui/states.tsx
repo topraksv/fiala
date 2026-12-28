@@ -164,7 +164,7 @@ const SHEEN_SHARE = Number.parseFloat(SHEEN.width) / 100;
 const SHEEN_LEAN = Math.sin((Number.parseFloat(SHEEN.angle) * Math.PI) / 180);
 
 /** The band of light crossing one skeleton card, from wholly outside one edge to wholly outside the other. */
-function Sheen({ pass, box: { width, height } }: { pass: Animated.Value; box: { width: number; height: number } }) {
+export function Sheen({ pass, box: { width, height } }: { pass: Animated.Value; box: { width: number; height: number } }) {
   const { scheme } = useTheme();
   // How far a leaning band's corners reach past its upright box; as far above and below, so they never show in the card.
   const reach = height * SHEEN_LEAN;
@@ -185,6 +185,20 @@ function Sheen({ pass, box: { width, height } }: { pass: Animated.Value; box: { 
   );
 }
 
+/** The light's clock, one pass after another once the shape is `ready`; none under Reduce Motion, where the shape stands still. */
+export function useSheen(ready: boolean): Animated.Value | null {
+  const reducedMotion = useReducedMotion();
+  const [pass] = useState(() => new Animated.Value(0));
+  const crossing = ready && !reducedMotion;
+  useEffect(() => {
+    if (!crossing) return;
+    const loop = Animated.loop(Animated.timing(pass, { toValue: 1, duration: SHEEN.duration, easing: Easing.linear, useNativeDriver: ON_UI }));
+    loop.start();
+    return () => loop.stop();
+  }, [crossing, pass]);
+  return crossing ? pass : null;
+}
+
 /**
  * The shape a tab's cards keep while a signed-in device's first pull runs,
  * where "nothing yet" would be a lie (`docs/UI.md` section 20). Nothing for `motion.reveal`, then three
@@ -194,22 +208,14 @@ function Sheen({ pass, box: { width, height } }: { pass: Animated.Value; box: { 
 function CardsSkeleton({ tile }: { tile: true | number }) {
   const { palette, scheme } = useTheme();
   const flat = useReduceTransparency();
-  const reducedMotion = useReducedMotion();
   const [shown, setShown] = useState(false);
   // The first card's: the three are one size.
   const [box, setBox] = useState<{ width: number; height: number } | null>(null);
-  const [pass] = useState(() => new Animated.Value(0));
-  const crossing = shown && box != null && !reducedMotion;
+  const pass = useSheen(shown && box != null);
   useEffect(() => {
     const timer = setTimeout(() => setShown(true), motion.reveal);
     return () => clearTimeout(timer);
   }, []);
-  useEffect(() => {
-    if (!crossing) return;
-    const loop = Animated.loop(Animated.timing(pass, { toValue: 1, duration: SHEEN.duration, easing: Easing.linear, useNativeDriver: ON_UI }));
-    loop.start();
-    return () => loop.stop();
-  }, [crossing, pass]);
   if (!shown) return null;
   const block = (width: number | `${number}%`, height: number, corner: number) => <View style={{ width, height, borderRadius: corner, backgroundColor: palette.surfaceAlt }} />;
   return (
@@ -225,7 +231,7 @@ function CardsSkeleton({ tile }: { tile: true | number }) {
             {block(motion.skeleton.lines[0], type.body.fontSize, radius.sm)}
             {block(motion.skeleton.lines[1], type.small.fontSize, radius.sm)}
           </View>
-          {crossing ? <Sheen pass={pass} box={box} /> : null}
+          {pass && box ? <Sheen pass={pass} box={box} /> : null}
         </View>
       ))}
     </View>

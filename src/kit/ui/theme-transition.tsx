@@ -12,7 +12,7 @@ import { isReducedMotion, useReducedMotion } from "./motion";
 import { motion, useTheme, type PaletteId, type ThemePreference } from "../../ui/theme";
 
 type ViewTransition = { ready: Promise<void>; finished: Promise<void> };
-type ViewTransitionStarter = { startViewTransition: (callback: () => void) => ViewTransition };
+type ViewTransitionStarter = { startViewTransition: (callback: () => void) => ViewTransition & { skipTransition: () => void } };
 
 /** A place in the window, in its own points. */
 interface Origin {
@@ -97,10 +97,21 @@ export function setAppearance(next: Partial<Appearance>, fromBackground: string,
   try {
     // React 19 flushes a click synchronously, so the commit lands before the "after" snapshot.
     // `flushSync` through a dynamic import never resolved in the Metro web bundle.
-    const { ready, finished } = doc.startViewTransition(commit);
-    // A transition cut short by the next one refuses `ready`; the change itself was made.
-    ready.catch(() => {});
-    finished.then(close, close);
+    const circle = doc.startViewTransition(commit);
+    // Until it ends the page is a picture that takes no press, so a press ends it. A mouse's click would still go to
+    // the picture, where its button went down: the capture gives it to what stands there.
+    const skip = (e: PointerEvent) => {
+      circle.skipTransition();
+      document.elementFromPoint(e.clientX, e.clientY)?.setPointerCapture(e.pointerId);
+    };
+    const done = () => {
+      document.removeEventListener("pointerdown", skip, true);
+      close();
+    };
+    document.addEventListener("pointerdown", skip, true);
+    // A transition cut short by the next one, or by a press, refuses `ready`; the change itself was made.
+    circle.ready.catch(() => {});
+    circle.finished.then(done, done);
   } catch {
     // A backgrounded document can refuse a transition; the preference still applies.
     close();
