@@ -48,6 +48,8 @@ if (typeof document !== "undefined" && !document.getElementById("kit-launch-keyf
   style.id = "kit-launch-keyframes";
   style.textContent = KEYFRAMES;
   document.head.append(style);
+  // The mark is the first thing a browser paints, and asked for after the first commit its drawing held that paint by a request.
+  void preloadBrandMark().catch(() => {});
 }
 const played = (part: "cover" | "mark" | "ring", lasts: number) => ({ animation: `kit-launch-${part} ${lasts}ms linear both` }) as unknown as ViewStyle;
 

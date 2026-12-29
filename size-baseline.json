@@ -1,6 +1,6 @@
 {
-  "src": 1261934,
-  "srcLines": 31443,
+  "src": 1262074,
+  "srcLines": 31445,
   "tests": 721674,
   "testsLines": 15613,
   "raised": [
@@ -593,6 +593,14 @@
       "tests": 721674,
       "testsLines": 15613,
       "reason": "Redesign review: Durum's cards lead with the nearest day, a long add button goes under its sentence, and a growing panel is as wide as the phone's page"
+    },
+    {
+      "on": "2026-12-29",
+      "src": 1262074,
+      "srcLines": 31445,
+      "tests": 721674,
+      "testsLines": 15613,
+      "reason": "Redesign review: the launch mark's drawing is asked for with its module, so the first paint does not wait for a request"
     }
   ]
 }
