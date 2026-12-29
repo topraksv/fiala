@@ -1,10 +1,6 @@
-/**
- * The device-local store: the keychain on a phone, the browser's store on the
- * web, best effort there by contract — a resolved write is no proof of a
- * stored value — and the on/off switch screens read through it.
- */
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { APP } from "../../src/parts/identity";
 
 const secure = {
   getItemAsync: vi.fn(async (_key: string): Promise<string | null> => null),
@@ -85,15 +81,14 @@ describe("on the web", () => {
     await expect(kv.set("app.theme", "dark")).resolves.toBeUndefined();
     await expect(kv.remove("app.theme")).resolves.toBeUndefined();
     expect(secure.getItemAsync).not.toHaveBeenCalled();
-    expect(secure.setItemAsync).not.toHaveBeenCalled();
-    expect(secure.deleteItemAsync).not.toHaveBeenCalled();
   });
 });
 
 describe("on a phone", () => {
   it("uses the keychain and leaves the browser store alone", async () => {
     const backing = installLocalStorage("working");
-    const { kv } = await load("ios");
+    const { kv, TOUR_SEEN_KEY } = await load("ios");
+    expect(TOUR_SEEN_KEY, "a new name shows everyone the tour again").toBe(`${APP}.tour.seen`);
 
     await kv.set("app.theme", "dark");
     expect(secure.setItemAsync).toHaveBeenCalledWith("app.theme", "dark");

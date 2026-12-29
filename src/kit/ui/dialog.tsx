@@ -402,8 +402,8 @@ function sheetGesture(grip: Grip, { height, detents, held, onClose }: SheetDrag)
 }
 
 /**
- * A sheet under a finger, by its handle and title and not by its body, whose own fields and lists take a vertical
- * drag first. `pickDetent` says where it comes to rest, and the dim follows it there.
+ * A sheet under a finger, by its handle and title: the body's fields and lists take vertical drags first. The title
+ * is unselectable: a browser drags selected text.
  */
 function useSheetDrag(shade: Animated.Value, { height, detents, held, onClose }: SheetDrag) {
   const [grip] = useState<Grip>(() => ({ y: new Animated.Value(0), shade, rest: 0, dragged: false }));
@@ -598,9 +598,9 @@ export function DialogShell({
           >
             {asSheet ? (
               // One pane under two parts: the body draws it, reaching up behind
-              // the header, which is held at the top as the body scrolls.
+              // the header, which does not scroll.
               [
-                <View key="header" style={{ zIndex: 1 }} {...panHandlers}>
+                <View key="header" style={{ zIndex: 1, userSelect: "none" } as ViewStyle} {...panHandlers}>
                   <Pane
                     rise={rise}
                     onHeight={setHeaderHeight}

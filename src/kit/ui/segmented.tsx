@@ -95,7 +95,7 @@ export function Segmented<T extends string>({ label, options, chosen, onChoose, 
             onPress={() => knob.press(onPress)}
             onPressIn={() => selected && knob.hold(true)}
             onPressOut={() => knob.hold(false)}
-            style={{ flex: 1, minWidth: 0, justifyContent: "center", paddingHorizontal: spacing.xs, paddingVertical: KNOB_INSET + spacing.xs }}
+            style={{ flex: 1, minWidth: 0, justifyContent: "center", paddingHorizontal: segmented.padding, paddingVertical: KNOB_INSET + spacing.xs }}
           >
             {(state) => (
               <>
