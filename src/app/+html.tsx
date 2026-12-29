@@ -31,7 +31,6 @@ export default function Root({ children }: PropsWithChildren) {
     <html lang="tr" {...htmlAttributes}>
       <head>
         <meta charSet="utf-8" />
-        <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
         {/* A token in the address must not ride the page's asset requests as a referrer before
             the app takes it from there. */}
         <meta name="referrer" content="no-referrer" />
@@ -59,7 +58,8 @@ export default function Root({ children }: PropsWithChildren) {
         <meta name="theme-color" media="(prefers-color-scheme: light)" content={light.background} />
         <meta name="theme-color" media="(prefers-color-scheme: dark)" content={dark.background} />
         <ScrollViewStyleReset />
-        <style dangerouslySetInnerHTML={{ __html: focusRingCss(light.focus) }} />
+        {/* Edge draws its own eye in a password field, beside the kit's. */}
+        <style dangerouslySetInnerHTML={{ __html: focusRingCss(light.focus) + "::-ms-reveal{display:none}" }} />
         <script dangerouslySetInnerHTML={{ __html: PAINT_GROUND }} />
         <script dangerouslySetInnerHTML={{ __html: REGISTER_WORKER }} />
         {headNodes}

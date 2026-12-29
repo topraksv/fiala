@@ -41,7 +41,7 @@ describe("an e-mail address being typed", () => {
 
   it("offers the domains that fit what follows the @, and none before it or once whole", () => {
     expect(emailDomains("ada")).toEqual([]);
-    expect(emailDomains("ada@").length).toBeGreaterThan(1);
+    expect(emailDomains("ada@")).toEqual(["gmail.com", "hotmail.com", "outlook.com", "icloud.com"]);
     expect(emailDomains("ada@G")).toEqual(["gmail.com"]);
     expect(emailDomains("ada@xyz")).toEqual([]);
     expect(emailDomains("ada@gmail.com")).toEqual([]);

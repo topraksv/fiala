@@ -153,17 +153,18 @@ export function ProgressBar({ value, color, tall = false, budget = false, onCros
       style={{ height, borderRadius: circle(height), backgroundColor: budget ? palette.surfaceStrong : palette.surfaceAlt, overflow: "hidden" }}
     >
       {/* Slid in from the left rather than widened, so the spring runs on the
-          native driver and the rounded end stays round. Hidden until measured,
-          or the first frame would draw it full. */}
-      <Animated.View
-        style={{
-          height,
-          borderRadius: circle(height),
-          backgroundColor: fill,
-          opacity: width > 0 ? 1 : 0,
-          transform: [{ translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [-width, 0] }) }],
-        }}
-      />
+          native driver and the rounded end stays round. Not there until measured:
+          a width that arrived mid-spring left an iPhone's bar drawn full. */}
+      {width ? (
+        <Animated.View
+          style={{
+            height,
+            borderRadius: circle(height),
+            backgroundColor: fill,
+            transform: [{ translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [-width, 0] }) }],
+          }}
+        />
+      ) : null}
     </View>
   );
 }
@@ -315,7 +316,7 @@ export function ChoiceTile({
  */
 export function chipPill(palette: Palette, state: PressableStateCallbackType, selected: boolean, disabled = false): ViewStyle {
   return {
-    height: controlSize.compact,
+    minHeight: controlSize.compact,
     paddingHorizontal: chip.padX,
     flexDirection: "row",
     alignItems: "center",
@@ -499,7 +500,7 @@ export function Button({
         paddingHorizontal: pillButton.padX,
         // The box is the minimum target even when small: `hitSlop` does nothing on the web.
         minHeight: controlSize.minimumTarget,
-        minWidth: works ? buttonWork.minWidth : undefined,
+        minWidth: works && !small ? buttonWork.minWidth : undefined,
         ...face,
       })}
     >
@@ -531,6 +532,8 @@ function iconFill(palette: Palette, { adds, tinted, inBar }: { adds: boolean; ti
 /** Set by the pane a page's controls share: an `IconButton` in it draws neither a fill nor an edge of its own. */
 export const InBar = createContext(false);
 
+const floatSide = (field: boolean | "float") => (field === "float" ? { width: fieldSize.float.height, height: fieldSize.float.height } : null);
+
 /**
  * The pressable box is the 44-point minimum, the chip
  * painted inside it the compact one. Its label is required, because an icon
@@ -552,8 +555,8 @@ export function IconButton({
   icon: LucideIcon;
   label: string;
   text?: string;
-  /** Beside a text field: the chip is the field's own height, so the two line up top and bottom. */
-  field?: boolean;
+  /** Beside a text field: the chip is the field's own height, so the two line up top and bottom. `float` is the field whose name stands inside it. */
+  field?: boolean | "float";
   onPress: () => void;
   tone?: "default" | "danger" | "primary";
   disabled?: boolean;
@@ -592,6 +595,7 @@ export function IconButton({
           style={{
             width: text ? undefined : field ? fieldSize.height : controlSize.compact,
             height: field ? fieldSize.height : controlSize.compact,
+            ...floatSide(field),
             paddingHorizontal: text ? spacing.md : undefined,
             flexDirection: "row",
             gap: spacing.xs,

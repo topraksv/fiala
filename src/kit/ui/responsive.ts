@@ -12,18 +12,10 @@ export function shouldUseWideGutter(viewportWidth: number): boolean {
   return viewportWidth >= DESKTOP_WIDTH;
 }
 
-/**
- * Air a tab label keeps from its neighbours. 6 is the boundary
- * between "tight but separate" at 360px and "one run of text" at 320px.
- */
-const LABEL_BREATHING = 6;
+/** Air a tab's name keeps from the round ends of the selection behind it, both sides together. */
+const LABEL_BREATHING = 14;
 
-/** A width the column provably cannot hold, for a label that wrapped. */
-export function tooWide(slotWidth: number): number {
-  return slotWidth + LABEL_BREATHING + 1;
-}
-
-/** Zero means "not measured yet" and reads as fits: a label must render once to be measured. */
+/** Both are the bar's averages: its slots share their air alike. Zero means "not measured yet" and reads as fits: a label must render once to be measured. */
 export function tabLabelsFit(labelWidth: number, slotWidth: number): boolean {
   if (labelWidth <= 0 || slotWidth <= 0) return true;
   return labelWidth <= slotWidth - LABEL_BREATHING;
@@ -50,6 +42,25 @@ export function shouldPresentOptionsAsSheet(viewportWidth: number): boolean {
  */
 export const TILE_WIDTH = 92;
 export const WEEKDAY_TILE_WIDTH = 40;
+
+/** A chip's letter at text size 1, and what stands round its name: padding, edge and the gap after it. */
+const CHIP_LETTER = 8;
+const CHIP_AIR = 38;
+/** The same where all stand on one line in equal columns: their names are centred, so the padding gives way first. */
+const CHIP_SHARED_AIR = 30;
+
+/**
+ * The columns a phone's chips stand in: all of them on one line of `room` when the longest name allows it, else as many
+ * as it leaves and not a count that strands the last one. Zero leaves each its own width.
+ */
+export function chipColumns(letters: readonly number[], room: number, fontScale: number): number {
+  const wide = (count: number) => count * CHIP_LETTER * fontScale + CHIP_AIR;
+  const longest = wide(Math.max(...letters));
+  if (letters.length * (longest - CHIP_AIR + CHIP_SHARED_AIR) <= room) return letters.length;
+  if (letters.reduce((sum, count) => sum + wide(count), 0) <= room) return 0;
+  const fits = [4, 3, 2].filter((columns) => columns * longest <= room);
+  return fits.find((columns) => columns > 2 && letters.length % columns === 0) ?? fits.find((columns) => letters.length % columns !== 1) ?? fits[0] ?? 0;
+}
 
 /**
  * How many of `wanted` tiles fit a row once the system text size applies:

@@ -26,7 +26,7 @@ import { formatAmount, formatDay, localDay, printedGtin } from "../../domain/box
 import type { NewPhoto } from "../../kit/data/photos";
 import { tr } from "../../i18n/tr";
 import { catalogueByGtin } from "../../services/guide";
-import { Button, Card, Divider, IconButton, ListRow, Missing, QuietButton, Screen, SectionHeader, StatusPill, ToggleRow } from "../../ui/components";
+import { Button, Card, IconButton, ListRow, Missing, QuietButton, Screen, SectionHeader, StatusPill, ToggleRow } from "../../ui/components";
 import { appError, appPrompt } from "../../kit/ui/dialog";
 import { LinkedDocuments } from "../../ui/documents";
 import { ProductPlans } from "../../ui/doses";
@@ -37,7 +37,7 @@ import { productPill } from "../../ui/expiry-pill";
 import { record, ViewOnly } from "../../ui/named-choices";
 import { PhotoField } from "../../kit/ui/photo-field";
 import { StockBar } from "../../ui/stock-bar";
-import { spacing, type, useTheme } from "../../ui/theme";
+import { spacing, type, useTheme, weight } from "../../ui/theme";
 
 type Editable = keyof Omit<ProductFields, "gtin">;
 
@@ -187,7 +187,7 @@ export default function ProductScreen() {
           />
         ))}
         {editable ? (
-          <View style={{ paddingVertical: spacing.sm }}>
+          <View style={{ paddingTop: spacing.sm, paddingBottom: spacing.md }}>
             <Button label={tr.product.addBox} icon={Plus} variant="secondary" onPress={() => router.push({ pathname: "/add-box", params: { product: product.id } })} />
           </View>
         ) : null}
@@ -217,11 +217,11 @@ function Summary({ boxes, wanted, onWanted }: { boxes: readonly CabinetBox[]; wa
   const pill = productPill(boxes, localDay());
   const total = totals(boxes);
   return (
-    <Card>
-      <View style={{ gap: spacing.md }}>
-        <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: spacing.md }}>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={[type.small, { color: palette.textSecondary }]}>{tr.product.totalSection}</Text>
+    <Card rows>
+      <View style={{ paddingVertical: spacing.md, gap: spacing.md }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "flex-end", justifyContent: "space-between", gap: spacing.md }}>
+          <View style={{ flexShrink: 1 }}>
+            <Text style={[type.small, { color: palette.textSecondary, fontWeight: weight.semibold }]}>{tr.product.totalSection}</Text>
             {total ? (
               // The ladder's 24-point step, which only the calculator's role names.
               <Figure value={total} label={total} style={{ ...type.figure, color: palette.textStrong }} />
@@ -232,13 +232,8 @@ function Summary({ boxes, wanted, onWanted }: { boxes: readonly CabinetBox[]; wa
           {pill ? <StatusPill {...pill} /> : null}
         </View>
         {boxes.length === 1 ? <StockBar box={boxes[0]!} tall /> : null}
-        {wanted == null ? null : (
-          <>
-            <Divider flush />
-            <ToggleRow title={tr.product.wanted} value={wanted} onValueChange={onWanted} />
-          </>
-        )}
       </View>
+      {wanted == null ? null : <ToggleRow title={tr.product.wanted} value={wanted} onValueChange={onWanted} />}
     </Card>
   );
 }

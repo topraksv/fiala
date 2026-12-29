@@ -219,8 +219,8 @@ export default function Status() {
       />,
       // Its time come, it is answered here in one tap; the calendar keeps the other answers.
       next?.state === "due" && plan && writes(plan.cabinetId) ? (
-        <View key="take" style={{ alignItems: "flex-start", marginLeft: controlSize.compact + spacing.md, marginBottom: spacing.md }}>
-          <Button label={tr.doses.answers.taken} size="sm" onPress={() => void answerWithUndo(next, "taken", writes)} />
+        <View key="take" style={{ marginLeft: controlSize.compact + spacing.md, marginBottom: spacing.md }}>
+          <Button label={tr.doses.answers.taken} size="sm" onPress={() => void answerWithUndo(next, "taken", writes, "next")} />
         </View>
       ) : null,
     ];

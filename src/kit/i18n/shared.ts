@@ -325,9 +325,9 @@ export const shared = {
     record: "Kayıt",
   },
   operation: {
-    "sign-in": { title: "Giriş yapılıyor", body: "E-posta ve şifren doğrulanıyor" },
-    "sign-out": { title: "Güvenli çıkış", body: "Son değişikliklerin eşitleniyor; ardından oturumun kapanacak" },
-    freeze: { title: "Hesap donduruluyor", body: "Son değişikliklerin güvenle korunuyor; ardından oturumun kapanacak" },
+    "sign-in": { title: "Giriş yapılıyor", body: "E-posta ve şifren doğrulanıyor." },
+    "sign-out": { title: "Güvenli çıkış", body: "Son değişikliklerin eşitleniyor; ardından oturumun kapanacak." },
+    freeze: { title: "Hesap donduruluyor", body: "Son değişikliklerin güvenle korunuyor; ardından oturumun kapanacak." },
   },
   account: {
     section: "Hesap ve Güvenlik",
@@ -342,7 +342,7 @@ export const shared = {
     newPasswordPlaceholder: "En az 8 karakter",
     resetCodeHint: "Mevcut şifrene erişemiyorsan e-postana gelen kodla yeni bir şifre belirle.",
     previousLogin: (iso: string, device?: string | null, here = false) =>
-      [`Önceki giriş: ${dateTimeLabel(iso)}`, device, here ? "bu cihaz" : null].filter(Boolean).join(" · "),
+      [`Önceki giriş: ${dateTimeLabel(iso)}`, device, here ? "bu\u00a0cihaz" : null].filter(Boolean).join(" · "),
     changeEmail: "E-postayı Değiştir",
     newEmail: "Yeni e-posta",
     emailChangeSent: (current: string, next: string) => `${current} ve ${next} adreslerine birer 6 haneli kod gönderdik. İkisini de yaz.`,
@@ -383,7 +383,7 @@ export const shared = {
     /** Every device signed in on, and ending the others' sessions. */
     devices: "Cihazlar",
     devicesHint: "Hesabına giriş yapılan cihazlar ve son girişleri. Kaybettiğin ya da artık kullanmadığın bir cihazdaki oturumu buradan kapatabilirsin.",
-    deviceLine: (iso: string, device: string | null, here: boolean) => [device ?? "Adı bilinmeyen cihaz", dateTimeLabel(iso), here ? "bu cihaz" : null].filter(Boolean).join(" · "),
+    deviceLine: (iso: string, device: string | null, here: boolean) => [device ?? "Adı bilinmeyen cihaz", dateTimeLabel(iso), here ? "bu\u00a0cihaz" : null].filter(Boolean).join(" · "),
     signOutOthers: "Diğer Cihazlarda Oturumu Kapat",
     signOutOthersTitle: "Diğer cihazlarda oturum kapatılsın mı?",
     signOutOthersBody: "Bu cihaz dışındaki her cihaz en geç bir saat içinde hesaptan çıkar; gönderilmemiş değişikliği olmayan cihazdaki kopya silinir. Buluttaki verilerin ve bu cihazdaki oturumun korunur.",

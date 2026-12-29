@@ -69,7 +69,7 @@ export function Carried({ id, lands = false, children }: { id: string; lands?: b
 export function SharedLayer() {
   const flight = useFlight((state) => state.flight);
   return (
-    <View ref={layer} collapsable={false} pointerEvents="none" aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>
+    <View ref={layer} collapsable={false} pointerEvents="none" aria-hidden style={StyleSheet.absoluteFill}>
       {flight?.to && flight.base ? <Flying key={flight.id} from={flight.from} to={flight.to} base={flight.base} drawing={flight.drawing} /> : null}
     </View>
   );

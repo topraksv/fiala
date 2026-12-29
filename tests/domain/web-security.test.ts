@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { contentSecurityPolicy, trustedSupabaseOrigin } from "../../src/kit/domain/web-security";
 
@@ -52,6 +52,12 @@ describe("the web build's network boundary", () => {
       "base-uri 'self'",
       "form-action 'self'",
     ]);
+  });
+
+  it("lets the dev server alone eval its lazy chunks", () => {
+    vi.stubEnv("NODE_ENV", "development");
+    expect(directive(contentSecurityPolicy(undefined), "script-src")).toBe("script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' 'unsafe-eval'");
+    vi.unstubAllEnvs();
   });
 
   it("reaches nothing but itself when the build has no project", () => {

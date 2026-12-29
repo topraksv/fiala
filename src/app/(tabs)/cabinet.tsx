@@ -32,7 +32,7 @@ import { useSelection } from "../../kit/ui/selection";
 import { kv } from "../../kit/services/kv";
 import { StockBar } from "../../ui/stock-bar";
 import { showUndo } from "../../kit/ui/undo";
-import { spacing, type, useTheme } from "../../ui/theme";
+import { controlSize, spacing, type, useTheme } from "../../ui/theme";
 
 type Sort = keyof typeof tr.cabinet.sorts;
 const SORTS = Object.keys(tr.cabinet.sorts) as Sort[];
@@ -246,9 +246,9 @@ export default function Cabinet() {
             autoCorrect={false}
             maxLength={80}
           />
-          <ViewChips options={chips} chosen={view} onChoose={setView} />
+          {sifting ? null : <ViewChips options={chips} chosen={view} onChoose={setView} />}
           {sifting ? (
-            <Card>
+            <Card style={{ paddingVertical: 0 }}>
               <Sift label={tr.cabinet.sortBy} options={SORTS.map((id) => ({ id, name: tr.cabinet.sorts[id] }))} chosen={sort} onChoose={setSort} />
               <Sift label={tr.cabinet.viewBy} options={BOX_VIEWS.map((id) => ({ id, name: tr.cabinet.views[id] }))} chosen={view} onChoose={setView} />
               <Filter table="people" named={people} chosen={person} onChoose={setWhose} />
@@ -329,7 +329,7 @@ function SiftButton({ chosen, open, onPress }: { chosen: number; open: boolean; 
 function Shelves({ household, documents }: { household: Household | null; documents: number }) {
   const router = useRouter();
   return (
-    <View style={{ flexDirection: "row", gap: spacing.sm, marginBottom: spacing.md }}>
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginBottom: spacing.md }}>
       <CompactCard icon={House} title={household?.name ?? tr.households.none} subtitle={household ? tr.households.people(household.members) : tr.households.noneHint} onPress={() => router.push("/households")} />
       <CompactCard icon={FileText} title={tr.documents.title} subtitle={tr.documents.count(documents)} onPress={() => router.push("/documents")} />
     </View>
@@ -341,7 +341,8 @@ function Sift<T extends string | null>({ label, action, options, chosen, onChoos
   const { palette } = useTheme();
   return (
     <>
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm }}>
+      {/* One height with a control beside the name or without. */}
+      <View style={{ minHeight: controlSize.minimumTarget, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm }}>
         <Text style={[type.label, { color: palette.textSecondary }]}>{label}</Text>
         {action}
       </View>

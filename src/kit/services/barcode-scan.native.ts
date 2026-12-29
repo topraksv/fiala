@@ -26,6 +26,11 @@ export function onScanned(read: (code: string) => void): () => void {
 /** `false` when the camera was refused. Google's scanner needs no permission; VisionKit's does. */
 export async function launchScanner(): Promise<boolean> {
   if (Platform.OS === "ios" && !(await Camera.requestCameraPermissionsAsync()).granted) return false;
-  await CameraView.launchScanner({ barcodeTypes: [...SCAN_CODES] satisfies BarcodeType[] });
+  try {
+    await CameraView.launchScanner({ barcodeTypes: [...SCAN_CODES] satisfies BarcodeType[] });
+  } catch (error) {
+    // Android answers a person who backs out of the scanner with a failure.
+    if ((error as { code?: string }).code !== "ERR_BARCODE_SCANNING_CANCELLED") throw error;
+  }
   return true;
 }

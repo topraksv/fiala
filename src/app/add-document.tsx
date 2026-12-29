@@ -34,7 +34,7 @@ import { useDirtyExitGuard } from "../kit/ui/dirty-exit";
 import { askHealthConsent, CabinetChoice, NamedChoices, useCabinetChoice } from "../ui/named-choices";
 import { navigateBack } from "../kit/ui/navigation";
 import { Source } from "../kit/ui/photo-field";
-import { Chips } from "../kit/ui/tiles";
+import { Chips, TileGrid } from "../kit/ui/tiles";
 import { photoPreview, radius, spacing, type, useTheme } from "../ui/theme";
 import { showNotice } from "../kit/ui/undo";
 
@@ -169,11 +169,11 @@ export default function AddDocumentScreen() {
               </View>
             </View>
           ) : (
-            <View style={{ flexDirection: "row", gap: spacing.sm }}>
+            <TileGrid wanted={3}>
               {sources.map(([icon, label, pick]) => (
                 <Source key={label} icon={icon} label={label} onPress={() => void take(pick)} />
               ))}
-            </View>
+            </TileGrid>
           )}
         </Card>
       )}
@@ -182,7 +182,7 @@ export default function AddDocumentScreen() {
       <CabinetChoice household={target.open} own={target.own} onChoose={chooseOwn} title={tr.documents.targetSection} />
 
       <SectionHeader>{tr.documents.kindSection}</SectionHeader>
-      <Card>
+      <Card style={{ paddingTop: spacing.sm, paddingBottom: 0 }}>
         <Chips label={tr.documents.kindSection} options={KINDS} chosen={kind} onChoose={setKind} />
       </Card>
 

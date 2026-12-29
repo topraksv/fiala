@@ -32,7 +32,7 @@ import { borderWidth, brandMark, circle, DEFAULT_PALETTE_ID, launchMelt, motion,
  */
 const splashGround = () => (Platform.OS === "web" ? null : PALETTES[DEFAULT_PALETTE_ID][Appearance.getColorScheme() === "dark" ? "dark" : "light"].background);
 
-const { ms: MELT, hold, mark, ring } = launchMelt;
+const { ms: MELT, hold, mark, ring, home } = launchMelt;
 /** How long the mark stays before it grows: the ring comes up behind it meanwhile. */
 const MARK_STAYS = mark.fadeFrom * mark.ms;
 
@@ -82,6 +82,10 @@ export function useMarkDrawn(): boolean {
 export function useLaunched(): boolean {
   return useSyncExternalStore(subscribe, () => launched);
 }
+
+/** The view that holds the first screen, grown to its size as the cover fades off it. */
+const grown = Platform.OS === "web" ? null : new Animated.Value(1);
+export const firstScreen = grown ? { flex: 1, transform: [{ scale: grown }] } : { flex: 1 };
 
 const between = (value: Animated.Value, from: number, to: number) => value.interpolate({ inputRange: [0, 1], outputRange: [from, to] });
 
@@ -171,22 +175,26 @@ export function Launch({ shown, ready }: { shown: boolean; ready: boolean }) {
   }, [shown, turns, ground]);
 
   useEffect(() => {
-    if (!done) return;
+    if (!done || gone) return;
     // Under reduced motion this screen can unmount before the frame above
     // hides the splash; it must never outlive it, and a second hide is a no-op.
     SplashScreen.hide();
+    if (Platform.OS === "web" && !reducedMotion) document.getElementById("first")!.animate({ scale: [home, home, 1], easing: motion.webEase }, MELT);
     if (Platform.OS === "web" || reducedMotion) {
+      grown?.setValue(1);
       const timer = setTimeout(() => setGone(true), reducedMotion ? 0 : MELT + motion.fadeTail);
       return () => clearTimeout(timer);
     }
+    grown!.setValue(home);
     const animation = Animated.parallel([
+      Animated.timing(grown!, { toValue: 1, delay: MELT / 2, duration: MELT / 2, easing: curve(motion.webEase), useNativeDriver: true }),
       Animated.timing(cover, { toValue: 0, delay: hold * MELT, duration: MELT - hold * MELT, easing: Easing.linear, useNativeDriver: true }),
       Animated.timing(arrive, { toValue: 1, duration: MARK_STAYS, easing: Easing.linear, useNativeDriver: true }),
       Animated.timing(grow, { toValue: 1, delay: MARK_STAYS, duration: mark.ms - MARK_STAYS, easing: curve(motion.webEase), useNativeDriver: true }),
     ]);
     animation.start(({ finished }) => finished && setGone(true));
     return () => animation.stop();
-  }, [done, reducedMotion, cover, arrive, grow]);
+  }, [done, gone, reducedMotion, cover, arrive, grow]);
 
   useEffect(() => {
     if (!gone || launched) return;

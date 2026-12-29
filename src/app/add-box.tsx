@@ -70,6 +70,8 @@ const MAX: Readonly<Record<keyof Fields, number>> = {
   lot: 20,
 };
 
+/** A phone whose scanner will not start is told so, as one that refused the camera is. */
+const openScanner = () => launchScanner().catch(() => false);
 const orNull = (text: string) => text.trim() || null;
 const dayOrNull = (text: string) => (text.trim() ? parseDay(text) : null);
 
@@ -214,12 +216,12 @@ export default function AddBoxScreen() {
 
   const scan = async () => {
     setScanNote(null);
-    if (!(await launchScanner())) setScanNote({ tone: "error", text: tr.addBox.scanRefused });
+    if (!(await openScanner())) setScanNote({ tone: "error", text: tr.addBox.scanRefused });
   };
 
   // As the screen opens; the listener above is already there.
   useEffect(() => {
-    if (scanFirst) void launchScanner().then((opened) => opened || setScanNote({ tone: "error", text: tr.addBox.scanRefused }));
+    if (scanFirst) void openScanner().then((opened) => opened || setScanNote({ tone: "error", text: tr.addBox.scanRefused }));
   }, [scanFirst]);
 
   useEffect(() => {
@@ -350,7 +352,8 @@ export default function AddBoxScreen() {
         {field("expiry", tr.addBox.expiry, { placeholder: tr.placeholders.expiry, keyboardType: "numbers-and-punctuation" })}
         <Body muted style={type.small}>{tr.addBox.dayHint}</Body>
         <DateField label={tr.addBox.opened} value={openedOn} onChange={setOpenedOn} onClear={() => setOpenedOn(null)} />
-        <View>
+        {/* The pills' own margin goes into the card's gap, or the field below stands twice as far as the others. */}
+        <View style={{ marginBottom: -(spacing.sm + spacing.xs) }}>
           <FieldLabel>{tr.addBox.unit}</FieldLabel>
           <Chips label={tr.addBox.unit} options={PACKAGE_UNITS.map((id) => ({ id, name: tr.units[id] }))} chosen={unit} onChoose={setUnit} />
         </View>

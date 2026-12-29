@@ -580,12 +580,14 @@ export const TAB_BAR = {
   padding: 4,
   /** The travelling selection's height: the bar less its inset above and below. */
   thumb: 54,
+  /** A little under the half circle: the foot of a long name's first letter clears it. */
+  corner: 24,
   /** The white of the selection by day; by night the tab bar hands its knob the opaque surface instead. */
   thumbAlpha: [0.72, 0.08],
   icon: 24,
   /** At 24 points a tab's icon is drawn in the quiet stroke; the regular one crowds it. */
   iconStroke: iconStroke.quiet,
-  iconBox: { width: 30, height: 28 },
+  iconBox: { width: 30, height: 26 },
   labelGap: 1,
 } as const;
 
@@ -606,12 +608,12 @@ export function navigationInset({ bottomInset, isWeb }: { bottomInset: number; i
 /**
  * The bar is a veil over the page, not a lid. Web can be thinner because a
  * real backdrop blur removes the detail behind an 11px label; native has no
- * blur in Expo Go and keeps a denser fill.
+ * blur in Expo Go, so its fill is dense enough that a row passing under the bar is not read through the labels.
  */
 export const NAV_GLASS = {
   webAlpha: "70",
   mobileWebAlpha: "80",
-  nativeAlpha: "C0",
+  nativeAlpha: "EB",
   blur: "blur(20px) saturate(180%)",
 } as const;
 
@@ -943,16 +945,25 @@ export const stretch = {
 
 /**
  * A tab's icon. Under a pointer it rises `hoverLift`; held, it shrinks to `held`. Chosen, it
- * plays once, after the choice is already made, so none of it is waited on: the gear and the pie turn in from
- * `turn` degrees, the bars grow through `keys`, the cart drops from `drop` above, tilting through `tilt`.
+ * plays once, after the choice is already made, so none of it is waited on: every icon comes to rest from its own
+ * pose in `from`, held at `at`, on the one spring and in the one time `ms`.
  */
 export const tabIcon = {
   hoverLift: 3,
   held: 0.84,
-  gear: { turn: -150, ms: 700 },
-  pie: { turn: -120, ms: 640 },
-  bars: { ms: 460, keys: [0.08, 1.2, 0.93, 1] },
-  cart: { drop: 12, ms: 680, tilt: [-10, 5] },
+  ms: 700,
+  from: {
+    turn: { rotate: -150 },
+    swing: { rotate: -34, at: "top" },
+    drop: { translateY: -10 },
+    slide: { translateX: -10 },
+    rise: { scaleY: 0.3, at: "bottom" },
+    unroll: { scaleY: 0.3, at: "top" },
+    door: { scaleX: 0.3, at: "left" },
+    open: { scaleX: 0.2 },
+    beat: { scale: 0.5 },
+    deal: { scaleY: 0.5, translateY: 8, at: "bottom" },
+  },
 } as const;
 
 /** A row swiped aside: the drag is the row's after `slop` points, and the action fires past `threshold`, where its icon grows to `iconLift`. */
@@ -983,7 +994,7 @@ export const chartTouch = { sliceOut: 14, sliceMs: 620, sliceEase: "cubic-bezier
  * The launch screen melting into the first screen: the one wait the app imposes itself, so all of it is `ms`, no
  * longer than the pause and the fade it replaced (300 + 400). The cover holds for `hold` of that and fades. The
  * mark stays for `mark.fadeFrom` of `mark.ms`, then grows to `mark.to` and goes, a ring opening round it from
- * `ring.from` to `ring.to`; the first screen arrives from `home.from` once `home.at` of the whole has passed. Where
+ * `ring.from` to `ring.to`; the first screen grows from `home` over the second half. Where
  * motion is reduced the cover only holds for `still`: a mark gone sooner is a flicker.
  */
 export const launchMelt = {
@@ -991,7 +1002,7 @@ export const launchMelt = {
   hold: 0.45,
   mark: { to: 1.6, fadeFrom: 0.3, ms: 640 },
   ring: { from: 0.4, to: 2.6, opacity: 0.7 },
-  home: { from: 0.96, at: 0.45 },
+  home: 0.96,
   still: 400,
 } as const;
 

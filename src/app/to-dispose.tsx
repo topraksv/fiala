@@ -18,7 +18,7 @@ import { tr } from "../i18n/tr";
 import { Body, Button, Card, EmptyState, FinishCard, Intro, ListRow, ReadFailed, Screen, SectionHeader } from "../ui/components";
 import { appError } from "../kit/ui/dialog";
 import { openLink } from "../ui/guide";
-import { density, spacing, type, useTheme, weight } from "../ui/theme";
+import { spacing, type, useTheme, weight } from "../ui/theme";
 import { showUndo } from "../kit/ui/undo";
 
 type Held = { product: CabinetProduct; box: CabinetBox };
@@ -86,7 +86,7 @@ export default function ToDispose() {
       ) : (
         <>
           <Intro>{tr.toDispose.hint}</Intro>
-          <View style={{ gap: density.list.rowGap, marginBottom: spacing.md }}>
+          <View style={{ gap: spacing.md, marginBottom: spacing.md }}>
             {expired.map((held) => (
               <FinishCard
                 key={held.box.id}
@@ -98,7 +98,11 @@ export default function ToDispose() {
               />
             ))}
           </View>
-          {theirs.length > 1 ? <Button label={tr.toDispose.all} onPress={() => void dispose(theirs)} /> : null}
+          {theirs.length > 1 ? (
+            <View style={{ marginBottom: spacing.md }}>
+              <Button label={tr.toDispose.all} onPress={() => void dispose(theirs)} />
+            </View>
+          ) : null}
         </>
       )}
       {cabinet.status === "loading" ? null : <HowToDispose />}

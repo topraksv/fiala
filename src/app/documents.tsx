@@ -70,7 +70,7 @@ export default function Documents() {
             autoCorrect={false}
             maxLength={80}
           />
-          <Card>
+          <Card style={{ paddingBottom: 0 }}>
             <FieldLabel>{tr.documents.kindSection}</FieldLabel>
             <Chips label={tr.documents.kindSection} options={kinds} chosen={kind} onChoose={setKind} />
             {named.length > 0 ? (

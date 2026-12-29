@@ -77,8 +77,8 @@ export default function Doses() {
   return (
     <Screen back="/" title={tr.doses.title} actions={<IconButton icon={Plus} label={tr.doses.add} onPress={add} />}>
       <Card bleed>
-        <View style={{ paddingVertical: spacing.sm }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs, paddingHorizontal: spacing.xs }}>
+        <View style={{ paddingTop: spacing.sm, paddingBottom: named.length > 0 ? 0 : spacing.sm }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs, paddingHorizontal: spacing.sm }}>
             <IconButton icon={ChevronLeft} label={tr.doses.previousWeek} onPress={() => setDay(shiftDay(day, -7))} />
             <Text style={[type.button, { flex: 1, textAlign: "center", color: palette.text }]}>{tr.common.joined(formatDay(monday), formatDay(shiftDay(monday, 6)))}</Text>
             <IconButton icon={ChevronRight} label={tr.doses.nextWeek} onPress={() => setDay(shiftDay(day, 7))} />
@@ -167,33 +167,39 @@ function AnswerButtons({ state, onAnswer }: { state: DayDose["state"]; onAnswer:
   const final = state === "taken" || state === "skipped" || state === "missed";
   const { palette } = useTheme();
   const answer = (status: DoseStatus) => (
-    <Button key={status} label={tr.doses.answers[status]} variant={status === "taken" ? "primary" : "secondary"} size="sm" onPress={() => onAnswer(status)} />
+    <View key={status} style={{ flexGrow: 1 }}>
+      <Button label={tr.doses.answers[status]} variant={status === "taken" ? "primary" : "secondary"} size="sm" onPress={() => onAnswer(status)} />
+    </View>
   );
   return (
-    <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.xs, marginTop: spacing.md }}>
+    <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.sm, marginTop: spacing.md }}>
       {final ? (
-        <Button label={tr.doses.clear} variant="ghost" size="sm" onPress={() => onAnswer(null)} />
+        <View style={{ flexGrow: 1 }}>
+          <Button label={tr.doses.clear} variant="secondary" size="sm" onPress={() => onAnswer(null)} />
+        </View>
       ) : (
         <>
           {ANSWERS.map(answer)}
-          <Menu label={tr.doses.moreAnswers} items={MORE_ANSWERS.filter((status) => status !== state).map((status) => ({ label: tr.doses.answers[status], onPress: () => onAnswer(status) }))}>
-            {/* An `IconButton`'s chip: the menu is the button here, and draws no face of its own. */}
-            <View
-              {...FOCUS_BOX}
-              style={{
-                width: controlSize.compact,
-                height: controlSize.compact,
-                alignItems: "center",
-                justifyContent: "center",
-                borderRadius: radius.full,
-                borderWidth: StyleSheet.hairlineWidth,
-                borderColor: palette.controlBorder,
-                backgroundColor: palette.surfaceAlt,
-              }}
-            >
-              <Ellipsis accessible={false} size={iconSize.control} color={palette.textSecondary} strokeWidth={iconStroke.regular} />
-            </View>
-          </Menu>
+          <View style={{ marginRight: -spacing.xs }}>
+            <Menu label={tr.doses.moreAnswers} items={MORE_ANSWERS.filter((status) => status !== state).map((status) => ({ label: tr.doses.answers[status], onPress: () => onAnswer(status) }))}>
+              {/* An `IconButton`'s chip: the menu is the button here, and draws no face of its own. */}
+              <View
+                {...FOCUS_BOX}
+                style={{
+                  width: controlSize.compact,
+                  height: controlSize.compact,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  borderRadius: radius.full,
+                  borderWidth: StyleSheet.hairlineWidth,
+                  borderColor: palette.controlBorder,
+                  backgroundColor: palette.surfaceAlt,
+                }}
+              >
+                <Ellipsis accessible={false} size={iconSize.control} color={palette.textSecondary} strokeWidth={iconStroke.regular} />
+              </View>
+            </Menu>
+          </View>
         </>
       )}
     </View>

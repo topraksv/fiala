@@ -7,10 +7,12 @@
  */
 
 import { Fragment, useState, type ReactNode } from "react";
-import { Text, View } from "react-native";
+import { Text, useWindowDimensions, View } from "react-native";
 import { useRouter } from "expo-router";
+import type { LucideIcon } from "lucide-react-native";
 import Archive from "lucide-react-native/icons/archive";
 import CircleHelp from "lucide-react-native/icons/circle-question-mark";
+import ChevronDown from "lucide-react-native/icons/chevron-down";
 import HistoryIcon from "lucide-react-native/icons/clock-fading";
 import MapPin from "lucide-react-native/icons/map-pin";
 import PackagePlus from "lucide-react-native/icons/package-plus";
@@ -42,16 +44,19 @@ import {
 import { runsOn, timesOf } from "../domain/doses";
 import { tr } from "../i18n/tr";
 import { shareText } from "../kit/services/share";
-import { Body, Button, Card, ChipRow, DisclosureChip, EmptyState, FieldLabel, ListRow, ReadFailed, Screen, SectionHeader } from "../ui/components";
+import { Body, Button, Card, chipPill, EmptyState, FieldLabel, ListRow, ReadFailed, Screen, SectionHeader } from "../ui/components";
 import { Chips, TileGrid } from "../kit/ui/tiles";
 import { Segmented } from "../kit/ui/segmented";
 import { appError } from "../kit/ui/dialog";
 import { Tiles } from "../ui/documents";
 import { daysOf, doseAmount } from "../ui/doses";
+import { FOCUS_BOX } from "../kit/ui/focus-ring";
 import { pane } from "../kit/ui/glass";
 import { useReduceTransparency } from "../kit/ui/glass-state";
+import { Press } from "../kit/ui/press";
+import { shouldUseWideGutter } from "../kit/ui/responsive";
 import { changeLines, useWriter } from "../ui/named-choices";
-import { alpha, offset, optionTile, spacing, type, useTheme } from "../ui/theme";
+import { alpha, chip, iconSize, iconStroke, offset, optionTile, spacing, type, useTheme } from "../ui/theme";
 import { showNotice } from "../kit/ui/undo";
 
 /** All the thousand latest entries: a year of a household's use reads as one list, and the counts are of what was read. */
@@ -68,6 +73,30 @@ type Which = "product" | "person" | "place";
 interface Choice<T> {
   id: T;
   name: string;
+}
+
+/** A chip that opens a choice under it rather than being one: the filter's name and its answer, with a chevron. On a phone it fills its line as `Chips` does. */
+function DisclosureChip({ icon: Icon, label, expanded, onPress }: { icon: LucideIcon; label: string; expanded: boolean; onPress: () => void }) {
+  const { palette } = useTheme();
+  const { width } = useWindowDimensions();
+  return (
+    <Press
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      aria-expanded={expanded}
+      accessibilityState={{ expanded }}
+      onPress={onPress}
+      style={{ minHeight: chip.height, justifyContent: "center", flexGrow: shouldUseWideGutter(width) ? 0 : 1 }}
+    >
+      {(state) => (
+        <View {...FOCUS_BOX} style={chipPill(palette, state, false)}>
+          <Icon accessible={false} size={iconSize.compact} color={palette.accentText} strokeWidth={iconStroke.regular} />
+          <Text style={[type.button, { color: palette.text }]}>{label}</Text>
+          <ChevronDown accessible={false} size={iconSize.compact} color={palette.textSecondary} strokeWidth={iconStroke.regular} />
+        </View>
+      )}
+    </Press>
+  );
 }
 
 const nameOf = (product: CabinetProduct) => tr.common.joined(product.name, product.strength ?? undefined);
@@ -147,12 +176,12 @@ function HistoryTab({ entries, products }: { entries: readonly Activity[]; produ
   return (
     <>
       <View style={{ height: spacing.sm }} />
-      <Card>
+      <Card style={{ paddingBottom: 0 }}>
         <FieldLabel>{tr.history.kindBy}</FieldLabel>
         <Chips label={tr.history.kindBy} options={[{ id: null, name: tr.history.allKinds }, ...HISTORY_KINDS.map((each) => ({ id: each, name: tr.history.kinds[each] }))]} chosen={kind} onChoose={setKind} />
         <FieldLabel>{tr.history.spanBy}</FieldLabel>
         <Chips label={tr.history.spanBy} options={[...HISTORY_SPANS, null].map((each) => ({ id: each, name: tr.history.span(each) }))} chosen={days} onChoose={setDays} />
-        <ChipRow>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: spacing.sm, marginBottom: spacing.sm }}>
           {picks.map((pick) =>
             options[pick.id].length === 0 ? null : (
               <DisclosureChip
@@ -164,7 +193,7 @@ function HistoryTab({ entries, products }: { entries: readonly Activity[]; produ
               />
             ),
           )}
-        </ChipRow>
+        </View>
       </Card>
       {picks.map((pick) =>
         picking === pick.id && options[pick.id].length > 0 ? (
@@ -226,7 +255,7 @@ function Count({ value, label, detail, tone }: { value: number; label: string; d
         borderCurve: "continuous",
       }}
     >
-      <Text style={[type.sectionTitle, { color: tinted ? ink : palette.textStrong }]}>{value}</Text>
+      <Text style={[type.heading, { color: tinted ? ink : palette.textStrong }]}>{value}</Text>
       <Text style={[type.small, { color: quiet }]}>{label}</Text>
       {detail ? <Text style={[type.small, { color: quiet }]}>{detail}</Text> : null}
     </View>
@@ -248,8 +277,8 @@ function ReportsTab({ entries, products }: { entries: readonly Activity[]; produ
   // As Durum counts them, so a figure here is the one on its card: the printed day alone, and nothing for a box with nothing left.
   const expiring = (state: "soon" | "expired") => boxes.filter((box) => box.disposition == null && !isEmpty(box) && expiryState(box.expiresOn, today, box.soonDays ?? SOON_DAYS) === state).length;
   const figures: ReactNode[] = [
-    <Count key="soon" value={expiring("soon")} label={tr.history.tiles.soon} tone="warning" />,
     <Count key="expired" value={expiring("expired")} label={tr.history.tiles.expired} tone="error" />,
+    <Count key="soon" value={expiring("soon")} label={tr.history.tiles.soon} tone="warning" />,
     <Count key="missing" value={missing.length} label={tr.history.tiles.missing} />,
     <Count key="left" value={left.archived + left.disposed + left.lost} label={tr.history.tiles.left} detail={tr.history.leftDetail(left.archived, left.disposed, left.lost)} />,
   ];
@@ -280,7 +309,7 @@ function ReportsTab({ entries, products }: { entries: readonly Activity[]; produ
 
   return (
     <>
-      <View style={{ marginBottom: spacing.md }}>
+      <View style={{ marginTop: spacing.sm, marginBottom: spacing.md }}>
         <TileGrid wanted={2}>{figures}</TileGrid>
       </View>
       {missing.length === 0 ? null : (

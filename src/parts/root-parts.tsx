@@ -62,7 +62,6 @@ export const SIGNED_IN_ROUTES = [
   "notices",
   "status-cards",
   "profile",
-  "help",
   "medicine/[id]",
   "medicine/compare",
   "pharmacies",

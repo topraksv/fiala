@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { TILE_WIDTH, WEEKDAY_TILE_WIDTH, tabLabelsFit, tileColumns, tooWide } from "../../src/kit/ui/responsive";
+import { chipColumns, TILE_WIDTH, WEEKDAY_TILE_WIDTH, tabLabelsFit, tileColumns } from "../../src/kit/ui/responsive";
 
 describe("the floating tab bar's labels", () => {
   // Labels must render once to be measured, so "not measured" reads as fits.
@@ -10,15 +10,10 @@ describe("the floating tab bar's labels", () => {
     expect(tabLabelsFit(48, 0)).toBe(true);
   });
 
-  it("drops labels the moment the widest stops clearing its column, and brings them back", () => {
-    expect(tabLabelsFit(54, 60)).toBe(true);
-    expect(tabLabelsFit(55, 60)).toBe(false);
+  it("drops labels the moment their average stops clearing the average slot, and brings them back", () => {
+    expect(tabLabelsFit(46, 60)).toBe(true);
+    expect(tabLabelsFit(47, 60)).toBe(false);
     expect(tabLabelsFit(84, 120)).toBe(true);
-  });
-
-  it("treats a wrapped label as too wide for any column", () => {
-    expect(tabLabelsFit(tooWide(60), 60)).toBe(false);
-    expect(tabLabelsFit(tooWide(120), 120)).toBe(false);
   });
 });
 
@@ -39,5 +34,31 @@ describe("a row of tiles under a larger system text size", () => {
   it("keeps a week on one row until a weekday's letters would break", () => {
     expect(tileColumns(288, 1, 7, WEEKDAY_TILE_WIDTH)).toBe(7);
     expect(tileColumns(358, 1.3, 7, WEEKDAY_TILE_WIDTH)).toBeLessThan(7);
+  });
+});
+
+describe("the columns a phone's chips stand in", () => {
+  const letters = (...names: string[]) => names.map((name) => name.length);
+
+  it("shares one line alike where the longest name allows it, and else leaves names that fit it their own widths", () => {
+    expect(chipColumns(letters("Gider", "Gelir"), 334, 1)).toBe(2);
+    expect(chipColumns(letters("1", "5", "10", "15", "25", "28"), 334, 1)).toBe(6);
+    expect(chipColumns(letters("7 gün", "30 gün", "1 yıl", "Tümü"), 334, 1)).toBe(4);
+    expect(chipColumns(letters("Atanmamış", "Mehmet Ali", "Pamuk"), 334, 1)).toBe(3);
+    expect(chipColumns(letters("Tümü", "Kıymetli Maden", "Borsa"), 334, 1)).toBe(0);
+    expect(chipColumns(letters("Aylık", "Haftalık", "2 Haftada Bir"), 334, 1)).toBe(0);
+  });
+
+  it("fills its rows, and never strands the last choice where another count would not", () => {
+    expect(chipColumns(letters("1 Ay", "3 Ay", "6 Ay", "12 Ay", "Yıl", "Özel"), 334, 1)).toBe(3);
+    expect(chipColumns(Array(7).fill(4), 334, 1)).toBe(4);
+    expect(chipColumns(Array(5).fill(5), 334, 1)).toBe(3);
+    expect(chipColumns(Array(4).fill(8), 334, 1)).toBe(2);
+  });
+
+  it("gives columns up to a longer name and to a larger text size", () => {
+    expect(chipColumns(letters("Kredi Kartı", "Banka Kartı", "Sanal Kart", "Dijital Cüzdan", "Nakit", "Otomatik Talimat", "EFT / Havale"), 334, 1)).toBe(2);
+    expect(chipColumns(Array(6).fill(5), 334, 2)).toBe(2);
+    expect(chipColumns([30, 4], 334, 1)).toBe(0);
   });
 });

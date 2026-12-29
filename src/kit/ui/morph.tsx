@@ -5,27 +5,21 @@
  */
 
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
-import { Animated, Platform, ScrollView, Text, useWindowDimensions, View, type ViewInstance } from "react-native";
+import { Animated, Platform, ScrollView, Text, View, type ViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { LucideIcon } from "lucide-react-native";
 import X from "lucide-react-native/icons/x";
 import { tr } from "../../i18n/tr";
 import { dialog, morph, radius, spacing, type, useTheme } from "../../ui/theme";
 import { useModalAccessibility } from "./accessibility";
-import { Button, IconButton } from "./controls";
-import { Actions, ControlModal, useAnswer } from "./dialog";
+import { Button, IconButton, InBar } from "./controls";
+import { Actions, ControlModal, measureControl, useAnswer, useControlWindow, type ControlBox } from "./dialog";
 import { TextField } from "./fields";
 import { pane } from "./glass";
 import { useReduceTransparency } from "./glass-state";
+import { useKeyboardCover } from "./keyboard-safe";
 import { isReducedMotion, springTo, useSpringTo } from "./motion";
 import { Body } from "./states";
-
-interface Box {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
 
 const timed = (value: Animated.Value, toValue: number, duration: number, delay = 0) => Animated.timing(value, { toValue, duration, delay, useNativeDriver: Platform.OS !== "web" });
 
@@ -36,11 +30,11 @@ const timed = (value: Animated.Value, toValue: number, duration: number, delay =
  */
 function Morph({ open, onClose, from, title, field, children }: { open: boolean; onClose: () => void; from: ReactNode; title: string; field?: boolean; children: ReactNode }) {
   const source = useRef<ViewInstance>(null);
-  const [box, setBox] = useState<Box | null>(null);
+  const [box, setBox] = useState<ControlBox | null>(null);
   const [away] = useState(() => new Animated.Value(0));
   useSpringTo(away, open && box ? 1 : 0);
   useEffect(() => {
-    if (open) source.current?.measureInWindow((x, y, width, height) => setBox({ x, y, width, height }));
+    if (open) measureControl(source.current, setBox);
   }, [open]);
   return (
     <View ref={source} collapsable={false}>
@@ -124,11 +118,14 @@ export function MorphPrompt({
   );
 }
 
-function Panel({ box, open, title, field, onClose, onGone, children }: { box: Box; open: boolean; title: string; field?: boolean; onClose: () => void; onGone: () => void; children: ReactNode }) {
+function Panel({ box, open, title, field, onClose, onGone, children }: { box: ControlBox; open: boolean; title: string; field?: boolean; onClose: () => void; onGone: () => void; children: ReactNode }) {
+  // Its children are the caller's, new at every render: the compiler's cache would only miss.
+  "use no memo";
   const { palette, scheme } = useTheme();
   const flat = useReduceTransparency();
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+  const { width, height } = useControlWindow();
+  const covered = useKeyboardCover();
   const titleRef = useModalAccessibility(open, undefined, { heading: !field });
   const { visible, answer, gone } = useAnswer((_closed: null) => onGone());
   // The scale the panel starts at, which its own size decides: unseen until that is known.
@@ -136,6 +133,7 @@ function Panel({ box, open, title, field, onClose, onGone, children }: { box: Bo
   const [grow] = useState(() => new Animated.Value(0));
   const [fade] = useState(() => new Animated.Value(0));
   const [words] = useState(() => new Animated.Value(0));
+  const [rise] = useState(() => new Animated.Value(0));
   const measured = least != null;
   const closed = useEffectEvent(() => answer(null));
   useEffect(() => {
@@ -156,50 +154,57 @@ function Panel({ box, open, title, field, onClose, onGone, children }: { box: Bo
 
   // It opens toward the middle of the window, from the corner of the control that is nearer the window's own.
   const right = box.x + box.width / 2 > width / 2;
-  const low = box.y + box.height / 2 > height / 2;
-  const foot = box.y + box.height;
+  // With a field it opens upward from a third down: the keyboard takes the lower half of a phone.
+  const low = box.y + box.height / 2 > height / (field ? 3 : 2);
+  // The control may stand where the keyboard comes up: the panel then glides over it, and back down as it leaves.
+  const rest = Math.min(box.y + box.height, height - spacing.sm);
+  const foot = Math.min(rest, height - covered - spacing.sm);
+  useSpringTo(rise, low ? foot - rest : 0);
   // As wide as a phone's page wherever the control stands, or a strip of the page shows beside the panel; it still grows from the control's corner.
   const wide = Math.min(dialog.maxWidth, width - spacing.lg * 2);
   const side = right ? width - box.x - box.width : box.x;
   const edge = Math.min(side, width - spacing.lg - wide);
   const place = {
     ...(right ? { right: edge } : { left: edge }),
-    ...(low ? { bottom: height - foot } : { top: box.y }),
+    ...(low ? { bottom: height - rest } : { top: box.y }),
     width: wide,
     maxHeight: (low ? foot - insets.top : height - insets.bottom - box.y) - spacing.sm,
     transformOrigin: `${right ? wide - side + edge : side - edge}px ${low ? "bottom" : "top"}`,
   };
   return (
     <ControlModal label={title} visible={visible} onClose={onClose} onGone={gone}>
-      <Animated.View
-        onLayout={({ nativeEvent: { layout } }) => {
-          // The smaller of the two ratios, so it starts inside the control's box whatever the panel's shape.
-          if (!measured) setLeast(Math.min(1, box.width / layout.width, box.height / layout.height));
-        }}
-        style={[
-          pane(scheme, "thick", flat),
-          {
-            position: "absolute",
-            borderRadius: radius.xl,
-            borderCurve: "continuous",
-            opacity: fade,
-            transform: [{ scale: grow.interpolate({ inputRange: [0, 1], outputRange: [least ?? 1, 1] }) }],
-          },
-          place,
-        ]}
-      >
-        <Animated.View style={{ opacity: words, flexShrink: 1, padding: spacing.lg }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm, marginBottom: spacing.sm }}>
-            <View ref={titleRef} accessible accessibilityRole="header" aria-level={2} tabIndex={-1} style={{ flexGrow: 1, flexShrink: 1 }}>
-              <Text style={[type.heading, { color: palette.text }]}>{title}</Text>
+      {/* Opened from a page's header, its buttons are still a panel's. */}
+      <InBar value={false}>
+        <Animated.View
+          onLayout={({ nativeEvent: { layout } }) => {
+            // The smaller of the two ratios, so it starts inside the control's box whatever the panel's shape.
+            if (!measured) setLeast(Math.min(1, box.width / layout.width, box.height / layout.height));
+          }}
+          style={[
+            pane(scheme, "thick", flat),
+            {
+              position: "absolute",
+              borderRadius: radius.xl,
+              borderCurve: "continuous",
+              opacity: fade,
+              transform: [{ translateY: rise }, { scale: grow.interpolate({ inputRange: [0, 1], outputRange: [least ?? 1, 1] }) }],
+            },
+            place,
+          ]}
+        >
+          <Animated.View style={{ opacity: words, flexShrink: 1, padding: spacing.lg }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm, marginBottom: spacing.sm }}>
+              <View ref={titleRef} accessible accessibilityRole="header" aria-level={2} tabIndex={-1} style={{ flexGrow: 1, flexShrink: 1 }}>
+                <Text style={[type.heading, { color: palette.text }]}>{title}</Text>
+              </View>
+              <IconButton icon={X} label={tr.common.close} onPress={onClose} />
             </View>
-            <IconButton icon={X} label={tr.common.close} onPress={onClose} />
-          </View>
-          <ScrollView style={{ flexGrow: 0 }} showsVerticalScrollIndicator={false} bounces={false} keyboardShouldPersistTaps="handled">
-            {children}
-          </ScrollView>
+            <ScrollView style={{ flexGrow: 0 }} showsVerticalScrollIndicator={false} bounces={false} keyboardShouldPersistTaps="handled">
+              {children}
+            </ScrollView>
+          </Animated.View>
         </Animated.View>
-      </Animated.View>
+      </InBar>
     </ControlModal>
   );
 }

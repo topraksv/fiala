@@ -155,13 +155,9 @@ export function NamedChoices({
   return (
     <>
       <SectionHeader>{heading}</SectionHeader>
-      <Card>
+      <Card style={{ paddingTop: spacing.sm, paddingBottom: onAdd ? spacing.md : 0 }}>
         <Chips label={heading} options={options} chosen={chosen} onChoose={onChoose} />
-        {onAdd ? (
-          <View style={{ alignItems: "flex-start" }}>
-            <Button label={label} icon={Plus} variant="secondary" size="sm" onPress={() => void add()} />
-          </View>
-        ) : null}
+        {onAdd ? <Button label={label} icon={Plus} variant="secondary" onPress={() => void add()} /> : null}
       </Card>
     </>
   );

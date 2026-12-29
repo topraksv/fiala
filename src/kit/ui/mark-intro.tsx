@@ -108,7 +108,8 @@ export function WrittenName({ id, intro, span, art, cap, edge, ink }: { id: stri
   const travel = width + soft;
   const shown = { width: width * scale, height: height * scale };
   return (
-    <Svg width={shown.width} height={shown.height} viewBox={`${x} ${y} ${width} ${height}`}>
+    // A browser cuts an svg at whole pixels, and the name's rounds end between two.
+    <Svg width={shown.width} height={shown.height} viewBox={`${x} ${y} ${width} ${height}`} style={{ overflow: "visible" }}>
       {intro && (
         <Defs>
           <LinearGradient id={`${id}p`} gradientUnits="userSpaceOnUse" x1={x + width} y1={0} x2={x + travel} y2={0}>

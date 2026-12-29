@@ -1,7 +1,33 @@
 import { describe, expect, it } from "vitest";
 
-import { dropIndex, overshoot, peak } from "../../src/kit/ui/stretch";
+import { dropIndex, overshoot, peak, placeAt, slotsFor } from "../../src/kit/ui/stretch";
 import { stretch } from "../../src/kit/ui/theme";
+
+describe("where the places of a track stand", () => {
+  // Helix's five names at 390 px, as the browser draws them.
+  const names = [36.6, 55.2, 62.2, 52.7, 38.7];
+  const { widths, centres } = slotsFor(names, 350);
+
+  it("gives every name the same air, and the whole track to its slots", () => {
+    const air = widths.map((width, index) => width - names[index]!);
+    for (const each of air) expect(each).toBeCloseTo(air[0]!);
+    expect(widths.reduce((sum, width) => sum + width, 0)).toBeCloseTo(350);
+  });
+
+  it("puts each knob on its own slot, touching the next one's edge and no further", () => {
+    centres.forEach((centre, index) => {
+      const next = index + 1;
+      if (next < centres.length) expect(centre + widths[index]! / 2).toBeCloseTo(centres[next]! - widths[next]! / 2);
+    });
+  });
+
+  it("finds a place from a point on the track, between two and past the ends", () => {
+    centres.forEach((centre, index) => expect(placeAt(centre, centres)).toBeCloseTo(index));
+    expect(placeAt((centres[1]! + centres[2]!) / 2, centres)).toBeCloseTo(1.5);
+    expect(placeAt(0, centres)).toBeLessThan(0);
+    expect(placeAt(350, centres)).toBeGreaterThan(4);
+  });
+});
 
 describe("how far a knob passes its place", () => {
   it("is a share of the way, the way it was going, and never more than the most", () => {

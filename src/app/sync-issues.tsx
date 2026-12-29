@@ -15,7 +15,7 @@ import { useSyncStatus } from "../kit/sync/status";
 import { Body, Button, Card, EmptyState, Screen } from "../ui/components";
 import { appError } from "../kit/ui/dialog";
 import { HoldButton } from "../kit/ui/hold-button";
-import { spacing, type } from "../ui/theme";
+import { spacing, type, weight } from "../ui/theme";
 import { showNotice } from "../kit/ui/undo";
 
 export default function SyncIssuesScreen() {
@@ -76,8 +76,8 @@ export default function SyncIssuesScreen() {
           return (
             <Card key={letter.id}>
               <View style={{ gap: spacing.xs, marginBottom: spacing.md }}>
-                <Body>{title}</Body>
-                <Body muted>{missing.has(letter.id) ? tr.sync.missing : reason}</Body>
+                <Body style={{ fontWeight: weight.medium }}>{title}</Body>
+                <Body muted style={type.small}>{missing.has(letter.id) ? tr.sync.missing : reason}</Body>
                 <Body muted style={type.small}>{tr.sync.dismissBody}</Body>
               </View>
               <HoldButton

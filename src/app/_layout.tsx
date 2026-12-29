@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { AppState, Platform, View, useColorScheme } from "react-native";
+import { Animated, AppState, Platform, View, useColorScheme } from "react-native";
 import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider } from "expo-router";
 import Head from "expo-router/head";
 import { StatusBar } from "expo-status-bar";
@@ -25,7 +25,7 @@ import { Ground } from "../kit/ui/ground";
 import { groundSwitch } from "../kit/ui/ground-state";
 import { KeyboardSafeRoot } from "../kit/ui/keyboard-safe";
 import { useDatabaseHandoff } from "../kit/ui/database-handoff";
-import { Launch, useMarkDrawn } from "../kit/ui/launch";
+import { firstScreen, Launch, useMarkDrawn } from "../kit/ui/launch";
 import { DEFAULT_PALETTE_ID, isThemePreference, PALETTES, resolvePaletteId, ThemeContext, useTheme } from "../ui/theme";
 import { subscribeAppearance, ThemeDissolve, type Appearance } from "../kit/ui/theme-transition";
 import { ErrorBoundary } from "../kit/ui/error-boundary";
@@ -137,7 +137,7 @@ export default function RootLayout() {
           <View style={{ flex: 1, backgroundColor: theme.palette.background }}>
             <Ground />
             <KeyboardSafeRoot>
-              <View style={{ flex: 1 }}>
+              <Animated.View nativeID="first" style={firstScreen}>
                 {failed ? (
                   <BootFailure
                     retrying={database === "retrying"}
@@ -155,7 +155,7 @@ export default function RootLayout() {
                 <SharedLayer />
                 <OverlaySlot />
                 <ThemeDissolve />
-              </View>
+              </Animated.View>
             </KeyboardSafeRoot>
           </View>
         </RootFrame>

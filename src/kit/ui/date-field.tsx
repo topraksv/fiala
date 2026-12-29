@@ -25,6 +25,7 @@ import { useRevealed } from "./reveal";
 
 const WEEK = 7;
 const WEB = Platform.OS === "web";
+const ICON_RIGHT = spacing.xs + (controlSize.minimumTarget - iconSize.control) / 2;
 
 interface Range {
   /** The earliest and the latest day that can be picked, both included. */
@@ -82,7 +83,9 @@ export function DateField({
             borderWidth: edge,
             borderColor: error ? palette.error : open ? palette.focus : palette.controlBorder,
             borderRadius: field.radius,
-            paddingHorizontal: field.padX - edge,
+            paddingLeft: field.padX - edge,
+            // Its icon stands where a text field's own button centres one.
+            paddingRight: ICON_RIGHT - edge,
             paddingVertical: spacing.md - edge,
             flexDirection: "row",
             alignItems: "center",
@@ -104,7 +107,7 @@ export function DateField({
               focusOn(face.current);
             }}
             round
-            style={(state) => ({ ...fieldAccessoryStyle(palette, state), right: field.padX + iconSize.control })}
+            style={(state) => ({ ...fieldAccessoryStyle(palette, state), right: ICON_RIGHT + iconSize.control })}
           >
             <X accessible={false} size={iconSize.control} color={palette.textSecondary} strokeWidth={iconStroke.regular} />
           </Press>
@@ -212,7 +215,7 @@ function Month({ value, min, max, onPick }: Range & { value: ISODate | null; onP
         </Text>
         <IconButton icon={ChevronRight} label={tr.calendar.next} onPress={() => setMonth(addMonthsToKey(month, 1))} />
       </View>
-      <View aria-hidden importantForAccessibility="no-hide-descendants" style={{ flexDirection: "row", marginTop: spacing.xs }}>
+      <View aria-hidden style={{ flexDirection: "row", marginTop: spacing.xs }}>
         {tr.calendar.weekdays.map((day) => (
           <Text key={day} style={[type.small, { flex: 1, textAlign: "center", color: palette.textSecondary }]}>
             {day}

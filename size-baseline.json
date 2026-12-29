@@ -1,8 +1,8 @@
 {
-  "src": 1261984,
-  "srcLines": 31444,
-  "tests": 721674,
-  "testsLines": 15613,
+  "src": 1266256,
+  "srcLines": 31457,
+  "tests": 723945,
+  "testsLines": 15660,
   "raised": [
     {
       "on": "2026-11-30",
@@ -601,6 +601,14 @@
       "tests": 721674,
       "testsLines": 15613,
       "reason": "Redesign review: the launch mark's drawing is asked for with its module, so the first paint does not wait for a request"
+    },
+    {
+      "on": "2026-12-29",
+      "src": 1268936,
+      "srcLines": 31553,
+      "tests": 724333,
+      "testsLines": 15667,
+      "reason": "Redesign review: choices and chips fill a phone's line, enlarged text keeps its words, a low panel clears the keyboard"
     }
   ]
 }

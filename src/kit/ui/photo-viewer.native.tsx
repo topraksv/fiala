@@ -6,10 +6,10 @@
  * bundle (`photo-viewer.tsx`).
  */
 import { useState } from "react";
-import { useWindowDimensions } from "react-native";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
 
+import { useControlWindow } from "./dialog";
 import { PhotoViewerFrame, type PhotoViewerProps } from "./photo-viewer-frame";
 import { motion, photoViewer } from "../../ui/theme";
 import { clampPan, clampScale } from "./zoom";
@@ -17,7 +17,7 @@ import { clampPan, clampScale } from "./zoom";
 const SPRING = { ...motion.spring.entrance, reduceMotion: ReduceMotion.System };
 
 export function PhotoViewer({ uri, label, onClose }: PhotoViewerProps) {
-  const { width, height } = useWindowDimensions();
+  const { width, height } = useControlWindow();
   // The photo's width over its height, once loaded; the window's until then.
   const [ratio, setRatio] = useState(width / height);
   // Where `contain` draws it at 1x.

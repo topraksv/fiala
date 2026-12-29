@@ -33,7 +33,7 @@ import { confirmDiscard, useDirtyExitGuard } from "../kit/ui/dirty-exit";
 import { daysOf, doseAmount, WeekChips } from "../ui/doses";
 import { askHealthConsent, NamedChoices, ViewOnly } from "../ui/named-choices";
 import { navigateBack } from "../kit/ui/navigation";
-import { spacing } from "../ui/theme";
+import { field, spacing } from "../ui/theme";
 import { showNotice, showUndo } from "../kit/ui/undo";
 
 /** `8:30` and `08.30` are 08:30: a phone's keypad offers the one or the other. */
@@ -110,7 +110,7 @@ function PlanFacts({ plan }: { plan: CabinetDosePlan }) {
 function MedicinePick(props: { fixed: boolean; fallback?: string; product: CabinetProduct | undefined; offered: readonly CabinetProduct[]; missing: boolean; onPick: (id: string) => void }) {
   return (
     <>
-      <SectionHeader>{tr.doses.medicineSection}</SectionHeader>
+      <SectionHeader flush>{tr.doses.medicineSection}</SectionHeader>
       <MedicineRows {...props} />
       {props.missing ? <Notice tone="error" text={props.offered.length > 0 ? tr.doses.chooseMedicine : tr.doses.noMedicine} /> : null}
     </>
@@ -175,13 +175,16 @@ function TimesField({ times, read, attempted, onChange }: { times: readonly stri
                 error={attempted && read[at] == null ? tr.doses.timeInvalid : null}
               />
             </View>
-            {times.length > 1 ? <IconButton icon={X} field label={tr.doses.removeTime(time)} onPress={() => onChange(times.filter((_, which) => which !== at))} /> : null}
+            {times.length > 1 ? (
+              // As tall as the field, whose name stands inside it: the button is centred on the box, not on an error under it.
+              <View style={{ height: field.float.height, justifyContent: "center" }}>
+                <IconButton icon={X} field="float" label={tr.doses.removeTime(time)} onPress={() => onChange(times.filter((_, which) => which !== at))} />
+              </View>
+            ) : null}
           </View>
         ))}
         {times.length < TIMES_MAX ? (
-          <View style={{ alignItems: "flex-start" }}>
-            <Button label={tr.doses.addTime} icon={Plus} variant="ghost" size="sm" onPress={() => onChange([...times, ""])} />
-          </View>
+          <Button label={tr.doses.addTime} icon={Plus} variant="secondary" onPress={() => onChange([...times, ""])} />
         ) : null}
       </FieldCard>
     </>

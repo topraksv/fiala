@@ -82,4 +82,4 @@ export const personColors = {
 export const tour = { art: 122, text: 66, line: 5, block: 20, mark: 30, dot: { width: 6, active: 18 } } as const;
 
 /** A person's mark: a disc with their photo or their initial on their colour. */
-export const personMark = { size: 32, large: 72 } as const;
+export const personMark = { size: 36, large: 72 } as const;

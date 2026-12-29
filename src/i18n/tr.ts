@@ -189,11 +189,11 @@ export const tr = {
   },
   importFile: {
     title: "Dosyadan İçe Aktar",
-    hint: "İlk satırı başlık olan bir CSV ya da JSON dosyası seç; her satır bir kutu. Okunan sütunlar: Ad (zorunlu), Marka, Etken madde, Güç, Form, Ambalaj, Üretici, Barkod ya da karekod, Birim, SKT, Açılma, Miktar, Kişi, Yer, Seri, Parti, Takma ad, Not. Excel'de \"CSV UTF-8\" olarak kaydet.",
+    hint: "İlk satırı başlık olan bir CSV ya da JSON dosyası seç; her satır bir kutu. Okunan sütunlar: Ad (zorunlu), Marka, Etken madde, Güç, Form, Ambalaj, Üretici, Barkod ya da karekod, Birim, SKT, Açılma, Miktar, Kişi, Yer, Seri, Parti, Takma ad, Not. Excel'de \"CSV UTF‑8\" olarak kaydet.",
     pick: "Dosya Seç",
     pickAnother: "Başka Dosya Seç",
     tooLarge: "Dosya 2 MB'tan büyük. Daha küçük parçalara bölüp sırayla aktar.",
-    notUtf8: "Dosya UTF-8 değil, Türkçe harfler bozulur. Excel'de Farklı Kaydet → \"CSV UTF-8\" ile kaydedip yeniden seç.",
+    notUtf8: "Dosya UTF‑8 değil, Türkçe harfler bozulur. Excel'de Farklı Kaydet → \"CSV UTF‑8\" ile kaydedip yeniden seç.",
     readFailed: "Dosya okunamadı. Yeniden dene.",
     reasons: {
       unreadable: "Bu dosya okunamadı: JSON, her kutusu bir nesne olan bir liste olmalı.",
@@ -590,7 +590,7 @@ export const tr = {
     scan: "Karekodu Okut",
     scanHint: "Kutudaki karekodu ya da barkodu okut; okunan alanlar dolar, kaydetmeden önce kontrol edersin.",
     typeHint: "Kutudaki bilgileri yaz. Emin olmadığın alanı boş bırakabilirsin.",
-    scanRefused: "Kameraya izin verilmedi. Telefonun ayarlarından Fiala'ya kamera izni verebilir ya da bilgileri elle yazabilirsin.",
+    scanRefused: "Karekod okuyucu açılamadı. Telefonun ayarlarından kamera iznine bakabilir ya da bilgileri elle yazabilirsin.",
     unreadable: "Bu kod bir ilaç kutusunun kodu olarak okunamadı. Yeniden okut ya da bilgileri elle yaz.",
     matched: (name: string) => `Dolabındaki ${name} ile eşleşti; ürün bilgileri dolduruldu.`,
     unmatched: "Bu barkod dolabında da ilaç listesinde de yok. İlacın adını kutudan yaz.",
@@ -797,26 +797,6 @@ export const tr = {
       { title: "Tarihi geçmeden haber verir", body: "Durum, süresi geçen, yaklaşan ve azalan kutuları gösterir. Telefonda vakti gelince bildirim de gelir." },
       { title: "Ailenle paylaş", body: "Bir hane aç ve davet bağlantısı gönder: hanenin kutularını herkes görür, kimin neyi değiştirdiğini de. Özel kutuların sende kalır." },
     ],
-  },
-  help: {
-    title: "Yardım",
-    row: "Sık sorulan sorular, sürüm ve lisanslar",
-    noticeTitle: "Bilgilendirme amaçlıdır",
-    notice: "Fiala ilaçlarını kaydetmen ve hatırlaman içindir; tıbbi tavsiye, teşhis ya da tedavi yerine geçmez. Bir ilacı kullanmadan, bırakmadan ya da dozunu değiştirmeden önce hekimine ya da eczacına danış.",
-    faqSection: "Sık Sorulan Sorular",
-    faq: [
-      ["Verilerim nerede?", "Önce bu cihazda. Hesabınla, Supabase'in Frankfurt'taki sunucusuna da eşitlenir ve yalnız sen okursun. Ayrıntısı Aydınlatma Metni'nde."],
-      ["İnternet yokken çalışır mı?", "Evet. Her değişiklik önce cihaza yazılır, bağlantı gelince gönderilir. Gönderilmemiş değişiklik varken çıkış yapılmaz, kaybolmasın diye."],
-      ["Karekodu nasıl okuturum?", "Durum'daki Karekodu Okut düğmesiyle ya da İlaç Ekle'den. Kamera kutunun karekodunu ya da barkodunu okur; ürün, seri, parti ve son kullanma tarihi dolar. Web'de kamera yok, bilgileri elle yazabilirsin."],
-      ["Hatırlatmalar gelmiyor.", "Hatırlatmalar yalnız telefonda var. Ayarlar'daki Hatırlatmalar'ı aç ve telefonun sorduğu bildirim iznini ver; saatini ve türlerini de oradan seçersin."],
-      ["Bir kutuyu yanlışlıkla sildim.", "Silmenin hemen ardından çıkan Geri Al'a dokun. Dolaptan çıkardığın kutu silinmez: Dolabım'daki Çıkanlar filtresinde kalır, oradan dolaba geri alınır."],
-    ] as const satisfies readonly (readonly [string, string])[],
-    aboutSection: "Sürüm",
-    version: (version: string) => `Fiala ${version}`,
-    update: (iso: string) => `Son güncelleme: ${dateTimeLabel(iso)}`,
-    sourcesSection: "Kaynaklar ve Lisanslar",
-    sources: "Dolaptaki bilgiler senin yazdıkların, kutunun karekodu ve barkoduyla TİTCK ilaç listesinden gelir. Rehber'deki ilaçlar TİTCK listesinden, eczaneler OpenStreetMap'ten okunur.",
-    licensesHint: "Fiala şu açık kaynak yazılımlarla yapıldı. Lisans metinleri her paketin kendi deposunda.",
   },
   reminders: {
     title: "Hatırlatmalar",
@@ -1073,7 +1053,7 @@ export const tr = {
   backup: {
     fileName: (day: string) => `fiala-yedek-${day}`,
     tooLarge: "Yedek dosyası güvenli geri yükleme sınırını (15 MB) aşıyor.",
-    notUtf8: "Dosya UTF-8 değil; Fiala'nın yazdığı bir yedek seç.",
+    notUtf8: "Dosya UTF‑8 değil; Fiala'nın yazdığı bir yedek seç.",
     invalid: (reason: string) => `Geçersiz yedek dosyası: ${reason}.`,
     invalidAt: (table: string, row: number, reason: string) => `Geçersiz yedek dosyası. ${table} bölümündeki ${row}. kayıt alınamadı: ${reason}.`,
     reasons: {

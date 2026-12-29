@@ -29,7 +29,7 @@ export function emailIsWhole(value: string): boolean {
   return isEmail(value) && /\.[a-z]{2,}$/i.test(value.trim());
 }
 
-const EMAIL_DOMAINS = ["gmail.com", "outlook.com", "icloud.com"] as const;
+const EMAIL_DOMAINS = ["gmail.com", "hotmail.com", "outlook.com", "icloud.com"] as const;
 
 /** The common domains that could still finish the address: none before its "@", and none once it is whole. */
 export function emailDomains(value: string): string[] {

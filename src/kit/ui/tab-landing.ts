@@ -19,10 +19,9 @@ interface Box extends Point {
 const centres = new Map<string, Point>();
 const listeners = new Set<(name: string) => void>();
 
-/** `edge` is the bar's outline and padding, which the slots share nothing of. */
-export function placeTabs(names: readonly string[], bar: Box, edge: number): void {
-  const slot = (bar.width - edge * 2) / names.length;
-  names.forEach((name, index) => centres.set(name, { x: bar.x + edge + slot * (index + 0.5), y: bar.y + bar.height / 2 }));
+/** `along` is each tab's centre on the track, which starts `edge` points inside the bar. */
+export function placeTabs(names: readonly string[], bar: Box, edge: number, along: readonly number[]): void {
+  names.forEach((name, index) => centres.set(name, { x: bar.x + edge + (along[index] ?? 0), y: bar.y + bar.height / 2 }));
 }
 
 /** Window coordinates, or null before the bar has laid out. */

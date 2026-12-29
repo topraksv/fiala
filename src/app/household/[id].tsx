@@ -162,7 +162,7 @@ function Activity({ cabinetId }: { cabinetId: string }) {
       {activity.status === "error" ? (
         <ReadFailed queries={[activity]} />
       ) : activity.status === "loading" ? null : activity.data.length === 0 ? (
-        <Body muted style={{ marginBottom: spacing.md }}>{tr.sharing.noActivity}</Body>
+        <Card><Body muted>{tr.sharing.noActivity}</Body></Card>
       ) : (
         <Card rows>
           {activity.data.map((each) => (
@@ -278,7 +278,7 @@ function Invite({ household, me }: { household: Household; me: string }) {
         ) : (
           <Button label={tr.sharing.inviteCreate} icon={Link} loading={busy} disabled={busy} onPress={() => void create()} />
         )}
-        <View style={{ alignItems: "flex-start", marginTop: spacing.sm }}>
+        <View style={{ marginTop: spacing.sm }}>
           <Button label={tr.sharing.cancelInvites} variant="ghost" size="sm" onPress={() => void cancel()} />
         </View>
       </Card>

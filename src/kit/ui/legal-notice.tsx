@@ -112,7 +112,7 @@ export function LegalNoticeSheet({ onClose, onAccept }: { onClose: () => void; o
   const titleRef = useModalAccessibility(true);
   const modal = useModalSlot("sheet");
   return (
-    <Modal aria-label={tr.legal.title} transparent animationType={reducedMotion ? "none" : "fade"} visible onRequestClose={onClose} onDismiss={modal.onGone}>
+    <Modal aria-label={tr.legal.title} transparent animationType={reducedMotion ? "none" : "fade"} visible statusBarTranslucent navigationBarTranslucent onRequestClose={onClose} onDismiss={modal.onGone}>
       <View style={{ flex: 1, justifyContent: asSheet ? "flex-end" : "center", padding: asSheet ? 0 : spacing.lg }}>
         <Pressable accessible={false} tabIndex={-1} onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: palette.scrim }]} />
         <View

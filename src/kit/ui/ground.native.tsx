@@ -14,9 +14,10 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import { AppState, useWindowDimensions, View } from "react-native";
+import { AppState, View } from "react-native";
 import { Canvas, Fill, Shader, Skia } from "@shopify/react-native-skia";
 import { useDerivedValue, useFrameCallback, useSharedValue } from "react-native-reanimated";
+import { useSafeAreaFrame } from "react-native-safe-area-context";
 
 import { PACE, SKSL, type UNIFORMS } from "./ground-shader.js";
 import { onGroundPress, useGroundLook } from "./ground-state";
@@ -36,7 +37,8 @@ const away = (state: typeof AppState.currentState) => state === "background" || 
 /** Mounted once, as the first thing the root draws. */
 export function Ground() {
   const look = useGroundLook();
-  const { width, height } = useWindowDimensions();
+  // The root's own size: in Expo Go on Android the window's leaves the system bars out.
+  const { width, height } = useSafeAreaFrame();
   const [front, setFront] = useState(() => !away(AppState.currentState));
   const moving = effect != null && look.on && front;
 

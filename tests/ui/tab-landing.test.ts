@@ -9,10 +9,10 @@ import { describe, expect, it, vi } from "vitest";
 import { flightTo, landTab, onLanding, placeTabs, tabCentre } from "../../src/kit/ui/tab-landing";
 
 describe("placeTabs", () => {
-  it("puts each tab at the middle of its slot, inside the bar's edge", () => {
-    placeTabs(["index", "pantry"], { x: 16, y: 700, width: 208, height: 60 }, 4);
-    expect(tabCentre("index")).toEqual({ x: 16 + 4 + 50, y: 730 });
-    expect(tabCentre("pantry")).toEqual({ x: 16 + 4 + 150, y: 730 });
+  it("puts each tab at the middle of its own slot, inside the bar's edge", () => {
+    placeTabs(["index", "pantry"], { x: 16, y: 700, width: 208, height: 60 }, 4, [60, 160]);
+    expect(tabCentre("index")).toEqual({ x: 16 + 4 + 60, y: 730 });
+    expect(tabCentre("pantry")).toEqual({ x: 16 + 4 + 160, y: 730 });
   });
 
   it("knows nothing of a tab the bar has not laid out", () => {

@@ -40,7 +40,6 @@ const ROUTES = [
   "/fiala/data-privacy",
   "/fiala/data-reset",
   "/fiala/feedback",
-  "/fiala/help",
   "/fiala/names/people",
   "/fiala/names/locations",
   "/fiala/names/tags",

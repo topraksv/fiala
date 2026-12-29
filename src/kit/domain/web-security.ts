@@ -32,11 +32,13 @@ export function contentSecurityPolicy(supabaseUrl: string | undefined): string {
   const origin = trustedSupabaseOrigin(supabaseUrl);
   // The live households' socket (`src/kit/sync/live.ts`): the same project over `wss:`, or `ws:` on the local stack.
   const project = origin ? ` ${origin} ${origin.replace("http", "ws")}` : "";
+  // Metro's dev server evals every lazily loaded chunk; an export carries no such word.
+  const dev = process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : "";
   return [
     "default-src 'self'",
     // For the sqlite worker's WebAssembly: Chromium gives a worker loaded by URL
     // the policy of its own response, not this one, and boots without it.
-    "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
+    `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${dev}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self' data:",

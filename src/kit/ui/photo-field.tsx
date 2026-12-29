@@ -6,7 +6,7 @@
  */
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { Image, Platform, Text, View } from "react-native";
+import { Image, Platform, StyleSheet, Text, View } from "react-native";
 import Camera from "lucide-react-native/icons/camera";
 import ImagePlus from "lucide-react-native/icons/image-plus";
 import X from "lucide-react-native/icons/x";
@@ -49,6 +49,7 @@ function useStored(photoId: string | null | undefined, thumb: string | null | un
 
 export function PhotoField({
   title = tr.photos.title,
+  flush,
   name,
   photoId,
   thumb,
@@ -57,6 +58,8 @@ export function PhotoField({
   enlargeLabel = tr.photos.enlarge,
 }: {
   title?: string;
+  /** The heading opens a card, whose own padding is its room above. */
+  flush?: boolean;
   name: string;
   /** What the photo's tap, which opens it full screen, is called. */
   enlargeLabel?: string;
@@ -91,8 +94,8 @@ export function PhotoField({
       : [[Camera, tr.photos.camera, "camera"], [ImagePlus, tr.photos.library, "library"]];
   if (!onChange && !shown) return null;
   return (
-    <View>
-      <SectionHeader>{title}</SectionHeader>
+    <View style={{ marginBottom: flush ? 0 : spacing.md }}>
+      <SectionHeader flush={flush}>{title}</SectionHeader>
       <View style={{ gap: spacing.sm }}>
         <RefusedFile id={photoId} />
         {shown ? (
@@ -160,6 +163,9 @@ export function Source({ icon: Icon, label, onPress }: { icon: LucideIcon; label
           height: photoPreview.disc,
           borderRadius: circle(photoPreview.disc),
           backgroundColor: palette.primarySoft,
+          // Over a peach stretch of the ground the fill alone is the card's own colour.
+          borderWidth: StyleSheet.hairlineWidth,
+          borderColor: palette.primary,
           alignItems: "center",
           justifyContent: "center",
         }}

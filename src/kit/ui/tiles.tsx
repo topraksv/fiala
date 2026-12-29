@@ -5,7 +5,7 @@
 
 import type { LucideIcon } from "lucide-react-native";
 import type { ReactNode } from "react";
-import { type PressableStateCallbackType, Text, View, type ViewStyle } from "react-native";
+import { type PressableStateCallbackType, Text, useWindowDimensions, View, type ViewStyle } from "react-native";
 import { alpha, chip, iconSize, iconStroke, offset, optionTile, type Palette, spacing, type, useTheme, weight } from "../../ui/theme";
 import { rowsOf, useTileColumns } from "./components";
 import { chipPill, radioChoice } from "./controls";
@@ -15,11 +15,12 @@ import { useReduceTransparency } from "./glass-state";
 import { interactionSurface } from "./interaction";
 import { radioGroupKeys } from "./keys";
 import { Press } from "./press";
+import { chipColumns, shouldUseWideGutter } from "./responsive";
 import { tr } from "../../i18n/tr";
 
 /**
  * One answer of a few, as pills that wrap onto a second line rather than run
- * off the edge. Each is a 44-point box with the
+ * off the edge, on a phone filling every line to both sides. Each is a 44-point box with the
  * compact pill painted inside, as `IconButton`; the count follows its name.
  */
 export function Chips<T extends string | number | null>({
@@ -35,7 +36,11 @@ export function Chips<T extends string | number | null>({
   chosen: T | undefined;
   onChoose: (id: T) => void;
 }) {
+  // Its callers build `options` as they render, so the compiler's cache would never be hit.
+  "use no memo";
   const { palette } = useTheme();
+  const { width, fontScale } = useWindowDimensions();
+  const columns = chipColumns(options.map(({ name, count }) => (count == null ? name : `${name} ${count}`).length), width - 2 * (spacing.lg + spacing.md), fontScale);
   return (
     <View role="radiogroup" {...radioGroupKeys()} accessibilityLabel={label} style={{ flexDirection: "row", flexWrap: "wrap", columnGap: spacing.sm, marginBottom: spacing.sm }}>
       {options.map((option) => {
@@ -46,10 +51,11 @@ export function Chips<T extends string | number | null>({
           <Press
             key={String(option.id)}
             {...radioChoice({ label: tr.common.withDetail(option.name, option.count == null ? "" : String(option.count)), hint: disabled ? option.hint : undefined, selected, disabled, onPress: () => onChoose(option.id) })}
-            style={{ minHeight: chip.height, maxWidth: "100%", justifyContent: "center" }}
+            // The padding is the rows' gap once a large text size fills the target.
+            style={[{ minHeight: chip.height, maxWidth: "100%", justifyContent: "center", paddingVertical: spacing.xs }, !shouldUseWideGutter(width) && { flexGrow: 1, flexBasis: columns ? `${100 / columns - 4}%` : "auto" }]}
           >
             {(state) => (
-              <View {...FOCUS_BOX} style={chipPill(palette, state, selected, disabled)}>
+              <View {...FOCUS_BOX} style={[chipPill(palette, state, selected, disabled), columns === options.length && { paddingHorizontal: spacing.sm }]}>
                 {/* A typed name may be longer than the row: the pill keeps one line, and the whole name is what a screen reader hears. */}
                 <Text numberOfLines={1} style={[type.button, { color, flexShrink: 1 }]}>{option.name}</Text>
                 {option.count == null ? null : <Text style={[type.button, { color, fontWeight: weight.regular }]}>{option.count}</Text>}
@@ -64,6 +70,8 @@ export function Chips<T extends string | number | null>({
 
 /** Tiles in rows of as many as fit at this text size, each row's of one width and height; fewer than a row holds share it. */
 export function TileGrid({ wanted, children }: { wanted: number; children: ReactNode[] }) {
+  // The tiles are their caller's elements: only the rows round them are drawn again.
+  "use no memo";
   const columns = Math.min(useTileColumns(wanted), Math.max(1, children.length));
   return (
     <View style={{ gap: spacing.sm }}>

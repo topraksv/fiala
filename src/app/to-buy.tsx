@@ -18,7 +18,7 @@ import { tr } from "../i18n/tr";
 import { shareText } from "../kit/services/share";
 import { Card, EmptyState, FinishCard, IconButton, ListRow, ReadFailed, Screen, SectionHeader } from "../ui/components";
 import { appError } from "../kit/ui/dialog";
-import { density } from "../ui/theme";
+import { spacing } from "../ui/theme";
 import { showNotice, showUndo } from "../kit/ui/undo";
 
 const titleOf = (product: CabinetProduct) => tr.common.joined(product.name, product.strength ?? undefined);
@@ -70,7 +70,7 @@ export default function ToBuy() {
       {cabinet.status === "loading" ? null : wanted.length === 0 ? (
         <EmptyState icon={ShoppingBasket} title={tr.toBuy.emptyTitle} hint={tr.toBuy.emptyHint} />
       ) : (
-        <View style={{ gap: density.list.rowGap }}>
+        <View style={{ gap: spacing.md }}>
           {wanted.map((product) => (
             <FinishCard
               key={product.id}

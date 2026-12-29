@@ -21,12 +21,14 @@ import {
   Pressable,
   StyleSheet,
   Text,
+  TextInput,
   View,
   useWindowDimensions,
+  type ModalProps,
   type ViewStyle,
   type ViewInstance,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSafeAreaFrame, useSafeAreaInsets } from "react-native-safe-area-context";
 import { create } from "zustand";
 import { tr } from "../../i18n/tr";
 import { useModalAccessibility } from "./accessibility";
@@ -191,6 +193,51 @@ export function useAnswer<T>(settle: (value: T) => void): { visible: boolean; an
   return { visible, answer, gone };
 }
 
+export interface ControlBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Where a control stands, and the size of what it stands in (`useControlWindow`), both as `ControlModal` counts
+ * them. React Native's own window leaves the system bars out in Expo Go on Android.
+ */
+export const measureControl = (control: ViewInstance | null, then: (box: ControlBox) => void) =>
+  Platform.OS === "web"
+    ? control?.measureInWindow((x, y, width, height) => then({ x, y, width, height }))
+    : control?.measure((_x, _y, width, height, x, y) => then({ x, y, width, height }));
+export const useControlWindow = Platform.OS === "android" ? useSafeAreaFrame : useWindowDimensions;
+
+/** How long after `onShow` a modal's window surely takes the keyboard: 30 ms was once too soon on an emulator. */
+const KEYBOARD_MS = 300;
+
+/**
+ * On Android an `autoFocus` field in a modal has the focus and no keyboard: the window takes none until after `onShow`,
+ * and a field that has the focus does not ask for one. So it lets go and asks again. The page's own field is left alone.
+ */
+function AndroidModal(props: ModalProps) {
+  const [before] = useState(() => TextInput.State.currentlyFocusedInput());
+  const ask = () => {
+    const field = TextInput.State.currentlyFocusedInput();
+    if (field == null || field === before) return;
+    field.blur();
+    field.focus();
+  };
+  return (
+    <Modal
+      {...props}
+      onShow={() => {
+        setTimeout(ask, KEYBOARD_MS);
+      }}
+    />
+  );
+}
+
+// Chosen out here: the React Compiler keeps a branch taken inside a component in the web bundle.
+const AppModal = Platform.OS === "android" ? AndroidModal : Modal;
+
 /**
  * What opens out of a control on the page rather than over all of it: a menu, a panel grown from its button. No
  * dim, and a touch anywhere else closes it; to a screen reader that is a button, as the phone's own menus have it.
@@ -199,7 +246,7 @@ export function useAnswer<T>(settle: (value: T) => void): { visible: boolean; an
 export function ControlModal({ label, visible, onClose, onGone, children }: { label: string; visible: boolean; onClose: () => void; onGone: () => void; children: ReactNode }) {
   const modal = useModalSlot("sheet");
   return (
-    <Modal
+    <AppModal
       aria-label={label}
       transparent
       animationType="none"
@@ -216,7 +263,7 @@ export function ControlModal({ label, visible, onClose, onGone, children }: { la
       <Pressable accessibilityRole="button" accessibilityLabel={tr.common.close} tabIndex={-1} style={StyleSheet.absoluteFill} onPress={onClose} />
       {children}
       {modal.slot}
-    </Modal>
+    </AppModal>
   );
 }
 
@@ -517,11 +564,13 @@ export function DialogShell({
   return (
     // On the web the Modal is the element with `role="dialog"`, and takes the
     // name there; a label on a generic element inside it names nothing.
-    <Modal
+    <AppModal
       aria-label={title}
       transparent
       animationType={WEB || reducedMotion ? "none" : "fade"}
       visible={shown}
+      statusBarTranslucent
+      navigationBarTranslucent
       onRequestClose={onDismiss}
       onDismiss={() => {
         modal.onGone();
@@ -594,7 +643,7 @@ export function DialogShell({
         </Animated.View>
       </Pressable>
       {modal.slot}
-    </Modal>
+    </AppModal>
   );
 }
 

@@ -85,6 +85,8 @@ function fieldStyle(palette: Palette, { focused, invalid, floats, trailing, edit
   return {
     ...box,
     ...(multiline ? { minHeight: field.multiline * grow, textAlignVertical: "top" } : null),
+    // One line stands centred in its box; many start at the top, and as far under the name.
+    ...(multiline && floats ? { paddingTop: (field.float.padTop + spacing.xs) * grow - edge } : null),
     // A phone ends a placeholder too long for its one line in an ellipsis by itself; a browser cuts it mid-letter.
     ...(ON_UI || multiline ? null : ({ textOverflow: "ellipsis" } as object)),
     // A border rather than the design base's inset shadow, which Android can drop from a TextInput.
@@ -518,7 +520,7 @@ export function CodeField({ ref, value, onChangeText, label, error, style, ...pr
     <View style={style as StyleProp<ViewStyle>}>
       {label ? <FieldLabel>{label}</FieldLabel> : null}
       <Animated.View style={[{ width: "100%", maxWidth: CODE_LENGTH * codeBox.width + CODE_GAPS, alignSelf: "center" }, shaken]}>
-        <View aria-hidden importantForAccessibility="no-hide-descendants" onLayout={(event) => setWidth(event.nativeEvent.layout.width)} style={{ flexDirection: "row", gap: codeBox.gap }}>
+        <View aria-hidden onLayout={(event) => setWidth(event.nativeEvent.layout.width)} style={{ flexDirection: "row", gap: codeBox.gap }}>
           {CODE_SLOTS.map((slotAt) => (
             <View
               key={slotAt}

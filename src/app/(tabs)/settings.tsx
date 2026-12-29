@@ -4,7 +4,6 @@ import { router, useFocusEffect } from "expo-router";
 import * as LocalAuthentication from "expo-local-authentication";
 import Bell from "lucide-react-native/icons/bell";
 import BookOpen from "lucide-react-native/icons/book-open";
-import CircleQuestionMark from "lucide-react-native/icons/circle-question-mark";
 import CircleUserRound from "lucide-react-native/icons/circle-user-round";
 import DatabaseBackup from "lucide-react-native/icons/database-backup";
 import House from "lucide-react-native/icons/house";
@@ -79,7 +78,6 @@ export default function SettingsScreen() {
         }
         help={
           <>
-            <ListRow icon={CircleQuestionMark} title={tr.help.title} subtitle={tr.help.row} chevron onPress={() => router.push("/help")} />
             <ListRow icon={BookOpen} title={tr.tour.replay} subtitle={tr.tour.replayDesc} chevron onPress={() => setTouring(true)} />
             <ListRow icon={ShieldCheck} title={tr.legal.title} subtitle={tr.legal.subtitle} chevron onPress={() => router.push("/privacy")} />
             <ListRow icon={MessageSquare} title={tr.feedback.title} subtitle={tr.feedback.settingsDesc} chevron onPress={() => router.push("/feedback")} />
@@ -214,7 +212,7 @@ function Greeting({ me }: { me?: Parameters<typeof PersonMark>[0]["person"] }) {
         <Text accessibilityRole="header" aria-level={2} style={[type.heading, { color: palette.textStrong }]}>
           {me ? tr.settings.named(tr.settings.greeting[partOfDay(now)], me.name) : tr.settings.greeting[partOfDay(now)]}
         </Text>
-        <Body muted>{tr.settings.welcome}</Body>
+        <Body muted style={type.small}>{tr.settings.welcome}</Body>
       </View>
     </View>
   );

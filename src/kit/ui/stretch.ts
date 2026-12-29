@@ -1,6 +1,6 @@
 /**
- * How a knob or thumb travels between equal places on a track: how far it passes the one it goes to, how much its
- * speed stretches it, and where a let-go one lands. Places are counted in slots from the first. Kept free of React
+ * How a knob or thumb travels between places on a track: where they stand, how far it passes the one it goes to, how
+ * much its speed stretches it, and where a let-go one lands. Places are counted in slots from the first. Kept free of React
  * Native so its sums are tested.
  */
 
@@ -12,6 +12,21 @@ const SECOND = 1000;
 type Spring = Record<keyof typeof ENTRANCE, number>;
 
 const clamp = (value: number, last: number) => Math.min(last, Math.max(0, value));
+
+/** Slots along `track` points, each as wide as its name and an even share of what the names leave: the same air at both sides of every one. */
+export function slotsFor(names: readonly number[], track: number): { widths: number[]; centres: number[] } {
+  const air = (track - names.reduce((sum, name) => sum + name, 0)) / names.length;
+  let edge = 0;
+  const widths = names.map((name) => name + air);
+  return { widths, centres: widths.map((width) => (edge += width) - width / 2) };
+}
+
+/** The place whose centre is `x` points along the track, between two of them and past either end too. */
+export function placeAt(x: number, centres: readonly number[]): number {
+  const next = clamp(centres.filter((centre) => centre < x).length, centres.length - 1) || 1;
+  const from = centres[next - 1] ?? 0;
+  return next - 1 + (x - from) / ((centres[next] ?? 1) - from);
+}
 
 /** How many points past its place a travel of `points` carries the knob, signed as the travel is: none at an end, which has a wall behind it. */
 export function overshoot(points: number, end: boolean): number {

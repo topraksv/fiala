@@ -94,7 +94,7 @@ export default function DocumentScreen() {
       {editable ? (
         <>
           <Placement document={document} />
-          <View style={{ alignItems: "flex-start", marginVertical: spacing.lg }}>
+          <View style={{ marginVertical: spacing.lg }}>
             <Button
               label={document.archived ? tr.documents.unarchive : tr.documents.archive}
               icon={document.archived ? ArchiveRestore : Archive}
@@ -149,7 +149,7 @@ function Details({ document, editable }: { document: CabinetDocument; editable: 
   return (
     <>
       <SectionHeader>{tr.documents.kindSection}</SectionHeader>
-      <Card>
+      <Card style={{ paddingTop: spacing.sm, paddingBottom: 0 }}>
         <Chips label={tr.documents.kindSection} options={KINDS} chosen={document.kind} onChoose={(kind) => void record(() => editDocument(document.id, { kind }))} />
       </Card>
       <SectionHeader>{tr.product.detailsSection}</SectionHeader>
@@ -246,8 +246,14 @@ function FileCard({ document, title }: { document: CabinetDocument; title: strin
           ) : null}
           <Button label={tr.documents.open} icon={ExternalLink} onPress={() => void open()} />
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-            <Button label={web ? tr.documents.download : tr.documents.share} icon={web ? Download : Share} variant="secondary" onPress={() => void share()} />
-            {fileType === "pdf" ? <Button label={tr.documents.readLeaflet} icon={BookOpen} variant="secondary" onPress={() => void readLeaflet().catch(() => appError(tr.documents.fileFailed))} /> : null}
+            <View style={{ flexGrow: 1 }}>
+              <Button label={web ? tr.documents.download : tr.documents.share} icon={web ? Download : Share} variant="secondary" onPress={() => void share()} />
+            </View>
+            {fileType === "pdf" ? (
+              <View style={{ flexGrow: 1 }}>
+                <Button label={tr.documents.readLeaflet} icon={BookOpen} variant="secondary" onPress={() => void readLeaflet().catch(() => appError(tr.documents.fileFailed))} />
+              </View>
+            ) : null}
           </View>
         </View>
       </Card>

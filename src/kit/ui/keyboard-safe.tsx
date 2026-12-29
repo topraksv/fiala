@@ -6,8 +6,8 @@
  * visual viewport after the browser has made room for the keyboard.
  */
 
-import { useEffect, useImperativeHandle, useRef, type ReactNode, type Ref } from "react";
-import { ScrollView, StyleSheet, type ScrollViewProps, type ScrollViewInstance } from "react-native";
+import { useEffect, useImperativeHandle, useRef, type ComponentType, type ReactNode, type Ref } from "react";
+import { ScrollView, StyleSheet, View, type ScrollViewProps, type ScrollViewInstance, type ViewProps } from "react-native";
 import { isReducedMotion } from "./motion";
 import { isMobileViewportWidth } from "./responsive";
 import { Scroller } from "./reveal";
@@ -29,6 +29,17 @@ export function KeyboardSafeScrollView({ ref, bottomOffset: _bottomOffset, extra
     </Scroller>
   );
 }
+
+export interface KeyboardRaisedProps extends ViewProps {
+  /** What it stands above while the keyboard is down: the keyboard covers that, so it is taken off the rise. */
+  room: number;
+}
+
+/** What floats at the window's foot and has to be seen over the native keyboard. */
+export const KeyboardRaised: ComponentType<KeyboardRaisedProps> = View;
+
+/** How much of the window's foot the keyboard covers, for a panel that places itself: a browser gives the window less height instead. */
+export const useKeyboardCover = () => 0;
 
 /** Mobile browsers resize the visual viewport after focus; the second pass lands the field once it has. */
 const SETTLE_MS = 220;

@@ -2,8 +2,8 @@
 
 import { useImperativeHandle, useRef, type ReactNode, type Ref } from "react";
 import { StyleSheet, type ScrollViewInstance } from "react-native";
-import { KeyboardAwareScrollView, KeyboardProvider, type KeyboardAwareScrollViewRef } from "react-native-keyboard-controller";
-import type { KeyboardSafeScrollViewProps } from "./keyboard-safe";
+import { KeyboardAwareScrollView, KeyboardProvider, KeyboardStickyView, useKeyboardState, type KeyboardAwareScrollViewRef } from "react-native-keyboard-controller";
+import type { KeyboardRaisedProps, KeyboardSafeScrollViewProps } from "./keyboard-safe";
 import { Scroller } from "./reveal";
 
 /**
@@ -26,7 +26,20 @@ export function KeyboardSafeScrollView({ ref, ...props }: KeyboardSafeScrollView
   );
 }
 
-/** Preloading can flash a keyboard on cold launch, so focus remains on demand. */
+export function KeyboardRaised({ room, ...props }: KeyboardRaisedProps) {
+  return <KeyboardStickyView offset={{ opened: room }} {...props} />;
+}
+
+export const useKeyboardCover = () => useKeyboardState((state) => state.height);
+
+/**
+ * Preloading can flash a keyboard on cold launch, so focus remains on demand. Both bars are named translucent:
+ * the controller cannot tell that Expo Go's window is edge-to-edge, and otherwise holds the app between the bars.
+ */
 export function KeyboardSafeRoot({ children }: { children: ReactNode }) {
-  return <KeyboardProvider preload={false}>{children}</KeyboardProvider>;
+  return (
+    <KeyboardProvider preload={false} statusBarTranslucent navigationBarTranslucent>
+      {children}
+    </KeyboardProvider>
+  );
 }

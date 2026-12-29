@@ -15,7 +15,7 @@ import Trash from "lucide-react-native/icons/trash";
 import { SIGN_OUT_PENDING_CHANGES, useSession, type AccountOperation } from "../auth/session";
 import { setAccountFrozen } from "../data/settings";
 import { tr } from "../../i18n/tr";
-import { Button, EmptyState } from "../../ui/components";
+import { Body, Button, EmptyState } from "../../ui/components";
 import { appConfirm, appError, appPrompt } from "./dialog";
 import { useWaitBreath } from "./motion";
 import { borderWidth, circle, motion, operationWait, spacing, type, useTheme } from "../../ui/theme";
@@ -72,9 +72,7 @@ export function OperationWait({ operation }: { operation: AccountOperation }) {
         </View>
         <View style={{ gap: spacing.sm, alignItems: "center" }}>
           <Text style={[type.heading, { color: operation === "delete" ? palette.errorText : palette.textStrong, textAlign: "center" }]}>{title}</Text>
-          <Text accessibilityLiveRegion="polite" style={[type.body, { color: palette.textSecondary, textAlign: "center" }]}>
-            {body}
-          </Text>
+          <Body muted accessibilityLiveRegion="polite" style={{ textAlign: "center" }}>{body}</Body>
         </View>
       </View>
     </View>

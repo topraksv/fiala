@@ -12,6 +12,7 @@ import { selectionTap } from "./haptics";
 import { interactionSurface } from "./interaction";
 import { radioGroupKeys } from "./keys";
 import { Press } from "./press";
+import { slotsFor } from "./stretch";
 import { Knob, KNOB_TRACK, useKnob } from "./tab-bar";
 import { borderWidth, glass, segmented, spacing, type, useTheme } from "../../ui/theme";
 
@@ -30,13 +31,15 @@ export function Segmented<T extends string>({ label, options, chosen, onChoose, 
   const dark = scheme === "dark";
   const view = useRef<ViewInstance>(null);
   const [width, setWidth] = useState(0);
-  const slot = width > 0 ? (width - segmented.padding * 2) / options.length : 0;
+  const track = Math.max(0, width - segmented.padding * 2);
+  const slot = track / options.length;
+  const slots = slotsFor(options.map(() => 0), track);
   const index = options.findIndex((option) => option.id === chosen);
   const { knob, over } = useKnob({
     view,
     padding: segmented.padding,
     chosen: index,
-    count: options.length,
+    centres: slots.centres,
     slot,
     drop: (at) => {
       const next = options[at];
@@ -72,7 +75,8 @@ export function Segmented<T extends string>({ label, options, chosen, onChoose, 
       {slot > 0 && index >= 0 ? (
         <Knob
           knob={knob}
-          slot={slot}
+          slots={slots}
+          at={over ?? index}
           inset={KNOB_INSET}
           left={segmented.padding}
           corner={segmented.knob.radius}

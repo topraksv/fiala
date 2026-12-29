@@ -9,7 +9,7 @@ import { selectionTapIfChanged } from "../../kit/ui/haptics";
 import { TABS } from "../../parts/screen-parts";
 import { TabBar, tabBarIcon } from "../../kit/ui/tab-bar";
 
-const ALL_TABS: typeof TABS = [...TABS, { name: "settings", title: tr.tabs.settings, Icon: Settings, moves: "gear", startsOver: true }];
+const ALL_TABS: typeof TABS = [...TABS, { name: "settings", title: tr.tabs.settings, Icon: Settings, moves: "turn", startsOver: true }];
 
 /**
  * On the web, popping a blurred stack is a `history.go(-1)` that expo-router 58 waits 100 ms for; a slower popstate

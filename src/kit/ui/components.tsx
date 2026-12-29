@@ -210,7 +210,7 @@ export function Screen({
   const flat = useReduceTransparency();
   const reducedMotion = useReducedMotion();
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+  const { width, height, fontScale } = useWindowDimensions();
   // Pressing the tab you are on returns its screen to the top.
   const ownRef = useRef<ScrollViewInstance>(null);
   const scroller = scrollRef ?? ownRef;
@@ -232,7 +232,9 @@ export function Screen({
       aria-level={1}
       style={[
         type.title,
-        { color: palette.textStrong, flex: 1, minWidth: 0 },
+        // Enlarged, it asks for its whole width: a one-word title broke mid-word beside its controls, which now go under it.
+        // No `flexShrink`: Yoga gives a row's only child that both grows and shrinks a basis of 0, whatever this says.
+        { color: palette.textStrong, flexGrow: 1, flexBasis: fontScale > 1 ? "auto" : 0, minWidth: 0 },
         collapsing && {
           transformOrigin: "0% 100%",
           opacity: scrollY.interpolate(headerCurve((progress) => 1 - progress, reducedMotion)),
@@ -329,7 +331,7 @@ function PageHead({ heading, back, actions }: { heading: ReactNode; back?: Href;
       {/* One height whether or not the title carries controls, so the five
           tabs' titles sit on one line as the bar switches between them. */}
       {heading != null ? (
-        <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm, marginBottom: spacing.lg, minHeight: controlSize.minimumTarget }}>
+        <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", alignContent: "center", gap: spacing.sm, marginBottom: spacing.lg, minHeight: controlSize.minimumTarget }}>
           {heading}
           {back == null ? <HeaderBar>{actions}</HeaderBar> : null}
         </View>
@@ -420,16 +422,18 @@ export function Divider({ flush = false }: { flush?: boolean }) {
  * A section owns both sides of itself, because it separates two groups; `flush` drops the gap above, for a header
  * that opens a card rather than follows rows. `trailing` is what the section comes to, on the name's own line.
  * Over cards its words start where theirs do; the cards are what the eye should meet first, so it is small and quiet.
+ * `stacked` stands in a column that spaces its children, so it adds no room of its own under it. `bare` heads a page
+ * with no cards: nothing holds its section together but the name, so it reads as a title on the page's own edge.
  */
-export function SectionHeader({ children, description, trailing, flush = false }: { children: ReactNode; description?: string; trailing?: ReactNode; flush?: boolean }) {
+export function SectionHeader({ children, description, trailing, flush, stacked, bare }: { children: ReactNode; description?: string; trailing?: ReactNode; flush?: boolean; stacked?: boolean; bare?: boolean }) {
   const { palette } = useTheme();
-  const inset = useContext(InCard) ? 0 : density.list.cardPadding;
+  const inset = useContext(InCard) || bare ? 0 : density.list.cardPadding;
   const name = (
-    <View style={{ marginTop: flush ? 0 : density.list.sectionGap, marginBottom: description ? offset.tight : spacing.sm, paddingHorizontal: inset, flexDirection: "row", alignItems: "center", gap: spacing.md }}>
+    <View style={{ marginTop: flush ? 0 : density.list.sectionGap, marginBottom: stacked ? 0 : description ? offset.tight : spacing.sm, paddingHorizontal: inset, flexDirection: "row", alignItems: "center", gap: spacing.md }}>
       <Text
         accessibilityRole="header"
         aria-level={2}
-        style={[type.label, { color: palette.textSecondary, flex: 1, minWidth: 0 }]}
+        style={[bare ? type.sectionTitle : type.label, { color: bare ? palette.textStrong : palette.textSecondary, flex: 1, minWidth: 0 }]}
       >
         {children}
       </Text>

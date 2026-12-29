@@ -26,7 +26,7 @@ import { RowMotion } from "../../kit/ui/layout-motion";
 import { MorphPrompt } from "../../kit/ui/morph";
 import { bornHere } from "../../kit/ui/row-birth";
 import { carry, Carried } from "../../kit/ui/shared-layer";
-import { motion } from "../../ui/theme";
+import { motion, spacing } from "../../ui/theme";
 import { showUndo } from "../../kit/ui/undo";
 
 const TABLES: readonly NamedTable[] = ["people", "locations", "tags"];
@@ -129,7 +129,7 @@ function Names({ table, cabinetId, alone }: { table: NamedTable; cabinetId: stri
         </Card>
       )}
       {editable ? (
-        <View ref={adder} collapsable={false} style={{ alignSelf: alone && rows.length === 0 ? "center" : "flex-start" }}>
+        <View ref={adder} collapsable={false} style={alone && rows.length === 0 ? { alignSelf: "center" } : { marginBottom: spacing.md }}>
           <MorphPrompt
             labelled
             icon={ICONS[table]}

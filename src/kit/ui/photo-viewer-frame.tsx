@@ -24,7 +24,7 @@ export function PhotoViewerFrame({ label, onClose, children }: Omit<PhotoViewerP
   const reducedMotion = useReducedMotion();
   const insets = useSafeAreaInsets();
   return (
-    <Modal aria-label={label} animationType={reducedMotion ? "none" : "fade"} visible onRequestClose={onClose} statusBarTranslucent>
+    <Modal aria-label={label} animationType={reducedMotion ? "none" : "fade"} visible onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
       <View style={{ flex: 1, backgroundColor: photoViewer.backdrop }}>
         {children}
         <View style={{ position: "absolute", top: insets.top + spacing.sm, right: Math.max(insets.right, spacing.sm) }}>

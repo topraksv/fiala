@@ -16,6 +16,7 @@ import { appError } from "./dialog";
 import { pane } from "./glass";
 import { useReduceTransparency } from "./glass-state";
 import { errorNotice, selectionTap, successNotice } from "./haptics";
+import { KeyboardRaised } from "./keyboard-safe";
 import { webKeys } from "./keys";
 import { isReducedMotion, springTo, useReducedMotion, useSpringTo } from "./motion";
 import { announce, SuccessPop } from "./states";
@@ -490,11 +491,12 @@ export function UndoSnackbar() {
   if (stack.bars.length === 0) return null;
   const nav = navigationInset({ bottomInset: insets.bottom, isWeb: Platform.OS === "web" });
   return (
-    <View
+    <KeyboardRaised
+      room={nav.bottom}
       // It floats over the tab bar's clearance, not a hard-coded offset that drifts when the bar changes.
       style={{ position: "absolute", left: spacing.lg, right: spacing.lg, bottom: nav.bottom + spacing.md, alignItems: "center", pointerEvents: "box-none" }}
     >
       <Stack stack={stack} />
-    </View>
+    </KeyboardRaised>
   );
 }

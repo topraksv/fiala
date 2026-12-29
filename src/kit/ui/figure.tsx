@@ -86,10 +86,10 @@ function DigitStrip({ value, up, rank, still, glyphs }: { value: number; up: boo
       Animated.spring(at, { toValue: to, delay: rank * motion.digitStagger, useNativeDriver: ON_UI, ...motion.spring.digit }).start();
     });
   }, [at, value, up, rank, still]);
-  const last = DIGIT_STRIP.length - 1;
   return (
     <View style={{ ...WINDOW, height: glyphs.row }}>
-      <Animated.Text allowFontScaling={false} style={[glyphs.text, { transform: [{ translateY: at.interpolate({ inputRange: [0, last], outputRange: [0, -last * glyphs.row] }) }] }]}>
+      {/* Its height is stated: a phone lays a text out within its box's height, which is one row. */}
+      <Animated.Text allowFontScaling={false} style={[glyphs.text, { height: DIGIT_STRIP.length * glyphs.row, transform: [{ translateY: at.interpolate({ inputRange: [0, 1], outputRange: [0, -glyphs.row] }) }] }]}>
         {STRIP}
       </Animated.Text>
     </View>
@@ -207,7 +207,7 @@ export function Figure({ value, label, style }: { value: string; label: string; 
   return (
     // An `img` on the web, where a plain box takes no name.
     <View accessible accessibilityRole={Platform.OS === "web" ? "image" : "text"} accessibilityLabel={label}>
-      <View aria-hidden importantForAccessibility="no-hide-descendants" style={COLUMNS}>
+      <View aria-hidden style={COLUMNS}>
         {shown.columns.map((column) => (
           <FigureColumn key={column.id} column={column} {...shared} />
         ))}

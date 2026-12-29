@@ -1,14 +1,12 @@
 /** The primitives every screen is built from: screens, cards, fields, rows, tiles, buttons and notices. */
 
 import type { LucideIcon } from "lucide-react-native";
-import ChevronDown from "lucide-react-native/icons/chevron-down";
 import Plus from "lucide-react-native/icons/plus";
 import type { ComponentProps, ReactNode } from "react";
-import { Text, View, type ViewProps } from "react-native";
+import { Text, useWindowDimensions, View } from "react-native";
 
 import { tr } from "../i18n/tr";
-import { Body, Button, Card, cardEdge, chipPill, IconButton, ListRow } from "../kit/ui/components";
-import { FOCUS_BOX } from "../kit/ui/focus-ring";
+import { Body, Button, Card, cardEdge, IconButton, ListRow } from "../kit/ui/components";
 import { pane } from "../kit/ui/glass";
 import { useReduceTransparency } from "../kit/ui/glass-state";
 import { interactionSurface } from "../kit/ui/interaction";
@@ -16,45 +14,13 @@ import { RowMotion } from "../kit/ui/layout-motion";
 import { Press } from "../kit/ui/press";
 import type { RowAction } from "../kit/ui/rows";
 import { RowSwipe } from "../kit/ui/row-swipe";
-import { chip, controlSize, density, iconSize, iconStroke, offset, pillButton, radius, spacing, type, useTheme, weight } from "./theme";
+import { controlSize, density, iconSize, iconStroke, offset, pillButton, radius, spacing, type, useTheme, weight } from "./theme";
 
 export * from "../kit/ui/components";
 
-/** A chip that opens a choice under it rather than being one: the filter's name and its answer, with a chevron. */
-export function DisclosureChip({ icon: Icon, label, expanded, onPress }: { icon: LucideIcon; label: string; expanded: boolean; onPress: () => void }) {
-  const { palette } = useTheme();
-  return (
-    <Press
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      aria-expanded={expanded}
-      accessibilityState={{ expanded }}
-      onPress={onPress}
-      style={{ minHeight: chip.height, justifyContent: "center" }}
-    >
-      {(state) => (
-        <View {...FOCUS_BOX} style={chipPill(palette, state, false)}>
-          <Icon accessible={false} size={iconSize.compact} color={palette.accentText} strokeWidth={iconStroke.regular} />
-          <Text style={[type.button, { color: palette.text }]}>{label}</Text>
-          <ChevronDown accessible={false} size={iconSize.compact} color={palette.textSecondary} strokeWidth={iconStroke.regular} />
-        </View>
-      )}
-    </Press>
-  );
-}
-
-/** A row of chips and disclosure chips, wrapping onto a second line rather than running off the edge. */
-export function ChipRow({ children, ...props }: ViewProps & { children: ReactNode }) {
-  return (
-    <View {...props} style={{ flexDirection: "row", flexWrap: "wrap", columnGap: spacing.sm, marginBottom: spacing.sm }}>
-      {children}
-    </View>
-  );
-}
-
-/** What a screen is for, under its title; its words start where a section's name does. */
+/** What a screen is for, under its title, as the kit's own pages say it. */
 export function Intro({ children }: { children: string }) {
-  return <Body muted style={[type.small, { marginBottom: spacing.md, paddingHorizontal: density.list.cardPadding }]}>{children}</Body>;
+  return <Body muted style={{ marginBottom: spacing.md }}>{children}</Body>;
 }
 
 /** A quiet act standing on the ground: its words, not its unseen pill, start where a section's name does. */
@@ -85,7 +51,7 @@ export function FinishCard({ finish, ...row }: Omit<ComponentProps<typeof ListRo
       <RowSwipe right={finish ? { ...finish, tone: "secondary" } : undefined}>
         <Card rows style={{ marginBottom: 0 }}>
           {finish?.text ? (
-            <ListRow {...row} footer={<View style={{ alignItems: "flex-start", marginTop: spacing.xs }}><IconButton icon={finish.icon} label={finish.label} text={finish.text} tone="primary" onPress={finish.run} /></View>} />
+            <ListRow {...row} footer={<View style={{ marginTop: spacing.sm, marginBottom: offset.tight }}><Button icon={finish.icon} label={finish.text} accessibilityLabel={finish.label} variant="secondary" size="sm" onPress={finish.run} /></View>} />
           ) : (
             <ListRow {...row} right={finish ? <IconButton icon={finish.icon} label={finish.label} tone="primary" onPress={finish.run} /> : undefined} />
           )}
@@ -101,19 +67,22 @@ export function AddPrompt({ text, label, onPress }: { text: string; label: strin
     <Card>
       {/* A long button on a narrow phone goes under the sentence, or the sentence is left a column of single words. */}
       <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.md }}>
-        <View style={{ flexGrow: 1, flexBasis: 160, minWidth: 0 }}>
+        <View style={{ flexGrow: 1000, flexBasis: 160, minWidth: 0 }}>
           <Body muted>{text}</Body>
         </View>
-        <Button label={label} icon={Plus} variant="secondary" size="sm" onPress={onPress} />
+        <View style={{ flexGrow: 1 }}>
+          <Button label={label} icon={Plus} variant="secondary" size="sm" onPress={onPress} />
+        </View>
       </View>
     </Card>
   );
 }
 
-/** A small card that opens a screen — its mark, a name, a line — two to a row where a full row would be mostly empty. */
+/** A small card that opens a screen — its mark, a name, a line — two to a row where a full row would be mostly empty, one where the text is enlarged. */
 export function CompactCard({ icon: Icon, title, subtitle, onPress }: { icon: LucideIcon; title: string; subtitle: string; onPress: () => void }) {
   const { palette, scheme } = useTheme();
   const glass = pane(scheme, "card", useReduceTransparency());
+  const { fontScale } = useWindowDimensions();
   return (
     <Press
       accessibilityRole="button"
@@ -121,7 +90,7 @@ export function CompactCard({ icon: Icon, title, subtitle, onPress }: { icon: Lu
       onPress={onPress}
       light
       lift
-      style={(state) => ({ ...glass, ...cardEdge(scheme), flex: 1, flexBasis: 0, minWidth: 0, flexDirection: "row", alignItems: "flex-start", gap: spacing.md, ...interactionSurface(palette, state, { base: glass.backgroundColor as string }) })}
+      style={(state) => ({ ...glass, ...cardEdge(scheme), flex: 1, flexBasis: 130 * fontScale, minWidth: 0, flexDirection: "row", alignItems: "flex-start", gap: spacing.md, ...interactionSurface(palette, state, { base: glass.backgroundColor as string }) })}
     >
       <View
         accessible={false}

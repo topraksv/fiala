@@ -13,11 +13,11 @@ import { isEmail } from "../kit/domain/names";
 import { FEEDBACK_CATEGORIES, FEEDBACK_MESSAGE_MAX, FEEDBACK_MESSAGE_MIN, MAX_FEEDBACK_IMAGES, feedbackMessageRejection, isFeedbackCategory, type FeedbackCategory } from "../kit/domain/feedback";
 import { tr } from "../i18n/tr";
 import { sendFeedback, type FeedbackResult } from "../kit/services/feedback";
-import { Body, Button, Card, ChoiceTile, FieldError, IconButton, Notice, Screen, SectionHeader, TextField } from "../ui/components";
+import { Body, Button, ChoiceTile, EMAIL_FIELD, FieldError, IconButton, Notice, rowsOf, Screen, SectionHeader, TextField, useTileColumns } from "../ui/components";
 import { useDirtyExitGuard } from "../kit/ui/dirty-exit";
 import { radioGroupKeys } from "../kit/ui/keys";
 import { navigateBack } from "../kit/ui/navigation";
-import { borderWidth, density, offset, pillButton, radius, screenshot, spacing, type, useTheme } from "../ui/theme";
+import { controlSize, radius, screenshot, spacing, type, useTheme } from "../ui/theme";
 import { showNotice } from "../kit/ui/undo";
 
 const loadTake = () => import("../kit/ui/photo-take").then((module) => module.default);
@@ -29,12 +29,6 @@ const REFUSED: Record<Exclude<FeedbackResult, "sent">, string> = {
   failed: tr.feedback.failed,
 };
 
-/** The page's sentences start where its section names and its card's words do. */
-const PROSE = { ...type.small, paddingHorizontal: density.list.cardPadding } as const;
-
-/** A category's name over two lines of its sentence, so one that needs a single line is as tall as the rest. */
-const TILE_HEIGHT = type.body.lineHeight + offset.tuck + 2 * (type.small.lineHeight + spacing.sm + borderWidth.selected);
-
 /** A screen that reports something of its own (a product's wrong match) opens the form filled. A repeated parameter arrives as a list. */
 function opening(given: Record<string, string | string[] | undefined>): { replyTo: string; category: FeedbackCategory; message: string } {
   return { replyTo: String(given.email ?? ""), category: isFeedbackCategory(given.category) ? given.category : "functional", message: String(given.message ?? "") };
@@ -45,6 +39,7 @@ export default function FeedbackScreen() {
   const signedIn = useSession((s) => s.userId != null);
   const home = signedIn ? "/settings" : "/sign-in";
   const given = opening(useLocalSearchParams());
+  const columns = useTileColumns(2);
   const [replyTo, setReplyTo] = useState(given.replyTo);
   const [category, setCategory] = useState(given.category);
   const [message, setMessage] = useState(given.message);
@@ -81,60 +76,58 @@ export default function FeedbackScreen() {
 
   return (
     <Screen back={home} title={tr.feedback.title} width="form">
-      <Body muted style={PROSE}>{tr.feedback.intro}</Body>
-      <SectionHeader>{tr.feedback.categoryLabel}</SectionHeader>
-      <Card>
-        <View role="radiogroup" {...radioGroupKeys()} accessibilityLabel={tr.feedback.categoryLabel} style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-          {FEEDBACK_CATEGORIES.map((value) => (
-            <ChoiceTile
-              key={value}
-              layout="row"
-              basis="100%"
-              label={tr.feedback.category[value]}
-              description={tr.feedback.categoryHint[value]}
-              selected={category === value}
-              minHeight={TILE_HEIGHT}
-              onPress={() => setCategory(value)}
-            />
-          ))}
-        </View>
-      </Card>
-      <SectionHeader>{tr.feedback.messageLabel}</SectionHeader>
-      <TextField
-        value={message}
-        onChangeText={setMessage}
-        multiline
-        maxLength={FEEDBACK_MESSAGE_MAX}
-        accessibilityLabel={tr.feedback.messageLabel}
-        examples={tr.placeholders.feedback}
-      />
-      {attempted && rejection ? <FieldError text={tr.feedback.rejected[rejection](FEEDBACK_MESSAGE_MIN, message.trim().length)} /> : null}
+      <Body muted>{tr.feedback.intro}</Body>
+      <SectionHeader bare>{tr.feedback.categoryLabel}</SectionHeader>
+      <View role="radiogroup" {...radioGroupKeys()} accessibilityLabel={tr.feedback.categoryLabel} style={{ gap: spacing.sm }}>
+        {rowsOf(FEEDBACK_CATEGORIES, columns).map((row, at) => (
+          <View key={at} style={{ flexDirection: "row", gap: spacing.sm }}>
+            {row.map((value) => (
+              <ChoiceTile
+                key={value}
+                label={tr.feedback.category[value]}
+                description={tr.feedback.categoryHint[value]}
+                selected={category === value}
+                minHeight={controlSize.minimumTarget}
+                onPress={() => setCategory(value)}
+              />
+            ))}
+          </View>
+        ))}
+      </View>
+      <SectionHeader bare>{tr.feedback.messageLabel}</SectionHeader>
+      <View>
+        <TextField
+          value={message}
+          onChangeText={setMessage}
+          multiline
+          maxLength={FEEDBACK_MESSAGE_MAX}
+          accessibilityLabel={tr.feedback.messageLabel}
+          examples={tr.placeholders.feedback}
+        />
+        {attempted && rejection ? <FieldError text={tr.feedback.rejected[rejection](FEEDBACK_MESSAGE_MIN, message.trim().length)} /> : null}
+      </View>
       {signedIn ? (
         <>
-          <SectionHeader description={tr.feedback.imageHint(MAX_FEEDBACK_IMAGES)}>{tr.feedback.imageTitle}</SectionHeader>
+          <SectionHeader bare description={tr.feedback.imageHint(MAX_FEEDBACK_IMAGES)}>{tr.feedback.imageTitle}</SectionHeader>
           <Shots images={images} onRemove={(at) => setImages((current) => current.filter((_, position) => position !== at))} />
-          <View style={{ alignItems: "flex-start" }}>
-            <Button label={tr.feedback.imageAdd} icon={ImagePlus} variant="secondary" disabled={busy || full} onPress={() => void pick()} />
-          </View>
+          <Button label={tr.feedback.imageAdd} icon={ImagePlus} variant="secondary" disabled={busy || full} onPress={() => void pick()} />
         </>
       ) : (
         <>
-          <SectionHeader>{tr.feedback.replyToLabel}</SectionHeader>
+          <SectionHeader bare>{tr.feedback.replyToLabel}</SectionHeader>
           <TextField
             value={replyTo}
             onChangeText={setReplyTo}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoComplete="email"
+            {...EMAIL_FIELD}
+            suggest="email"
             accessibilityLabel={tr.feedback.replyToLabel}
-            placeholder={tr.placeholders.email}
+            error={attempted && !isEmail(replyTo) ? tr.auth.emailInvalid : null}
           />
-          {attempted && !isEmail(replyTo) ? <FieldError text={tr.auth.emailInvalid} /> : null}
         </>
       )}
       {refusal ? <Notice tone="error" text={refusal} /> : null}
-      <Body muted style={{ ...PROSE, marginTop: spacing.lg }}>{signedIn ? tr.feedback.privacy : tr.feedback.privacySignedOut}</Body>
-      <View style={{ alignItems: "flex-start", marginLeft: density.list.cardPadding - pillButton.padX, marginBottom: spacing.lg }}>
+      <Body muted style={{ ...type.small, marginTop: spacing.lg }}>{signedIn ? tr.feedback.privacy : tr.feedback.privacySignedOut}</Body>
+      <View style={{ alignItems: "flex-start", marginLeft: -spacing.lg, marginBottom: spacing.lg }}>
         <Button label={tr.legal.open} variant="ghost" size="sm" onPress={() => router.push("/privacy")} />
       </View>
       <Button label={busy ? tr.feedback.sending : tr.feedback.send} icon={Send} loading={busy} disabled={busy} onPress={() => void submit()} />

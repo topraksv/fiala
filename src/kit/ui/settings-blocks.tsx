@@ -48,7 +48,8 @@ export function Appearance() {
   const systemFlat = useSystemReduceTransparency();
   const still = useReducedMotion();
   return (
-    <Card>
+    // The last switch pads itself, as every row does.
+    <Card style={still && systemFlat ? null : { paddingBottom: 0 }}>
       <Body style={{ marginBottom: spacing.sm }}>{tr.settings.theme}</Body>
       <Choices label={tr.settings.theme}>
         {THEMES.map(([value, label]) => (

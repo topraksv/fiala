@@ -4,7 +4,7 @@
  */
 
 import { createContext, useContext, type ReactNode } from "react";
-import { Platform, StyleSheet, Text, View, type ViewStyle } from "react-native";
+import { Platform, StyleSheet, Text, useWindowDimensions, View, type ViewStyle } from "react-native";
 import type { LucideIcon } from "lucide-react-native";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
 
@@ -163,6 +163,13 @@ interface ListRowProps {
 /** What a line sits in: a card lends its rows their hairlines, and a header inside one, or in a sheet, starts at its padding. */
 export const InCard = createContext<"rows" | "padded" | null>(null);
 
+/** Beside a long name a pill leaves enlarged text a column narrower than its words. */
+const usePillUnder = Platform.OS === "web" ? () => false : () => useWindowDimensions().fontScale > 1.5;
+
+/** The row's state, at its end or under its text. */
+const statusOf = (pill: ListRowProps["pill"], under: boolean): ReactNode =>
+  pill ? <View style={under ? { alignItems: "flex-start", marginTop: spacing.xs } : null}><StatusPill {...pill} /></View> : null;
+
 /**
  * A mark, a name, one line under it, and what it does at the trailing edge — a chevron to open, a switch, a button.
  * Inside a `rows` card the pressed fill bleeds to the card's sides. Under a pointer the row rises over a wash of
@@ -192,7 +199,7 @@ function Row({
   says,
   footer,
   right,
-  chevron = false,
+  chevron,
   onPress,
   onLongPress,
   selected,
@@ -205,7 +212,9 @@ function Row({
   const beside = onPress != null && right != null;
   // A phone has no pointer to answer, and where motion is reduced nothing travels.
   const moves = Platform.OS === "web" && onPress != null && !isReducedMotion();
-  const end = pill ? <StatusPill {...pill} /> : value;
+  const under = usePillUnder();
+  const status = statusOf(pill, under);
+  const end = under ? value : (status ?? value);
   // A chevron or a circle at rest already ends the row: nothing arrives there.
   const makesRoom = moves && end != null && !chevron && selected === undefined;
   const footerInset = Icon || leading ? controlSize.compact + spacing.md : 0;
@@ -222,6 +231,7 @@ function Row({
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={[type.body, { color: palette.text, fontWeight: weight.medium }]}>{title}</Text>
           {subtitle ? <Text style={[type.small, { color: palette.textSecondary, marginTop: offset.hair }]}>{subtitle}</Text> : null}
+          {under && status}
         </View>
         {end ? <RowEnd makesRoom={makesRoom} hovered={hovered}>{end}</RowEnd> : null}
         {beside ? null : right}

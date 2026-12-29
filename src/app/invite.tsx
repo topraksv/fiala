@@ -29,7 +29,7 @@ type Accept = (name: string) => Promise<{ cabinetId: string } | { refused: strin
 export default function InviteScreen() {
   const params = useLocalSearchParams<{ token?: string; offer?: string }>();
   const [linked] = useState<string | null>(
-    () => (params.token ? inviteTokenFrom(params.token) : null) ?? (Platform.OS === "web" && typeof location !== "undefined" ? inviteFromPage(location) : null),
+    () => (params.token ? inviteTokenFrom(String(params.token)) : null) ?? (Platform.OS === "web" && typeof location !== "undefined" ? inviteFromPage(location) : null),
   );
   // Held as the screen opened with it, since answering takes it out of the store.
   const [offer] = useState(() => (params.offer ? (useOffers.getState().received.find((held) => held.cabinetId === params.offer) ?? null) : undefined));

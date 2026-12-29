@@ -4,12 +4,12 @@
  */
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Animated, Platform, Pressable, Text, useWindowDimensions, View, type ViewInstance } from "react-native";
+import { Animated, Platform, Pressable, Text, View, type ViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { LucideIcon } from "lucide-react-native";
 import { controlSize, iconSize, iconStroke, menu, spacing, type, useTheme, weight } from "../../ui/theme";
 import { useModalAccessibility } from "./accessibility";
-import { ControlModal, useAnswer } from "./dialog";
+import { ControlModal, measureControl, useAnswer, useControlWindow, type ControlBox } from "./dialog";
 import { pane } from "./glass";
 import { useReduceTransparency } from "./glass-state";
 import { selectionTap } from "./haptics";
@@ -28,11 +28,7 @@ export interface MenuItem {
 }
 
 /** The button in the window, and the window it was measured in. */
-interface Anchor {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
+interface Anchor extends ControlBox {
   window: { width: number; height: number };
 }
 
@@ -42,7 +38,7 @@ const HAS_MENU = { "aria-haspopup": "menu" } as object;
 /** `label` names the button, so it names the row as well ("Market: seçenekler"), and `children` is what the button draws. */
 export function Menu({ label, items, children }: { label: string; items: readonly MenuItem[]; children: ReactNode }) {
   const button = useRef<ViewInstance>(null);
-  const window = useWindowDimensions();
+  const window = useControlWindow();
   const [anchor, setAnchor] = useState<Anchor | null>(null);
   const expanded = anchor != null;
   // A phone that turned has moved the button from under it.
@@ -56,7 +52,7 @@ export function Menu({ label, items, children }: { label: string; items: readonl
         accessibilityLabel={label}
         aria-expanded={expanded}
         accessibilityState={{ expanded }}
-        onPress={() => button.current?.measureInWindow((x, y, width, height) => setAnchor({ x, y, width, height, window: { width: window.width, height: window.height } }))}
+        onPress={() => measureControl(button.current, (box) => setAnchor({ ...box, window: { width: window.width, height: window.height } }))}
         round
         style={{ minWidth: controlSize.minimumTarget, minHeight: controlSize.minimumTarget, alignItems: "center", justifyContent: "center" }}
       >

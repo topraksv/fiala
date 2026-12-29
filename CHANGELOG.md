@@ -21,16 +21,24 @@ bölümü olmayan sürüm yayımlanamaz.
 - Kutunun açıldığı gün, belgenin tarihi ve doz planının başlangıcı ile bitişi takvimden seçiliyor. Önceden elle yazılıyordu.
 - Kartları Düzenle'de kartların sırası sürüklenerek değişiyor.
 - Kutu sayfasında önce kalan miktar ve "Kullan" düğmesi duruyor. Seri ve parti numarası yalnızca kayıtlıysa görünüyor.
+- Alttaki çubukta seçilen her simge kendi hareketini yapıyor. Seçili sekmenin arkasındaki yuvarlak sekmenin adına göre genişliyor.
+- E-posta alanı "@" yazınca gmail.com, hotmail.com, outlook.com ve icloud.com'u öneriyor.
 - Düğmelerin, başlıkların ve menü satırlarının yazısında kelimeler büyük harfle başlıyor ("Giriş Yap", "Geri Bildirim").
 - Durum kartlarındaki "Dolabım'da Gör" satırı yalnızca kartta gösterilen beş kutudan fazlası varken çıkıyor.
 - İlaç sayfasında doz, form ve ruhsat sahibi yalnızca üstteki kartta yazıyor. Önceden alttaki listede bir kez daha yazıyordu.
+- Geri Bildirim'de konular iki sütunda duruyor, bölüm adları başlık gibi büyük yazılıyor.
+- Ayarlar'daki Yardım sayfası kalktı.
 
 ### Patch Changes
 
+- Tema seçimi görünümü değiştirmediğinde (açık telefonda "Sistem"den "Açık"a) telefonda ekranın üstünde soluk bir örtü kalmıyor.
+- Karekod tarayıcısı açılamazsa bunu söylüyor. Önceden hiçbir şey olmuyordu.
+- Edge'de şifre alanında tek göz düğmesi var. Önceden tarayıcının kendi düğmesi de görünüyordu.
 - Durum'daki "Son Kullanma Tarihi Yaklaşanlar", "Süresi Geçenler" ve "Açıldıktan Sonraki Süresi Dolanlar" kartları günü en yakın kutudan başlıyor. Önceden ada göre diziliyordu, beşten fazla kutuda en yakın olan görünmeyebiliyordu.
 - Hane daveti hazırlanırken rol değiştirilemiyor. Önceden bağlantı, ekranda seçili görünenden başka bir rol taşıyabiliyordu.
 - Haneye düzenleyici olarak katılan kişiden, ilk kez kutu ya da belge düzenlerken sağlık verisi için açık rıza isteniyor. Önceden istenmiyordu.
 - Kaydet'e art arda basınca doz planı ya da belge iki kez kaydedilmiyor.
+- Bir dozu cevaplarken çift dokunuşun ikincisi sayılmıyor. Önceden sıradaki ilaç da alındı yazılabiliyor ya da verilen cevap geri kalkabiliyordu.
 - Birden fazla kutu birlikte değiştirilince ya da arşivlenince yazan kutu sayısı doğru. Önceden iki katı yazıyordu.
 - Geniş ekranda Dolabım ve Rehber, Durum ve Ayarlar ile aynı hizada duruyor.
 

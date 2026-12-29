@@ -34,8 +34,8 @@ import { selectionTap } from "./haptics";
 import { alphaHex } from "./interaction";
 import { isReducedMotion, springTo, useReducedMotion } from "./motion";
 import { Press } from "./press";
-import { tabLabelsFit, tooWide } from "./responsive";
-import { dropIndex, pullScale, rubber, sway, travel } from "./stretch";
+import { tabLabelsFit } from "./responsive";
+import { dropIndex, placeAt, pullScale, rubber, slotsFor, sway, travel } from "./stretch";
 import { placeTabs, onLanding } from "./tab-landing";
 import { alpha, borderWidth, circle, glass, maxFontScale, motion, shine, stretch, TAB_BAR, tabBarBottomOffset, tabBarHeight, tabIcon, type, useTheme, weight } from "../../ui/theme";
 
@@ -47,8 +47,9 @@ interface Track {
   view: RefObject<ViewInstance | null>;
   padding: number;
   chosen: number;
-  count: number;
-  /** A slot's width in points; 0 until the track is laid out. */
+  /** Each slot's centre along the track. */
+  centres: readonly number[];
+  /** A slot's width in points, the average of them; 0 until the track is laid out. */
   slot: number;
   /** A drag let the knob go over a slot. */
   drop: (index: number) => void;
@@ -100,7 +101,7 @@ function makeKnob(first: number, show: (over: number | null) => void) {
       finger.setValue(0);
       return pull.setValue(0);
     }
-    const springs = travel(way, { slot: track.slot, end: to === 0 || to === track.count - 1, thrown });
+    const springs = travel(way, { slot: track.slot, end: to === 0 || to === track.centres.length - 1, thrown });
     springOn(home, to, { ...springs.move, velocity: 0 });
     // Every time: a refused drop turns back while the last drag's `finger` is still on its way.
     springOn(finger, 0, springs.move);
@@ -122,7 +123,7 @@ function makeKnob(first: number, show: (over: number | null) => void) {
     onPanResponderGrant: (_event, { x0 }) => {
       if (!track) return;
       // A press beside the knob brings it under the finger first.
-      const from = left === null ? heading : dropIndex(Math.floor((x0 - left) / track.slot), 0, track.count);
+      const from = left === null ? heading : dropIndex(placeAt(x0 - left, track.centres), 0, track.centres.length);
       if (isReducedMotion()) home.setValue(from);
       else if (from !== heading) springOn(home, from, motion.spring.press);
       heading = from;
@@ -133,7 +134,7 @@ function makeKnob(first: number, show: (over: number | null) => void) {
     },
     onPanResponderMove: (event, { dx, vx }) => {
       if (!track || !drag) return;
-      drag.at = rubber(drag.from + dx / track.slot, track.count - 1);
+      drag.at = rubber(placeAt((track.centres[drag.from] ?? 0) + dx, track.centres), track.centres.length - 1);
       drag.speed = (drag.speed + vx) / 2;
       drag.time = event.nativeEvent.timestamp;
       finger.setValue(drag.at - drag.from);
@@ -142,7 +143,7 @@ function makeKnob(first: number, show: (over: number | null) => void) {
         // Let go at once: a stopped finger sends no more moves, and the knob still relaxes.
         springOn(pull, 0, { ...motion.spring.press, overshootClamping: true });
       }
-      const over = dropIndex(drag.at, 0, track.count);
+      const over = dropIndex(drag.at, 0, track.centres.length);
       if (over === drag.over) return;
       drag.over = over;
       selectionTap();
@@ -154,7 +155,7 @@ function makeKnob(first: number, show: (over: number | null) => void) {
       // The gesture keeps its last move's speed, however long the finger then rested.
       const moving = Math.max(0, 1 - (event.nativeEvent.timestamp - drag.time) / stretch.project);
       const speed = (drag.speed * moving) / track.slot;
-      const to = dropIndex(drag.at, speed, track.count);
+      const to = dropIndex(drag.at, speed, track.centres.length);
       land(to, speed);
       show(null);
       track.drop(to);
@@ -192,7 +193,7 @@ function makeKnob(first: number, show: (over: number | null) => void) {
 type KnobState = ReturnType<typeof makeKnob>;
 
 /**
- * A knob on a track of equal slots: it travels to `chosen` whenever that moves,
+ * A knob on a track of slots: it travels to `chosen` whenever that moves,
  * and a drag anywhere on the track carries it. `over` is the slot under a
  * dragged knob, or `null`.
  */
@@ -213,35 +214,61 @@ export function useKnob(track: Track): { knob: KnobState; over: number | null } 
 /** A knob's track in a browser: a finger's vertical pan stays the page's, and a dragged mouse selects no label. */
 export const KNOB_TRACK = ON_UI ? null : ({ touchAction: "pan-y", userSelect: "none" } as ViewStyle);
 
-/** The knob drawn: `white` of glass or an opaque `fill` on its track, its edge lit while held. `solid` covers it where nothing may show through. */
-export function Knob({ knob, slot, inset, left, corner, white, fill, solid }: { knob: KnobState; slot: number; inset: number; left: number; corner: number; white: readonly [light: number, dark: number]; fill?: string; solid: ViewStyle }) {
-  const { palette, scheme } = useTheme();
+interface KnobProps {
+  knob: KnobState;
+  slots: ReturnType<typeof slotsFor>;
+  /** The slot it is over. */
+  at: number;
+  inset: number;
+  left: number;
+  corner: number;
+  white: readonly [light: number, dark: number];
+  fill?: string;
+  solid: ViewStyle;
+}
+
+const knobShape = (corner: number): ViewStyle => ({ borderRadius: corner, borderCurve: "continuous" });
+
+/** Out of the component, where the compiler would keep each of these apart. */
+function knobStyle({ palette, scheme }: Pick<ReturnType<typeof useTheme>, "palette" | "scheme">, flat: boolean, { knob, slots: { widths, centres }, at, inset, left, corner, white, fill, solid }: KnobProps) {
+  const width = widths[at] ?? 0;
+  const by = (outputRange: number[], extrapolate?: "clamp") => knob.place.interpolate({ inputRange: widths.map((_, place) => place), outputRange, extrapolate });
+  return [
+    knobShape(corner),
+    {
+      position: "absolute" as const,
+      top: inset,
+      bottom: inset,
+      left,
+      width,
+      pointerEvents: "none" as const,
+      backgroundColor: fill ?? shine + alphaHex(white[scheme === "light" ? 0 : 1]),
+      // The pane's edge, not its filter: a frost that moved would be drawn again every frame.
+      boxShadow: pane(scheme, "card", flat).boxShadow,
+      // The ring says which one is chosen: the fill reads 1.14:1 on its track where nothing shows through.
+      borderWidth: borderWidth.outline,
+      borderColor: palette.controlBorder,
+      transform: [
+        { translateX: by(centres.map((centre) => centre - width / 2)) },
+        { scaleX: Animated.multiply(knob.scaleX, by(widths.map((each) => each / width), "clamp")) },
+        { scaleY: knob.scaleY },
+      ],
+    },
+    flat && solid,
+  ];
+}
+
+/**
+ * The knob drawn: `white` of glass or an opaque `fill` on its track, its edge lit while held. It is laid out at the
+ * width of the slot it is `at`, so it rests undistorted, and on its way takes each width it passes by scale. `solid`
+ * covers it where nothing may show through.
+ */
+export function Knob(props: KnobProps) {
+  const theme = useTheme();
   const flat = useReduceTransparency();
-  const shape: ViewStyle = { borderRadius: corner, borderCurve: "continuous" };
   return (
-    <Animated.View
-      aria-hidden
-      style={[
-        shape,
-        {
-          position: "absolute",
-          top: inset,
-          bottom: inset,
-          left,
-          width: slot,
-          pointerEvents: "none",
-          backgroundColor: fill ?? shine + alphaHex(white[scheme === "light" ? 0 : 1]),
-          // The pane's edge, not its filter: a frost that moved would be drawn again every frame.
-          boxShadow: pane(scheme, "card", flat).boxShadow,
-          // The ring says which one is chosen: the fill reads 1.14:1 on its track where nothing shows through.
-          borderWidth: borderWidth.outline,
-          borderColor: palette.controlBorder,
-          transform: [{ translateX: Animated.multiply(knob.place, slot) }, { scaleX: knob.scaleX }, { scaleY: knob.scaleY }],
-        },
-        flat && solid,
-      ]}
-    >
-      <Animated.View style={[StyleSheet.absoluteFill, shape, { borderWidth: borderWidth.control, borderColor: palette.primary + alpha.controlEdge, opacity: knob.held }]} />
+    <Animated.View aria-hidden style={knobStyle(theme, flat, props)}>
+      <Animated.View style={[StyleSheet.absoluteFill, knobShape(props.corner), { borderWidth: borderWidth.control, borderColor: theme.palette.primary + alpha.controlEdge, opacity: props.knob.held }]} />
     </Animated.View>
   );
 }
@@ -256,86 +283,38 @@ export interface TabIconProps {
   play: Animated.Value;
 }
 
-/** How long `play` runs: the longest of the icons' motions. A shorter one ends before it. */
-const PLAY = Math.max(tabIcon.gear.ms, tabIcon.pie.ms, tabIcon.bars.ms, tabIcon.cart.ms);
+const { from, ms } = tabIcon;
 
-type Played = Animated.AnimatedInterpolation<number>;
+export type TabMotion = keyof typeof from;
 
-const EASE_STEPS = 8;
+const swayed = sway.map(({ at }) => at);
 
-/** `play` led through `stops` within `ms`, each a share of that time and a value. A native value takes no easing, so the way between two is sampled. */
-function through(play: Animated.Value, ms: number, stops: readonly (readonly [at: number, value: number])[], ease = Easing.inOut(Easing.quad)): Played {
-  const points = stops.flatMap(([at, value], i) => {
-    const [nextAt, next] = stops[i + 1] ?? [at, value];
-    const steps = i === stops.length - 1 ? 1 : EASE_STEPS;
-    return Array.from({ length: steps }, (_, step) => ({ at: at + ((nextAt - at) * step) / steps, value: value + (next - value) * ease(step / steps) }));
-  });
-  return play.interpolate({ inputRange: points.map(({ at }) => (at * ms) / PLAY), outputRange: points.map(({ value }) => value), extrapolate: "clamp" });
-}
-
-const degrees = (value: Played) => value.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "1deg"] });
-
-const turnIn = (play: Animated.Value, { turn, ms }: { turn: number; ms: number }) =>
-  degrees(play.interpolate({ inputRange: sway.map(({ at }) => (at * ms) / PLAY), outputRange: sway.map(({ place }) => turn * (1 - place)), extrapolate: "clamp" }));
-
-/** A whole icon's motions, named for the icons they were drawn for. */
-const ICON_MOTIONS = {
-  gear: (play: Animated.Value) => ({ transform: [{ rotate: turnIn(play, tabIcon.gear) }] }),
-  pie: (play: Animated.Value) => ({ transform: [{ rotate: turnIn(play, tabIcon.pie) }] }),
-  bars: (play: Animated.Value) => {
-    const { ms, keys } = tabIcon.bars;
-    return { transformOrigin: "bottom", transform: [{ scaleY: through(play, ms, [[0, keys[0]], [0.5, keys[1]], [0.75, keys[2]], [1, keys[3]]]) }] };
-  },
-  cart: (play: Animated.Value) => {
-    const { ms, drop, tilt } = tabIcon.cart;
-    return {
-      transformOrigin: "bottom",
-      opacity: through(play, ms, [[0, 0], [0.2, 1]]),
-      transform: [
-        { translateY: through(play, ms, [[0, -drop], [0.5, 0]], Easing.in(Easing.quad)) },
-        { rotate: degrees(through(play, ms, [[0.45, 0], [0.62, tilt[0]], [0.82, tilt[1]], [1, 0]])) },
-      ],
-    };
-  },
-};
-
-export type TabMotion = keyof typeof ICON_MOTIONS;
-
+/** The whole icon, brought to rest from its pose. */
 function MovingIcon({ moves, play, children }: { moves: TabMotion; play: Animated.Value; children: ReactNode }) {
-  const [style] = useState(() => ICON_MOTIONS[moves](play));
+  const [style] = useState(() => {
+    const { at: transformOrigin = "center", ...pose }: { at?: string } & Record<string, number | string> = from[moves];
+    const transform = Object.entries(pose).map(([key, start]) => {
+      const rest = key.startsWith("scale") ? 1 : 0;
+      const value = play.interpolate({ inputRange: swayed, outputRange: sway.map(({ place }) => Number(start) + (rest - Number(start)) * place) });
+      return { [key]: key === "rotate" ? value.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "1deg"] }) : value };
+    });
+    return { transformOrigin, transform } as unknown as ViewStyle;
+  });
   return <Animated.View style={style}>{children}</Animated.View>;
 }
 
-/**
- * A tab's `tabBarIcon`: `draw` gets the bar's stroke and `play`, which the
- * navigator's own type does not name. `moves` plays the whole icon by one of
- * the kit's motions; an app that draws its icon in parts leaves it out and
- * moves them by `play`.
- */
-export function tabBarIcon(draw: (props: TabIconProps) => ReactNode, moves?: TabMotion) {
-  const render = (props: TabIconProps) => (moves ? <MovingIcon moves={moves} play={props.play}>{draw(props)}</MovingIcon> : draw(props));
+/** A tab's `tabBarIcon`: `draw` gets the bar's stroke, and `moves` names the motion the whole icon plays when its tab is chosen. */
+export function tabBarIcon(draw: (props: TabIconProps) => ReactNode, moves: TabMotion) {
+  const render = (props: TabIconProps) => <MovingIcon moves={moves} play={props.play}>{draw(props)}</MovingIcon>;
   return render as (props: Pick<TabIconProps, "focused" | "color" | "size">) => ReactNode;
 }
 
-/**
- * The width a label's glyphs need, and whether they wrapped. Measured over the
- * text content: an RN Web Text is a block box the column has already sized.
- */
-function measureLabelText(node: HTMLElement | null): { width: number; wrapped: boolean } {
-  if (!node || typeof document === "undefined" || typeof document.createRange !== "function") {
-    return { width: 0, wrapped: false };
-  }
-  try {
-    const range = document.createRange();
-    range.selectNodeContents(node);
-    const rects = range.getClientRects();
-    let width = 0;
-    for (let i = 0; i < rects.length; i += 1) width = Math.max(width, rects[i]?.width ?? 0);
-    return { width: Math.ceil(width), wrapped: rects.length > 1 };
-  } catch {
-    // Unmeasurable reads as "not measured yet", which the fit rule takes as fitting.
-    return { width: 0, wrapped: false };
-  }
+/** The width a label's glyphs need, 0 where it cannot be read. Measured over the text content: an RN Web Text is a block box. */
+function measureLabelText(node: HTMLElement | null): number {
+  if (!node || typeof document === "undefined" || typeof document.createRange !== "function") return 0;
+  const range = document.createRange();
+  range.selectNodeContents(node);
+  return range.getBoundingClientRect().width;
 }
 
 /**
@@ -357,6 +336,23 @@ function useKeyboardShown(): boolean {
   return shown;
 }
 
+/** The bar's slots: cut to its labels once all are measured, and alike where they do not fit. */
+function cut(names: number[], track: number) {
+  const labelsFit = tabLabelsFit(names.reduce((sum, width) => sum + width, 0) / names.length, track / names.length);
+  return { labelsFit, slots: slotsFor(track > 0 && labelsFit && !names.includes(0) ? names : names.map(() => 0), track) };
+}
+
+const BAR: ViewStyle = {
+  width: "100%",
+  maxWidth: TAB_BAR.maxWidth,
+  height: tabBarHeight(!ON_UI),
+  padding: TAB_BAR.padding,
+  flexDirection: "row",
+  alignItems: "center",
+  borderRadius: circle(TAB_BAR.height),
+  borderCurve: "continuous",
+};
+
 export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
   const { palette, scheme } = useTheme();
   const insets = useSafeAreaInsets();
@@ -366,9 +362,18 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
   const barRef = useRef<ViewInstance>(null);
   const [barWidth, setBarWidth] = useState(0);
   const { padding } = TAB_BAR;
-  const slotWidth = state.routes.length > 0 && barWidth > 0 ? (barWidth - padding * 2) / state.routes.length : 0;
+  const track = Math.max(0, barWidth - padding * 2);
+  const slotWidth = track / state.routes.length;
+
+  // Each label's latest width. A report replaces, never raises, and a dropped label stays mounted unseen, so shrinking
+  // the text brings the labels back: a kept maximum with unmounted labels would stay dropped.
+  const [labels, setLabels] = useState<Record<string, number>>({});
+  const reportLabel = (key: string, width: number) => setLabels((seen) => (seen[key] === width ? seen : { ...seen, [key]: width }));
+  const { labelsFit, slots } = cut(state.routes.map((route) => labels[route.name] ?? 0), track);
+  const { widths, centres } = slots;
   const measureBar = () =>
-    barRef.current?.measureInWindow((x, y, width, height) => placeTabs(state.routes.map((route) => route.name), { x, y, width, height }, padding));
+    barRef.current?.measureInWindow((x, y, width, height) => placeTabs(state.routes.map((route) => route.name), { x, y, width, height }, padding, centres));
+  useEffect(measureBar);
 
   const pressTab = (index: number) => {
     const route = state.routes[index];
@@ -380,26 +385,13 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
     view: barRef,
     padding,
     chosen: state.index,
-    count: state.routes.length,
+    centres,
     slot: slotWidth,
     // Dropped where it was picked up, the tab was not pressed: a listener for a second press would hear one.
     drop: (index) => {
       if (index !== state.index) pressTab(index);
     },
   });
-
-  // Each label's latest width, with the bar width it was measured at, so a new
-  // bar width reads as "not measured yet". A report replaces, never raises, and
-  // a dropped label stays mounted unseen, so shrinking the text brings the labels
-  // back: a kept maximum with unmounted labels would stay dropped until a resize.
-  const [measured, setMeasured] = useState<{ barWidth: number; widths: Record<string, number> }>({ barWidth: 0, widths: {} });
-  const labelWidth = measured.barWidth === barWidth ? Math.max(0, ...Object.values(measured.widths)) : 0;
-  const labelsFit = tabLabelsFit(labelWidth, slotWidth);
-  const reportLabel = (key: string, width: number) =>
-    setMeasured((seen) => {
-      const known = seen.barWidth === barWidth ? seen.widths : {};
-      return known[key] === width ? seen : { barWidth, widths: { ...known, [key]: width } };
-    });
 
   if (keyboardShown) return null;
   return (
@@ -421,33 +413,19 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
       <View
         ref={barRef}
         accessibilityRole="tablist"
-        onLayout={(event) => {
-          setBarWidth(event.nativeEvent.layout.width);
-          measureBar();
-        }}
+        // A page over the tabs hides them on web, and a hidden bar reports 0: the first frame after Back would be cut to it.
+        onLayout={(event) => setBarWidth((seen) => event.nativeEvent.layout.width || seen)}
         {...knob.panHandlers}
-        style={[
-          {
-            width: "100%",
-            maxWidth: TAB_BAR.maxWidth,
-            height: tabBarHeight(!ON_UI),
-            padding,
-            flexDirection: "row",
-            alignItems: "center",
-            borderRadius: circle(TAB_BAR.height),
-            borderCurve: "continuous",
-          },
-          pane(scheme, "bar", flat),
-          KNOB_TRACK,
-        ]}
+        style={[BAR, pane(scheme, "bar", flat), KNOB_TRACK]}
       >
         {slotWidth > 0 ? (
           <Knob
             knob={knob}
-            slot={slotWidth}
+            slots={slots}
+            at={over ?? state.index}
             inset={padding}
             left={padding}
-            corner={circle(TAB_BAR.thumb)}
+            corner={TAB_BAR.corner}
             white={TAB_BAR.thumbAlpha}
             // The night bar is 38% glass: a white switch under it left this label 2.44:1.
             fill={scheme === "dark" ? palette.surface : undefined}
@@ -460,9 +438,11 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
           const label = options.tabBarLabel ?? options.title ?? route.name;
           return (
             <Tab
-              key={route.key}
+              // Not the route's key: that changes the first time a tab is opened, and would take the icon's motion with it.
+              key={route.name}
               name={route.name}
               accessibilityLabel={options.tabBarAccessibilityLabel}
+              width={widths[index] || 1}
               focused={state.index === index}
               lit={(over ?? state.index) === index}
               draw={options.tabBarIcon}
@@ -471,14 +451,10 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
             >
               {(color) => (
                 <TabLabel
-                  // Keyed on the bar width: a mounted native label does not re-layout
-                  // when only its column changed, so it would never report again.
-                  key={`${route.key}:${barWidth}`}
-                  id={route.key}
+                  id={route.name}
                   label={typeof label === "string" ? label : route.name}
                   color={color}
                   hidden={!labelsFit}
-                  slotWidth={slotWidth}
                   onMeasure={reportLabel}
                 />
               )}
@@ -502,9 +478,11 @@ function hoverLift(hovered: boolean): ViewStyle | null {
 }
 
 /** One tab. `lit` is the chosen one's look, which follows a dragged knob while `focused` stays where the page is. */
-function Tab({ name, accessibilityLabel, focused, lit, draw, onPress, onHold, children }: {
+function Tab({ name, accessibilityLabel, width, focused, lit, draw, onPress, onHold, children }: {
   name: string;
   accessibilityLabel: string | undefined;
+  /** Its share of the bar. */
+  width: number;
   focused: boolean;
   lit: boolean;
   draw: ((props: TabIconProps) => ReactNode) | undefined;
@@ -535,12 +513,12 @@ function Tab({ name, accessibilityLabel, focused, lit, draw, onPress, onHold, ch
         onPress();
       }}
       style={{
-        flex: 1,
+        flex: width,
         alignSelf: "stretch",
         alignItems: "center",
         justifyContent: "center",
         gap: TAB_BAR.labelGap,
-        borderRadius: circle(TAB_BAR.thumb),
+        borderRadius: TAB_BAR.corner,
       }}
     >
       {({ pressed, hovered }) => (
@@ -571,7 +549,7 @@ function Tab({ name, accessibilityLabel, focused, lit, draw, onPress, onHold, ch
 function playIcon(play: Animated.Value): void {
   if (isReducedMotion()) return play.setValue(1);
   play.setValue(0);
-  Animated.timing(play, { toValue: 1, duration: PLAY, easing: Easing.linear, useNativeDriver: ON_UI }).start();
+  Animated.timing(play, { toValue: 1, duration: ms, easing: Easing.linear, useNativeDriver: ON_UI }).start();
 }
 
 /** Where a tab's icon stands: it shrinks under a finger, and bounces when something another screen sent lands on it. */
@@ -594,48 +572,42 @@ function IconStage({ name, pressed, children }: { name: string; pressed: boolean
   return <Animated.View style={{ transform: [{ scale: bounce }, { scale: squeeze }] }}>{children}</Animated.View>;
 }
 
+/** Both leave the name room past its slot, which is cut to it only once it is measured. */
+const LABEL = {
+  shown: { marginHorizontal: -TAB_BAR.maxWidth },
+  // Out of the layout and unseen, still measuring, so it can come back. It lies over its neighbours, whose presses it lets by.
+  hidden: { position: "absolute", width: TAB_BAR.maxWidth, alignItems: "center", opacity: 0, pointerEvents: "none" },
+} as const satisfies Record<string, ViewStyle>;
+
 /**
- * One label, measured after layout and again only when its column moves.
- *
- * Native reports through `onTextLayout`. RN Web dispatches none, so web reads
- * the DOM in a layout effect — keyed on the geometry, not on every render:
- * An inline ref ran the read per render and profiled at 233ms of
- * getClientRects over three tab round trips.
+ * One label, on one line whatever its slot: the slots are cut to the labels.
+ * Native reports its width through `onTextLayout`. RN Web dispatches none, so
+ * web reads the DOM in a layout effect, and not on every render: that profiled
+ * at 233ms of layout reads over three tab round trips.
  */
-function TabLabel({ id, label, color, hidden, slotWidth, onMeasure }: {
+function TabLabel({ id, label, color, hidden, onMeasure }: {
   id: string;
   label: string;
   color: string;
-  /** Out of the layout and unseen, still measuring, so it can come back. */
   hidden: boolean;
-  slotWidth: number;
   onMeasure: (id: string, width: number) => void;
 }) {
   const ref = useRef<TextInstance>(null);
   useLayoutEffect(() => {
-    const measured = measureLabelText(ref.current as unknown as HTMLElement | null);
-    if (measured.width > 0) onMeasure(id, measured.wrapped ? tooWide(slotWidth) : measured.width);
-  }, [id, label, slotWidth, onMeasure]);
+    const width = measureLabelText(ref.current as unknown as HTMLElement | null);
+    if (width > 0) onMeasure(id, width);
+  }, [id, label, onMeasure]);
   return (
-    <Text
-      ref={ref}
-      aria-hidden={hidden}
-      maxFontSizeMultiplier={maxFontScale.measuredBox}
-      // A label that wrapped is the clearest evidence it does not fit.
-      onTextLayout={(event) => {
-        const lines = event.nativeEvent.lines;
-        const widest = Math.max(...lines.map((line) => line.width), 0);
-        onMeasure(id, lines.length > 1 ? tooWide(slotWidth) : Math.ceil(widest));
-      }}
-      style={{
-        fontWeight: weight.semibold,
-        fontSize: type.caption.fontSize,
-        textAlign: "center",
-        color,
-        ...(hidden ? { position: "absolute", opacity: 0 } : null),
-      }}
-    >
-      {label}
-    </Text>
+    <View style={hidden ? LABEL.hidden : LABEL.shown}>
+      <Text
+        ref={ref}
+        aria-hidden={hidden}
+        maxFontSizeMultiplier={maxFontScale.measuredBox}
+        onTextLayout={(event) => onMeasure(id, event.nativeEvent.lines[0]?.width ?? 0)}
+        style={{ fontWeight: weight.semibold, fontSize: type.caption.fontSize, color }}
+      >
+        {label}
+      </Text>
+    </View>
   );
 }

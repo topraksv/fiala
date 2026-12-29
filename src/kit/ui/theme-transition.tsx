@@ -5,7 +5,7 @@
  * first frame is veiled. Where motion is reduced the change shows at once.
  */
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { Animated, Easing, Platform, StyleSheet, type ViewStyle } from "react-native";
 import { APPEARANCE_KEYS, kv } from "../services/kv";
 import { isReducedMotion, useReducedMotion } from "./motion";
@@ -139,7 +139,8 @@ export function ThemeDissolve() {
   const browserCrossFades = viewTransitionDocument() != null;
   const [progress] = useState(() => new Animated.Value(0));
   const [from, setFrom] = useState<string | null>(null);
-  const [webFade, setWebFade] = useState<"visible" | "fading">("fading");
+  const [webVeiled, setWebVeiled] = useState(false);
+  const [, redraw] = useReducer((drawn: number) => drawn + 1, 0);
   const prepared = pendingBackground;
   const veil = from ?? prepared;
 
@@ -153,15 +154,15 @@ export function ThemeDissolve() {
     previousBackground.current = palette.background;
     if (before === identity || reducedMotion || browserCrossFades) {
       setFrom(null);
-      setWebFade("fading");
-      return;
+      // `from` was null already: without this the veil this render armed would stay up.
+      return redraw();
     }
     setFrom(background);
     // RN Web's JS-driven Animated repaints a full-screen opacity every frame and
     // hitches against the theme repaint; mount the veil once and let CSS fade it.
     if (Platform.OS === "web") {
-      setWebFade("visible");
-      const frame = window.requestAnimationFrame(() => setWebFade("fading"));
+      setWebVeiled(true);
+      const frame = window.requestAnimationFrame(() => setWebVeiled(false));
       const timer = window.setTimeout(() => setFrom(null), motion.theme + motion.fadeTail);
       return () => {
         window.cancelAnimationFrame(frame);
@@ -191,14 +192,12 @@ export function ThemeDissolve() {
       testID="theme-dissolve"
       pointerEvents="none"
       aria-hidden
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
       style={[
         StyleSheet.absoluteFill,
         { backgroundColor: veil },
         Platform.OS === "web"
           ? ({
-              opacity: webFade === "visible" || Boolean(prepared) ? VEIL_STRENGTH : 0,
+              opacity: webVeiled || prepared ? VEIL_STRENGTH : 0,
               transitionProperty: "opacity",
               transitionDuration: `${motion.theme}ms`,
               transitionTimingFunction: motion.webEase,

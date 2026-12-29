@@ -15,7 +15,7 @@ import { formatAmount, formatDay, localDay } from "../domain/boxes";
 import { EVERY_DAY, timesOf, type DoseStatus } from "../domain/doses";
 import { tr } from "../i18n/tr";
 import { undoRows } from "../kit/db/mutations";
-import { AddPrompt, Card, chipPill, ListRow, QuietButton, radioChoice, rowsOf, SectionHeader, useTileColumns } from "./components";
+import { AddPrompt, Button, Card, chipPill, ListRow, radioChoice, rowsOf, SectionHeader, useTileColumns } from "./components";
 import { askHealthConsent } from "./named-choices";
 import { appError } from "../kit/ui/dialog";
 import { FOCUS_BOX } from "../kit/ui/focus-ring";
@@ -41,6 +41,8 @@ interface WeekDay {
  * them four and three, never six and one. `one` is a day chosen of the week; without it each is on or off by itself.
  */
 export function WeekChips({ label, days, one = false }: { label: string; days: readonly WeekDay[]; one?: boolean }) {
+  // Its callers build `days` as they render, so the compiler's cache would never be hit.
+  "use no memo";
   const { palette } = useTheme();
   const columns = useTileColumns(days.length, WEEKDAY_TILE_WIDTH) < days.length ? 4 : days.length;
   const control = ({ said, on, onPress }: WeekDay) => {
@@ -60,7 +62,7 @@ export function WeekChips({ label, days, one = false }: { label: string; days: r
             return (
               <Press key={at} {...control(day)} style={{ flex: 1, minWidth: 0, minHeight: controlSize.minimumTarget, justifyContent: "center", padding: offset.tight }}>
                 {(state) => (
-                  <View {...FOCUS_BOX} style={{ ...chipPill(palette, state, day.on), height: undefined, minHeight: controlSize.compact, paddingHorizontal: 0, paddingVertical: spacing.xs, flexDirection: "column", gap: 0, borderRadius: radius.lg }}>
+                  <View {...FOCUS_BOX} style={{ ...chipPill(palette, state, day.on), paddingHorizontal: 0, paddingVertical: spacing.xs, flexDirection: "column", gap: 0, borderRadius: radius.lg }}>
                     <Text style={[day.date ? type.small : type.button, { color }]}>{tr.doses.weekdays[line * columns + at]}</Text>
                     {day.date ? <Text style={[type.button, { color }]}>{day.date}</Text> : null}
                   </View>
@@ -84,7 +86,7 @@ export const daysOf = (weekdays: number) => (weekdays === EVERY_DAY ? tr.doses.e
 /** How much a dose is, in its box's unit while it names a live one. */
 export const doseAmount = (plan: Pick<CabinetDosePlan, "amountMilli" | "unit">) => tr.doses.amount(formatAmount(plan.amountMilli), plan.unit ? tr.units[plan.unit] : null);
 
-export function PlanRows({ plans }: { plans: readonly CabinetDosePlan[] }) {
+export function PlanRows({ plans, onAdd }: { plans: readonly CabinetDosePlan[]; /** Ends the card with a button for one more. */ onAdd?: () => void }) {
   const router = useRouter();
   const people = usePeople().data;
   const today = localDay();
@@ -107,6 +109,11 @@ export function PlanRows({ plans }: { plans: readonly CabinetDosePlan[] }) {
           onPress={() => router.push({ pathname: "/dose-plan", params: { id: plan.id } })}
         />
       ))}
+      {onAdd ? (
+        <View style={{ paddingTop: spacing.sm, paddingBottom: spacing.md }}>
+          <Button label={tr.doses.add} icon={Plus} variant="secondary" onPress={onAdd} />
+        </View>
+      ) : null}
     </Card>
   );
 }
@@ -123,19 +130,20 @@ export function ProductPlans({ productId, editable }: { productId: string; edita
       {plans.length === 0 ? (
         <AddPrompt text={tr.doses.emptyTitle} label={tr.doses.add} onPress={add} />
       ) : (
-        <>
-          <PlanRows plans={plans} />
-          {editable ? (
-            <QuietButton gap={spacing.lg} label={tr.doses.add} icon={Plus} onPress={add} />
-          ) : null}
-        </>
+        <PlanRows plans={plans} onAdd={editable ? add : undefined} />
       )}
     </>
   );
 }
 
-/** Answer a dose, or take its answer back, saying so with an undo. */
-export async function answerWithUndo(dose: { planId: string; dueOn: string; dueTime: string }, status: DoseStatus | null, writes: Writes): Promise<void> {
+/** The press that answered last. A double tap's second half lands on what took the button's place: the next medicine, or the answer's removal. */
+let answered = { place: "", at: 0 };
+const DOUBLE_TAP = 500;
+
+/** Answer a dose, or take its answer back, saying so with an undo. `place` is the button's where the next dose takes it over; elsewhere each dose has its own. */
+export async function answerWithUndo(dose: { planId: string; dueOn: string; dueTime: string }, status: DoseStatus | null, writes: Writes, place = `${dose.planId} ${dose.dueOn} ${dose.dueTime}`): Promise<void> {
+  if (answered.place === place && Date.now() - answered.at < DOUBLE_TAP) return;
+  answered = { place, at: Date.now() };
   try {
     if (status && !(await askHealthConsent())) return;
     const written = await answerDose(dose.planId, dose, status, { writes });
