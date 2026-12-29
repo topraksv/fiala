@@ -236,8 +236,8 @@ export const tr = {
     title: (count: number) => `${count}\u00a0seçildi`,
     hint: (count: number) => `${count}\u00a0kutu seçtin. Tek seferde birine verebilir ya da başka bir yere taşıyabilirsin.`,
     edit: "Kişi ya da Yer Değiştir",
-    whose: "Kime ait olsun",
-    where: "Nereye taşınsın",
+    whose: "Kime ait olsun?",
+    where: "Nereye taşınsın?",
     archive: "Arşivle",
     moved: (count: number) => `${count}\u00a0kutu değişti`,
     archived: (count: number) => `${count}\u00a0kutu arşivlendi`,
@@ -762,7 +762,7 @@ export const tr = {
     paletteSage: "Adaçayı",
     paletteSageDesc: "Adaçayı keteni, derin deniz yeşili ve kil.",
     pharmacySection: "Konum ve Eczane",
-    useLocation: "Konumumu Kullan",
+    useLocation: "Konumumu kullan",
     useLocationHint: "Eczaneler yakınındakileri bulmak için konumunu sorar. Kapalıyken yalnız il ve ilçeyle arar.",
     defaultPlace: "Varsayılan Yer",
     noDefaultPlace: "Seçilmedi; Eczaneler'de il ve ilçe seçince burada kalır.",
@@ -822,7 +822,7 @@ export const tr = {
     title: "Hatırlatmalar",
     hint: "Doz planındaki her saatte bildirim gelir; son kullanma tarihi yaklaşınca ve dolunca, açık kutunun süresi biterken, bir kutu azalınca ya da bitince, tarihi eksik kutuda ve her ayın başında dolap kontrolü için de seçtiğin saatte.",
     denied: "Bildirim izni verilmedi. Telefonun ayarlarından Fiala'ya bildirim izni verebilirsin.",
-    names: "İlaç Adını Göster",
+    names: "İlaç adını göster",
     namesHint: "Kapalıyken bildirim ilacın adını söylemez; kilit ekranına bakan kimse hangi ilacın olduğunu görmez.",
     /** What each switch keeps saying (F1.29). */
     groups: {

@@ -57,7 +57,7 @@ const STAGES: readonly [BoxView, typeof Package][] = [
   ["gone", Archive],
 ];
 
-/** The boxes at home by what they ask for; they come soonest first, so each list is in the order its days arrive. */
+/** The boxes at home by what they ask for, each list in the order its days arrive. */
 function sorted(home: Held[], today: string) {
   const by: Record<ExpiryState, Held[]> = { expired: [], soon: [], ok: [], unknown: [] };
   const opened: Held[] = [];
@@ -70,6 +70,11 @@ function sorted(home: Held[], today: string) {
     const openState = expiryState(lastOpenDay(held.box.openedOn, held.box.useWithinDays), today, OPENED_SOON_DAYS);
     if (openState === "expired" || openState === "soon") opened.push(held);
   }
+  // The cabinet arrives by name, and a card names five: the nearest day leads, or a sixth box hides it.
+  const soonest = (list: Held[], day: (box: CabinetBox) => string | null) => list.sort((a, b) => (day(a.box) ?? "").localeCompare(day(b.box) ?? ""));
+  soonest(by.expired, (box) => box.expiresOn);
+  soonest(by.soon, (box) => box.expiresOn);
+  soonest(opened, (box) => lastOpenDay(box.openedOn, box.useWithinDays));
   return { by, opened, stock };
 }
 

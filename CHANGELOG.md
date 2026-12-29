@@ -23,9 +23,11 @@ bölümü olmayan sürüm yayımlanamaz.
 - Kutu sayfasında önce kalan miktar ve "Kullan" düğmesi duruyor. Seri ve parti numarası yalnızca kayıtlıysa görünüyor.
 - Düğmelerin, başlıkların ve menü satırlarının yazısında kelimeler büyük harfle başlıyor ("Giriş Yap", "Geri Bildirim").
 - Durum kartlarındaki "Dolabım'da Gör" satırı yalnızca kartta gösterilen beş kutudan fazlası varken çıkıyor.
+- İlaç sayfasında doz, form ve ruhsat sahibi yalnızca üstteki kartta yazıyor. Önceden alttaki listede bir kez daha yazıyordu.
 
 ### Patch Changes
 
+- Durum'daki "Son Kullanma Tarihi Yaklaşanlar", "Süresi Geçenler" ve "Açıldıktan Sonraki Süresi Dolanlar" kartları günü en yakın kutudan başlıyor. Önceden ada göre diziliyordu, beşten fazla kutuda en yakın olan görünmeyebiliyordu.
 - Hane daveti hazırlanırken rol değiştirilemiyor. Önceden bağlantı, ekranda seçili görünenden başka bir rol taşıyabiliyordu.
 - Haneye düzenleyici olarak katılan kişiden, ilk kez kutu ya da belge düzenlerken sağlık verisi için açık rıza isteniyor. Önceden istenmiyordu.
 - Kaydet'e art arda basınca doz planı ya da belge iki kez kaydedilmiyor.

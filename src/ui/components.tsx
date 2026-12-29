@@ -99,8 +99,9 @@ export function FinishCard({ finish, ...row }: Omit<ComponentProps<typeof ListRo
 export function AddPrompt({ text, label, onPress }: { text: string; label: string; onPress: () => void }) {
   return (
     <Card>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
-        <View style={{ flex: 1, minWidth: 0 }}>
+      {/* A long button on a narrow phone goes under the sentence, or the sentence is left a column of single words. */}
+      <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.md }}>
+        <View style={{ flexGrow: 1, flexBasis: 160, minWidth: 0 }}>
           <Body muted>{text}</Body>
         </View>
         <Button label={label} icon={Plus} variant="secondary" size="sm" onPress={onPress} />

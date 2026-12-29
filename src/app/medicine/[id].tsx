@@ -84,12 +84,9 @@ export default function MedicineScreen() {
         </View>
       </Card>
       <Card rows>
-        {field(tr.medicine.strength, strength)}
-        {field(tr.medicine.form, form)}
         {field(tr.medicine.pack, pack)}
         {field(tr.medicine.substance, entry.activeSubstance)}
         <ListRow title={tr.common.joined(entry.atc ?? tr.medicine.unknown, group)} subtitle={tr.medicine.atc} />
-        {field(tr.medicine.holder, entry.holder)}
         {entry.gtin ? field(tr.medicine.barcode, printedGtin(entry.gtin)) : null}
       </Card>
       {group ? <Body muted style={[type.small, { marginBottom: spacing.md }]}>{tr.medicine.atcExplain}</Body> : null}

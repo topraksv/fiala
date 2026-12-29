@@ -11,7 +11,7 @@ import { HELD_HINT, heldScopes, RESET_SCOPES, type ResetScope } from "../parts/r
 import { tr } from "../i18n/tr";
 import { Body, Button, Card, Screen, ToggleRow } from "../ui/components";
 import { appError, appPrompt } from "../kit/ui/dialog";
-import { density, spacing, type } from "../ui/theme";
+import { spacing } from "../ui/theme";
 import { showNotice } from "../kit/ui/undo";
 
 export default function DataResetScreen() {
@@ -58,7 +58,7 @@ export default function DataResetScreen() {
   return (
     <Screen title={tr.dataReset.title} back="/account-security">
       <View style={{ gap: spacing.md }}>
-        <Body muted style={{ ...type.small, paddingHorizontal: density.list.cardPadding }}>{tr.dataReset.intro}</Body>
+        <Body muted>{tr.dataReset.intro}</Body>
         <Card rows>
           {RESET_SCOPES.map((scope) => (
             <ToggleRow

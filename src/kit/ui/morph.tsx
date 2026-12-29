@@ -81,7 +81,8 @@ export function MorphPrompt({
   /** The button's name. */
   label: string;
   title: string;
-  message: string;
+  /** Left out where the page already says it beside the button. */
+  message?: string;
   examples?: readonly string[];
   confirmLabel: string;
   maxLength?: number;
@@ -103,7 +104,7 @@ export function MorphPrompt({
   };
   return (
     <Morph field open={open} onClose={() => setOpen(false)} title={title} from={labelled ? <Button icon={icon} label={label} variant="secondary" onPress={ask} /> : <IconButton icon={icon} label={label} tone="primary" onPress={ask} />}>
-      <Body muted>{message}</Body>
+      {message ? <Body muted>{message}</Body> : null}
       <TextField
         value={value}
         maxLength={maxLength}
@@ -157,12 +158,16 @@ function Panel({ box, open, title, field, onClose, onGone, children }: { box: Bo
   const right = box.x + box.width / 2 > width / 2;
   const low = box.y + box.height / 2 > height / 2;
   const foot = box.y + box.height;
+  // As wide as a phone's page wherever the control stands, or a strip of the page shows beside the panel; it still grows from the control's corner.
+  const wide = Math.min(dialog.maxWidth, width - spacing.lg * 2);
+  const side = right ? width - box.x - box.width : box.x;
+  const edge = Math.min(side, width - spacing.lg - wide);
   const place = {
-    ...(right ? { right: width - box.x - box.width } : { left: box.x }),
+    ...(right ? { right: edge } : { left: edge }),
     ...(low ? { bottom: height - foot } : { top: box.y }),
-    maxWidth: Math.min(dialog.maxWidth, (right ? box.x + box.width : width - box.x) - spacing.sm),
+    width: wide,
     maxHeight: (low ? foot - insets.top : height - insets.bottom - box.y) - spacing.sm,
-    transformOrigin: `${right ? "right" : "left"} ${low ? "bottom" : "top"}`,
+    transformOrigin: `${right ? wide - side + edge : side - edge}px ${low ? "bottom" : "top"}`,
   };
   return (
     <ControlModal label={title} visible={visible} onClose={onClose} onGone={gone}>
