@@ -59,9 +59,7 @@ describe("on the web", () => {
     await kv.remove("app.theme");
     expect(backing.has("app.theme")).toBe(false);
     expect(await kv.get("app.theme")).toBeNull();
-    expect(secure.getItemAsync).not.toHaveBeenCalled();
-    expect(secure.setItemAsync).not.toHaveBeenCalled();
-    expect(secure.deleteItemAsync).not.toHaveBeenCalled();
+    for (const call of Object.values(secure)) expect(call).not.toHaveBeenCalled();
   });
 
   it("treats a store the runtime does not provide as empty", async () => {
@@ -80,7 +78,7 @@ describe("on the web", () => {
     await expect(kv.get("app.theme")).resolves.toBeNull();
     await expect(kv.set("app.theme", "dark")).resolves.toBeUndefined();
     await expect(kv.remove("app.theme")).resolves.toBeUndefined();
-    expect(secure.getItemAsync).not.toHaveBeenCalled();
+    for (const call of Object.values(secure)) expect(call).not.toHaveBeenCalled();
   });
 });
 
