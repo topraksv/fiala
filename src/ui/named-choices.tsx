@@ -6,9 +6,8 @@
 
 import { useState } from "react";
 import { Image, Text, View } from "react-native";
-import MapPinPlus from "lucide-react-native/icons/map-pin-plus";
 import PawPrint from "lucide-react-native/icons/paw-print";
-import UserPlus from "lucide-react-native/icons/user-plus";
+import Plus from "lucide-react-native/icons/plus";
 
 import type { BoxChange, Named, Person } from "../data/cabinet";
 import { useHouseholds } from "../data/hooks";
@@ -160,7 +159,7 @@ export function NamedChoices({
         <Chips label={heading} options={options} chosen={chosen} onChoose={onChoose} />
         {onAdd ? (
           <View style={{ alignItems: "flex-start" }}>
-            <Button label={label} icon={person ? UserPlus : MapPinPlus} variant="secondary" size="sm" onPress={() => void add()} />
+            <Button label={label} icon={Plus} variant="secondary" size="sm" onPress={() => void add()} />
           </View>
         ) : null}
       </Card>

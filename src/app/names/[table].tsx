@@ -136,7 +136,7 @@ function Names({ table, cabinetId, alone }: { table: NamedTable; cabinetId: stri
             label={tr.names.add[table]}
             title={tr.names.add[table]}
             // The page says it above the list; on an empty page the panel covers it.
-            message={alone && rows.length > 0 ? undefined : tr.names.hint[table]}
+            message={alone && rows.length === 0 ? tr.names.hint[table] : undefined}
             examples={EXAMPLES[table]}
             confirmLabel={tr.addBox.add}
             maxLength={80}
