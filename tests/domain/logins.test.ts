@@ -39,6 +39,7 @@ describe("lastLogin", () => {
       row("here", { at: "2026-09-27T10:00:00Z", previous: "2026-09-20T10:00:00Z", device: "Mac · Safari" }),
       row("phone", { at: "2026-09-25T08:00:00Z", previous: null, device: "iPhone · Safari" }),
       row("old", { at: "2026-09-01T08:00:00Z", previous: null, device: "Windows · Edge" }),
+      row("twin", { at: "2026-09-25T08:00:00Z", previous: null, device: "iPad · Safari" }),
     ];
     expect(lastLogin(settings, "here")).toEqual({ at: "2026-09-25T08:00:00Z", device: "iPhone · Safari", here: false });
   });
@@ -61,6 +62,7 @@ describe("lastLogin", () => {
       { key: LOGIN_KEY_PREFIX + "broken", value: "{" },
       { key: LOGIN_KEY_PREFIX + "null", value: "null" },
       row("dateless", { device: "Mac" }),
+      row("numbered", { at: 5, device: "Mac" }),
       row("bare", { at: "2026-09-24T08:00:00Z" }),
     ];
     expect(lastLogin(settings, "here")).toEqual({ at: "2026-09-24T08:00:00Z", device: null, here: false });
