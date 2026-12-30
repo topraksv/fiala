@@ -7,6 +7,7 @@ import Settings from "lucide-react-native/icons/settings";
 import { tr } from "../../i18n/tr";
 import { selectionTapIfChanged } from "../../kit/ui/haptics";
 import { TABS } from "../../parts/screen-parts";
+import { SceneTheme } from "../../kit/ui/scene-theme";
 import { TabBar, tabBarIcon } from "../../kit/ui/tab-bar";
 
 const ALL_TABS: typeof TABS = [...TABS, { name: "settings", title: tr.tabs.settings, Icon: Settings, moves: "turn", startsOver: true }];
@@ -23,7 +24,11 @@ const POPS = Platform.OS !== "web";
  */
 function Scene({ children }: { children: ReactNode }) {
   const focused = useIsFocused();
-  return <View style={[{ flex: 1 }, Platform.OS === "web" && ({ visibility: focused ? "visible" : "hidden" } as ViewStyle)]}>{children}</View>;
+  return (
+    <SceneTheme focused={focused}>
+      <View style={[{ flex: 1 }, Platform.OS === "web" && ({ visibility: focused ? "visible" : "hidden" } as ViewStyle)]}>{children}</View>
+    </SceneTheme>
+  );
 }
 
 export default function TabsLayout() {

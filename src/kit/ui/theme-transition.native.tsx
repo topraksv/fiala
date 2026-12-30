@@ -1,148 +1,141 @@
 /**
- * A theme change on a phone, as the browser draws it (`theme-transition.tsx`): the page in its new theme opens as a
- * circle from the control that asked. The page being left stands over the new one as a picture, and a growing hole
- * in it shows what is under. The new theme is drawn only once that picture is on screen, so the redraw of every kept
- * screen is not seen either. A change nobody asked for here (the system's own scheme) fades out of the background
- * being left. Where motion is reduced the change shows at once.
+ * A theme change on a phone: a disc in the new theme's ground opens from the control that asked and covers the page,
+ * the page changes under it, and the disc fades off the changed page. The disc is one view that is always there, moved
+ * on the UI thread, so it answers the press in the next frame however long the page then takes to draw itself again.
+ * A picture of the page being left, with a hole growing in it, was the first way: taking one held the screen for 100
+ * to 300 ms on the simulator, whatever its size, and drawing every tab as long again, before anything moved.
+ * A change nobody asked for here (the system's own scheme) fades out of the background being left. Where motion is
+ * reduced the change shows at once. The browser's twin is `theme-transition.tsx`.
  */
 
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
-import { Platform, StyleSheet, TurboModuleRegistry, View, type TurboModule, type ViewInstance } from "react-native";
-import { Canvas, Circle, Image, makeImageFromView, Skia, type SkImage } from "@shopify/react-native-skia";
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
+import { useColorScheme } from "react-native";
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { useSafeAreaFrame } from "react-native-safe-area-context";
-import { scheduleOnRN } from "react-native-worklets";
+import { scheduleOnUI } from "react-native-worklets";
 
 import { choose, type Appearance, type Origin } from "./appearance";
 import { isReducedMotion } from "./motion";
 import { curve } from "./success-mark.native";
-import { motion, useTheme } from "../../ui/theme";
+import { circle, motion, PALETTES, useTheme } from "../../ui/theme";
 
 export { subscribeAppearance, type Appearance } from "./appearance";
 
-/** `react-native-view-shot`'s native half, which Expo Go carries: the package is not installed, and without it iOS fades the change. */
-interface ViewShot extends TurboModule {
-  captureScreen: (options: { format: "jpg"; quality: number; result: "base64" }) => Promise<string>;
-}
-
-/**
- * The page as it stands. Each platform has one way that works. Skia's moves the view into another window on iOS,
- * which left it blank and closed Expo Go (the routes hold view controllers); ViewShot's draws the ground over the
- * page on Android, and drawing the layers by hand on iOS took a second over the shadows.
- */
-async function take(host: ViewInstance): Promise<SkImage | null> {
-  if (Platform.OS === "android") return makeImageFromView({ current: host.parentNode } as unknown as Parameters<typeof makeImageFromView>[0]);
-  const jpg = await TurboModuleRegistry.getEnforcing<ViewShot>("RNViewShot").captureScreen({ format: "jpg", quality: 0.95, result: "base64" });
-  return Skia.Image.MakeImageFromEncoded(Skia.Data.fromBase64(jpg));
-}
-
-interface Picture {
-  id: number;
-  image: SkImage;
-  origin?: Origin;
-  commit: () => void;
-}
-
-/** Frames the picture's canvas takes to reach the screen, and then the new theme under it. */
-const SETTLE = 4;
-
-const OUT = curve(motion.webEase);
-/** Light enough to keep the interface legible through the change. */
+const EASE = curve(motion.webEase);
+/** Its radius nearly keeps one pace: on the family's ease it was over the page in a third of the time, and then stood there. */
+const COVER = Easing.out(Easing.quad);
+/** The share of the disc's growth after which the page begins to draw. */
+const DRAW_AT = 0.65;
+/** A frame that came this soon after the last, in ms, came on time: the changed page has reached the screen. */
+const ON_TIME = 25;
+/** Light enough to keep the interface legible through a change that has no disc. */
 const VEIL_STRENGTH = 0.42;
 
-let leave: ((commit: () => void, origin?: Origin) => void) | null = null;
+let cover: ((next: Partial<Appearance>, commit: () => void, origin: Origin) => void) | null = null;
 
-/** The settings screen's one door into the theme. `origin` is the middle of the control that asked, where the circle opens. */
+/** The settings screen's one door into the theme. `origin` is the middle of the control that asked, where the disc opens. */
 export function setAppearance(next: Partial<Appearance>, _fromBackground: string, origin?: Origin) {
   const commit = choose(next);
-  if (leave && !isReducedMotion()) leave(commit, origin);
+  if (cover && origin && !isReducedMotion()) cover(next, commit, origin);
   else commit();
 }
 
-/**
- * Rendered last in the root and outside every animated view, as Skia's canvas asks (`ground.native.tsx`). The view
- * around it is the page that is pictured, so it is `collapsable={false}`: otherwise it holds its colour alone.
- */
+/** Rendered last in the root, over everything it changes. */
 export function ThemeDissolve() {
-  const host = useRef<ViewInstance>(null);
-  const [pictures, setPictures] = useState<Picture[]>([]);
+  const { palette, scheme, paletteId, preference } = useTheme();
+  const system = useColorScheme();
+  const { width, height } = useSafeAreaFrame();
+  const radius = Math.ceil(Math.hypot(width, height));
 
+  const x = useSharedValue(0);
+  const y = useSharedValue(0);
+  const grown = useSharedValue(0);
+  const shade = useSharedValue(0);
+  /** The disc has reached every corner. */
+  const full = useSharedValue(false);
+  const colour = useSharedValue<string>(palette.background);
+  const disc = useAnimatedStyle(() => ({
+    opacity: shade.value,
+    backgroundColor: colour.value,
+    transform: [{ translateX: x.value }, { translateY: y.value }, { scale: grown.value }],
+  }));
+
+  /** What the disc shows once it covers the page: more than one where a second control was pressed while it grew. */
+  const waiting = useRef<(() => void)[]>([]);
+  const covered = useRef(false);
+
+  const change = () => {
+    const commits = waiting.current;
+    waiting.current = [];
+    covered.current = commits.length > 0;
+    for (const commit of commits) commit();
+  };
+  const open = useEffectEvent((next: Partial<Appearance>, commit: () => void, at: Origin) => {
+    const wanted = next.theme ?? preference;
+    const to = { paletteId: next.palette ?? paletteId, scheme: wanted === "system" ? (system === "dark" ? "dark" : "light") : wanted } as const;
+    const growing = waiting.current.length > 0;
+    // Nothing to see: the same look under another name.
+    if (!growing && to.paletteId === paletteId && to.scheme === scheme) return commit();
+    waiting.current.push(commit);
+    colour.set(PALETTES[to.paletteId][to.scheme].background);
+    if (growing) return;
+    x.set(at.x - radius);
+    y.set(at.y - radius);
+    shade.set(1);
+    full.set(false);
+    grown.set(0);
+    const reach = Math.hypot(Math.max(at.x, width - at.x), Math.max(at.y, height - at.y));
+    grown.set(withTiming(reach / radius, { duration: motion.themeCover, easing: COVER }, () => {
+      "worklet";
+      full.value = true;
+    }));
+    // The page takes as long to draw as the disc still has to grow, so it lands under a disc that covers it.
+    setTimeout(change, motion.themeCover * DRAW_AT);
+  });
   useEffect(() => {
-    leave = (commit, origin) => {
-      take(host.current!)
-        .then((image) => {
-          if (image) setPictures((shown) => [...shown, { id: (shown.at(-1)?.id ?? 0) + 1, image, origin, commit }]);
-          else commit();
-        })
-        // The picture is the change's dress, never its condition.
-        .catch(commit);
+    cover = (next, commit, origin) => open(next, commit, origin);
+    return () => {
+      cover = null;
+      // The disc is the change's dress, never its condition.
+      for (const commit of waiting.current) commit();
     };
-    return () => void (leave = null);
   }, []);
 
-  return (
-    <View ref={host} collapsable={false} pointerEvents="none" aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>
-      <Veil armed={pictures.length === 0} />
-      {pictures.map((picture) => (
-        <Opening key={picture.id} {...picture} onOpen={() => setPictures((shown) => shown.filter(({ id }) => id > picture.id))} />
-      ))}
-    </View>
-  );
-}
-
-function Opening({ image, origin, commit, onOpen }: Picture & { onOpen: () => void }) {
-  const { width, height } = useSafeAreaFrame();
-  const { x, y } = origin ?? { x: width / 2, y: height / 2 };
-  const r = useSharedValue(0);
-
-  const open = useEffectEvent(() => {
-    const reach = Math.hypot(Math.max(x, width - x), Math.max(y, height - y));
-    r.set(withTiming(reach, { duration: motion.themeCircle, easing: OUT }, () => {
-      "worklet";
-      scheduleOnRN(onOpen);
-    }));
-  });
-  const end = useEffectEvent(() => {
-    commit();
-    image.dispose();
-  });
-  useEffect(() => {
-    let passed = 0;
-    let frame = requestAnimationFrame(function step() {
-      passed += 1;
-      if (passed === SETTLE) commit();
-      if (passed === 2 * SETTLE) open();
-      else frame = requestAnimationFrame(step);
-    });
-    return () => {
-      cancelAnimationFrame(frame);
-      end();
-    };
-  }, [commit]);
-
-  return (
-    <Canvas style={StyleSheet.absoluteFill} colorSpace="srgb" androidWarmup>
-      <Image image={image} x={0} y={0} width={width} height={height} fit="fill" />
-      <Circle cx={x} cy={y} r={r} color="black" blendMode="clear" />
-    </Canvas>
-  );
-}
-
-/** The background being left, faded off a change that has no picture. */
-function Veil({ armed }: { armed: boolean }) {
-  const { palette, scheme, paletteId } = useTheme();
   const identity = `${paletteId}|${scheme}`;
   const seen = useRef({ identity, background: palette.background });
-  const [from, setFrom] = useState<string>();
-  const strength = useSharedValue(0);
-  const fading = useAnimatedStyle(() => ({ opacity: strength.value }));
   useLayoutEffect(() => {
     const left = seen.current;
     seen.current = { identity, background: palette.background };
-    if (left.identity === identity || !armed || isReducedMotion()) return;
-    setFrom(left.background);
-    strength.set(VEIL_STRENGTH);
-    strength.set(withTiming(0, { duration: motion.theme, easing: OUT }));
-  }, [identity, palette.background, armed, strength]);
-  return from ? <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: from }, fading]} /> : null;
+    if (left.identity === identity || isReducedMotion()) return;
+    if (!covered.current) {
+      colour.set(left.background);
+      x.set(width / 2 - radius);
+      y.set(height / 2 - radius);
+      grown.set(1);
+      shade.set(VEIL_STRENGTH);
+      shade.set(withTiming(0, { duration: motion.theme, easing: EASE }));
+      return;
+    }
+    covered.current = false;
+    // Putting the changed page on screen holds the UI thread, and a fade begun before it would skip what it missed.
+    scheduleOnUI(() => {
+      "worklet";
+      const lift = (last: number) =>
+        requestAnimationFrame((now) => {
+          if (full.value && now - last < ON_TIME) shade.value = withTiming(0, { duration: motion.themeLift, easing: EASE });
+          else lift(now);
+        });
+      lift(0);
+    });
+  }, [identity, palette.background, width, height, radius, colour, x, y, grown, shade, full]);
+
+  return (
+    <Animated.View
+      pointerEvents="none"
+      aria-hidden
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={[{ position: "absolute", left: 0, top: 0, width: radius * 2, height: radius * 2, borderRadius: circle(radius * 2) }, disc]}
+    />
+  );
 }

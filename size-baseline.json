@@ -1,6 +1,6 @@
 {
-  "src": 1310508,
-  "srcLines": 32130,
+  "src": 1311756,
+  "srcLines": 32161,
   "tests": 726161,
   "testsLines": 15685,
   "raised": [
@@ -681,6 +681,30 @@
       "tests": 726161,
       "testsLines": 15685,
       "reason": "A box says whose and where it is, expiry by its month, count tiles, state pills, one end for forms, marks that wait and answer"
+    },
+    {
+      "on": "2026-12-30",
+      "src": 1311631,
+      "srcLines": 32159,
+      "tests": 726161,
+      "testsLines": 15685,
+      "reason": "A theme change that answers the press at once: a disc on the UI thread, and tabs behind that take the look afterwards"
+    },
+    {
+      "on": "2026-12-30",
+      "src": 1311691,
+      "srcLines": 32160,
+      "tests": 726161,
+      "testsLines": 15685,
+      "reason": "A theme change that answers the press at once: a disc on the UI thread, and tabs behind that take the look afterwards"
+    },
+    {
+      "on": "2026-12-30",
+      "src": 1311756,
+      "srcLines": 32161,
+      "tests": 726161,
+      "testsLines": 15685,
+      "reason": "A theme change that answers the press at once: a disc on the UI thread, and tabs behind that take the look afterwards"
     }
   ]
 }

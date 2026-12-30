@@ -332,6 +332,11 @@ export const motion = {
   theme: 600,
   /** The same change drawn as a circle opening from the control that asked: it crosses the whole window, so it outlasts the dissolve. */
   themeCircle: 650,
+  /** A phone's circle: it covers the page, which changes under it, and lifts off the changed page. Together about the browser's one. */
+  themeCover: 340,
+  themeLift: 260,
+  /** Before the tabs behind take the new look: past the whole change, so none of their drawing falls into it. */
+  themeRest: 1200,
   /** Held past a CSS fade before its layer unmounts, so the unmount cannot cut the last frame. */
   fadeTail: 50,
   /** A dragged-away bar leaving: quick, because the finger already said where it goes. */
@@ -482,7 +487,7 @@ export const glass = {
 } as const;
 
 /** Alpha channels appended to an opaque palette hex, so a softened edge or tint is written once. */
-export const alpha = { edge: "70", tileEdge: "80", controlEdge: "90", selectedTint: "14", inverseTint: "18", doneEdge: "66", noticeTint: "16", disabledEdge: "73" } as const;
+export const alpha = { edge: "70", controlEdge: "90", selectedTint: "14", doneEdge: "66", noticeTint: "16", disabledEdge: "73" } as const;
 
 /**
  * The screen's one action while it cannot be pressed: the stronger fill under a hairline of the accent at 45%, so
@@ -977,7 +982,6 @@ export const markGlass = {
   stops: [[0, 0.94], [0.46, 0.92], [1, 0.95]],
   rim: { width: 2.4, thin: { w: 1.4, h: 0.5 } as Record<string, number>, stops: [[0, 0.85], [0.4, 0.08], [0.8, 0.04], [1, 0.5]] },
   shine: 0.5,
-  room: 40,
 } as const;
 
 /**

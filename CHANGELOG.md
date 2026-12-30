@@ -29,6 +29,7 @@ bölümü olmayan sürüm yayımlanamaz.
 
 ### Patch Changes
 
+- Telefonda tema ya da renk paleti değişince ekran takılmıyor: bastığın anda daire açılıyor, sayfa altında değişip yumuşakça geliyor.
 - Stok çubuğu yeşil, stok azalınca sarı.
 - Ekleme sayfalarının hepsi aynı bitiyor: boydan boya Kaydet, altında Vazgeç.
 - Açılıştaki çizim telefonda takılmadan akıyor.
