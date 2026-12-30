@@ -9,18 +9,25 @@
  *   changed in place, closes Expo Go.
  * - The canvas is never `opaque`, which on Android makes it a SurfaceView, a window of its own. A TextureView
  *   is a view like any other: it takes the stretch and lies under the cards. It has no animated ancestor,
- *   and it is the app's only canvas (Skia issue 4039).
+ *   and it is the app's only canvas that stays (Skia issue 4039); a theme change's lives under a second.
+ * - Skia numbers its canvases from 1000 in every JavaScript runtime, and keeps the numbers in the process. Expo Go
+ *   opens the next app in the same process, where 1000 is marked as closed and its picture is thrown away: the
+ *   ground stayed flat until Expo Go itself was closed. So each launch counts from a number of its own.
  * - Skia's own `useClock` cannot be paused, so the clock is a frame callback stopped with `setActive`.
  */
 
 import { useEffect, useRef, useState } from "react";
 import { AppState, View } from "react-native";
 import { Canvas, Fill, Shader, Skia } from "@shopify/react-native-skia";
+import { SkiaViewNativeId } from "@shopify/react-native-skia/src/views/SkiaViewNativeId";
 import { useDerivedValue, useFrameCallback, useSharedValue } from "react-native-reanimated";
 import { useSafeAreaFrame } from "react-native-safe-area-context";
 
 import { PACE, SKSL, type UNIFORMS } from "./ground-shader.js";
 import { onGroundPress, useGroundLook } from "./ground-state";
+
+// The native side reads the number as an int32.
+SkiaViewNativeId.current = Date.now() % 2 ** 31;
 
 /** Null when Skia refuses the shader: nothing is drawn then, and the page's flat colour shows. */
 const effect = Skia.RuntimeEffect.Make(SKSL);

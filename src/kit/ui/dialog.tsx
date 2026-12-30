@@ -12,7 +12,7 @@
  * undo bar cannot take back, which a list's delete is not.
  */
 
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useContext, useEffect, useEffectEvent, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import {
   Animated,
   Modal,
@@ -31,7 +31,7 @@ import {
 import { useSafeAreaFrame, useSafeAreaInsets } from "react-native-safe-area-context";
 import { create } from "zustand";
 import { tr } from "../../i18n/tr";
-import { useModalAccessibility } from "./accessibility";
+import { Held, useModalAccessibility } from "./accessibility";
 import { Button } from "./controls";
 import { TextField } from "./fields";
 import { pane } from "./glass";
@@ -132,8 +132,20 @@ export function appPrompt(
 const useOpenModals = create<{ open: OpenModal[] }>(() => ({ open: [] }));
 let modalId = 0;
 const nextModalId = () => (modalId += 1);
-/** Longer than iOS takes to fade a modal out; a modal that reported itself gone is let go at once. */
+/** Longer than a modal takes to leave; one that reported itself gone is let go at once. */
 const LEAVE_MS = 500;
+
+const STAYS = { leaving: false, gone: () => {} };
+
+/**
+ * Around every sheet a screen opens with `{open ? <Sheet /> : null}`. Taken away in the same frame, a sheet vanished
+ * and the page behind it jumped into place; so the sheet stays as it last was until its way out has run.
+ */
+export function Leave({ children }: { children: ReactNode }) {
+  const [last, setLast] = useState<ReactNode>(null);
+  if (children && children !== last) setLast(children);
+  return <Held value={{ leaving: !children, gone: () => setLast(null) }}>{children || last}</Held>;
+}
 
 /**
  * Registers a modal while it is open, and returns what it must render inside
@@ -141,7 +153,7 @@ const LEAVE_MS = 500;
  * iOS a modal closed in React is still leaving the screen, so it is held as
  * leaving until it has, and nothing is presented beside it meanwhile.
  */
-export function useModalSlot(kind: OpenModal["kind"]): { slot: ReactNode; onGone: () => void } {
+export function useModalSlot(kind: OpenModal["kind"], staying = true): { slot: ReactNode; onGone: () => void } {
   const [id] = useState(nextModalId);
   const gone = useRef(false);
   useEffect(() => {
@@ -154,6 +166,9 @@ export function useModalSlot(kind: OpenModal["kind"]): { slot: ReactNode; onGone
       setTimeout(drop, LEAVE_MS);
     };
   }, [id, kind]);
+  useEffect(() => {
+    useOpenModals.setState((state) => ({ open: state.open.map((modal) => (modal.id === id ? { ...modal, leaving: !staying } : modal)) }));
+  }, [id, staying]);
   return { slot: <OverlaySlot at={id} />, onGone: () => (gone.current = true) };
 }
 
@@ -172,8 +187,8 @@ export function OverlaySlot({ at = null }: { at?: number | null }) {
 /**
  * An answer given now and settled once its modal has gone: presenting the next
  * modal, or closing the sheet under it, while this one still leaves strands it
- * on an iPhone. iOS and the web report the modal gone; Android reports nothing
- * and has no such trap, and the timer settles a modal that never presented.
+ * on an iPhone. iOS and the web report the modal gone, Android's says so itself
+ * (`useGone`), and the timer settles a modal that never presented.
  */
 export function useAnswer<T>(settle: (value: T) => void): { visible: boolean; answer: (value: T) => void; gone: () => void } {
   const given = useRef<{ value: T } | null>(null);
@@ -187,10 +202,19 @@ export function useAnswer<T>(settle: (value: T) => void): { visible: boolean; an
     if (given.current || !visible) return;
     given.current = { value };
     setVisible(false);
-    if (Platform.OS === "android") gone();
-    else setTimeout(gone, LEAVE_MS);
+    setTimeout(gone, LEAVE_MS);
   };
   return { visible, answer, gone };
+}
+
+/** Says a modal has gone where nothing else does: Android, which never tells, and an iPhone's that never came up. */
+function useGone(shown: boolean, gone: () => void) {
+  const say = useEffectEvent(gone);
+  useEffect(() => {
+    if (shown) return;
+    const timer = setTimeout(() => say(), Platform.OS === "android" ? 0 : LEAVE_MS);
+    return () => clearTimeout(timer);
+  }, [shown]);
 }
 
 export interface ControlBox {
@@ -245,6 +269,7 @@ const AppModal = Platform.OS === "android" ? AndroidModal : Modal;
  */
 export function ControlModal({ label, visible, onClose, onGone, children }: { label: string; visible: boolean; onClose: () => void; onGone: () => void; children: ReactNode }) {
   const modal = useModalSlot("sheet");
+  useGone(visible, onGone);
   return (
     <AppModal
       aria-label={label}
@@ -292,9 +317,9 @@ export function SetBack({ children }: { children: ReactNode }) {
 const timed = (value: Animated.Value, toValue: number, duration: number) => Animated.timing(value, { toValue, duration, useNativeDriver: !WEB });
 
 /**
- * What arrives over the page: `rise` carries the panel and `shade` the dim behind it. A browser is given its own
- * way out as well, because a Modal's fade there is an opacity around the panel, which switches the glass's blur
- * off for as long as it runs; on a phone the Modal fades itself.
+ * What arrives over the page and leaves it: `rise` carries the panel and `shade` the dim behind it. The Modal's own
+ * fade is off: a browser's is an opacity around the panel, which switches the glass's blur off for as long as it
+ * runs, and a phone's left the page behind to jump.
  */
 function useArrival(kind: OpenModal["kind"], visible: boolean): { rise: Animated.Value; shade: Animated.Value; shown: boolean } {
   const reducedMotion = useReducedMotion();
@@ -306,17 +331,39 @@ function useArrival(kind: OpenModal["kind"], visible: boolean): { rise: Animated
       rise.setValue(1);
       return shade.setValue(1);
     }
-    if (!visible && !WEB) return;
     const moving = visible
       ? Animated.parallel([springTo(rise, 1), timed(shade, 1, motion.sheet.enter)])
       : Animated.parallel([timed(rise, 0, motion.sheet.exit), timed(shade, 0, motion.sheet.exit)]);
-    moving.start(() => {
-      if (!visible) setLeft(true);
-    });
-    return () => moving.stop();
+    // Not `finished`: a finger on the handle moves the same shade, which ends this unfinished with the sheet still up.
+    let replaced = false;
+    moving.start(() => replaced || setLeft(!visible));
+    return () => {
+      replaced = true;
+      moving.stop();
+    };
   }, [rise, shade, visible, reducedMotion]);
   useEffect(() => () => shade.setValue(0), [shade]);
-  return { rise, shade, shown: visible || (WEB && !reducedMotion && !left) };
+  return { rise, shade, shown: visible || (!reducedMotion && !left) };
+}
+
+/** A window that covers the page whole and draws its own inside (a photo, the privacy notice): it fades in, and out under a `Leave`. */
+export function FadeModal({ slot = false, children, ...props }: ModalProps & { slot?: boolean }) {
+  const held = useContext(Held);
+  const { shade, shown } = useArrival("dialog", !held.leaving);
+  const modal = useModalSlot("sheet", !held.leaving);
+  const gone = () => {
+    modal.onGone();
+    held.gone();
+  };
+  useGone(shown, gone);
+  return (
+    <Modal {...props} transparent animationType="none" visible={shown} statusBarTranslucent navigationBarTranslucent onDismiss={gone}>
+      <Animated.View style={[FILL, { opacity: shade, pointerEvents: held.leaving ? "none" : "auto" }]}>
+        <Held value={STAYS}>{children}</Held>
+      </Animated.View>
+      {slot ? modal.slot : null}
+    </Modal>
+  );
 }
 
 /** Movement before a drag claims the gesture, so a tap still reaches a control inside. */
@@ -462,7 +509,7 @@ function Pane({ rise, glass, style, onHeight, children }: { rise: Animated.Value
   );
 }
 
-function Heading({ title, titleRef, action }: { title: string; titleRef: RefObject<ViewInstance | null>; action?: ReactNode }) {
+export function Heading({ title, titleRef, action }: { title: string; titleRef: RefObject<ViewInstance | null>; action?: ReactNode }) {
   const { palette } = useTheme();
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: controlSize.compact, marginBottom: spacing.sm }}>
@@ -505,7 +552,7 @@ export function DialogShell({
   onDismiss,
   dirty,
   detents,
-  lead,
+  headless,
   action,
   kind = "sheet",
   visible = true,
@@ -523,8 +570,8 @@ export function DialogShell({
   message?: string;
   /** For the field that takes focus past the message, to be described by it. */
   messageId?: string;
-  /** Drawn above the title: the tour's picture of the slide. */
-  lead?: ReactNode;
+  /** The children draw the heading themselves, and give it `titleRef`: the tour's slides each carry their own. */
+  headless?: boolean;
   titleRef: RefObject<ViewInstance | null>;
   onDismiss: () => void;
   /** A panel holding an unsaved draft: its `onDismiss` asks first, so a drag springs home rather than leaving. */
@@ -535,14 +582,22 @@ export function DialogShell({
 }) {
   const { palette, scheme } = useTheme();
   const flat = useReduceTransparency();
-  const reducedMotion = useReducedMotion();
   const { height, width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const alert = kind !== "sheet";
   const asSheet = !alert && shouldPresentOptionsAsSheet(width);
   const box = BOX[alert ? "alert" : "sheet"];
-  const modal = useModalSlot(kind);
-  const { rise, shade, shown } = useArrival(kind, visible);
+  const held = useContext(Held);
+  const staying = visible && !held.leaving;
+  // A sheet alone: a prompt or a dialog marked as leaving would take away the host that still draws it.
+  const modal = useModalSlot(kind, !held.leaving);
+  const { rise, shade, shown } = useArrival(kind, staying);
+  const gone = () => {
+    modal.onGone();
+    onGone?.();
+    held.gone();
+  };
+  useGone(shown, gone);
   const [headerHeight, setHeaderHeight] = useState(0);
   const [bodyHeight, setBodyHeight] = useState(0);
   // Before it is measured, and for one taller than the window, the window's.
@@ -554,7 +609,7 @@ export function DialogShell({
   };
 
   const glass = (more: ViewStyle) => <Animated.View style={[StyleSheet.absoluteFill, pane(scheme, "thick", flat), { borderCurve: "continuous", opacity: rise }, more]} />;
-  const heading = <Heading title={title} titleRef={titleRef} action={action} />;
+  const heading = headless ? null : <Heading title={title} titleRef={titleRef} action={action} />;
   const body = (
     <>
       {message ? <Body id={messageId} muted style={alert && ALERT_TEXT}>{message}</Body> : null}
@@ -567,82 +622,79 @@ export function DialogShell({
     <AppModal
       aria-label={title}
       transparent
-      animationType={WEB || reducedMotion ? "none" : "fade"}
+      animationType="none"
       visible={shown}
       statusBarTranslucent
       navigationBarTranslucent
       onRequestClose={onDismiss}
-      onDismiss={() => {
-        modal.onGone();
-        onGone?.();
-      }}
+      onDismiss={gone}
     >
-      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: palette.scrim, opacity: shade, pointerEvents: "none" }]} />
-      <Pressable accessible={false} tabIndex={-1} style={{ flex: 1 }} onPress={dismiss}>
-        <Animated.View style={{ flex: 1, transform: [{ translateY: grip.y }, { translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [motion.travel[asSheet ? "sheet" : "rise"], 0] }) }] }}>
-          <KeyboardSafeScrollView
-            // The panel carries the dialog's name on a phone, or a screen reader
-            // announces an anonymous dialog as it takes focus.
-            accessibilityViewIsModal
-            aria-label={title}
-            {...frameOf(asSheet, insets.top)}
-            onScroll={(event) => scrolled.setValue(event.nativeEvent.contentOffset.y)}
-            scrollEventThrottle={16}
-            bottomOffset={Math.min(dialog.keyboardGap, Math.round(height * dialog.keyboardGapShare))}
-            extraKeyboardSpace={spacing.lg}
-            keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
-            keyboardShouldPersistTaps="handled"
-            automaticallyAdjustContentInsets={false}
-            showsVerticalScrollIndicator={false}
-            bounces={false}
-          >
-            {asSheet ? (
-              // One pane under two parts: the body draws it, reaching up behind
-              // the header, which does not scroll.
-              [
-                <View key="header" style={{ zIndex: 1, userSelect: "none" } as ViewStyle} {...panHandlers}>
-                  <Pane
-                    rise={rise}
-                    onHeight={setHeaderHeight}
-                    style={{ paddingTop: SHEET_TOP, paddingHorizontal: SHEET_SIDE }}
-                    // Once the body runs under it the header has a ground of its own, and a solid one on a phone, which
-                    // does not blur what passes behind a pane.
-                    glass={
-                      <Animated.View
-                        style={[
-                          StyleSheet.absoluteFill,
-                          pane(scheme, "thick", flat || !WEB),
-                          { borderCurve: "continuous", borderTopLeftRadius: sheet.radius, borderTopRightRadius: sheet.radius, opacity: scrolled.interpolate({ inputRange: [0, spacing.md], outputRange: [0, 1], extrapolate: "clamp" }) },
-                        ]}
-                      />
-                    }
-                  >
-                    <Grab onPress={dismiss} />
-                    {lead}
-                    {heading}
-                  </Pane>
-                </View>,
-                <PanelMotion key="body">
-                  <Pane rise={rise} onHeight={setBodyHeight} style={{ paddingHorizontal: SHEET_SIDE, paddingBottom: Math.max(SHEET_BOTTOM, insets.bottom) }} glass={glass({ top: -headerHeight, borderRadius: sheet.radius })}>
-                    {body}
-                  </Pane>
-                </PanelMotion>,
-              ]
-            ) : (
-              <View style={{ alignSelf: "center", width: "100%", maxWidth: box.width }}>
-                <PanelMotion>
-                  <Pane rise={rise} style={box.padding} glass={glass({ borderRadius: box.radius })}>
-                    {lead}
-                    {heading}
-                    {body}
-                  </Pane>
-                </PanelMotion>
-              </View>
-            )}
-          </KeyboardSafeScrollView>
-        </Animated.View>
-      </Pressable>
-      {modal.slot}
+      <Held value={STAYS}>
+        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: palette.scrim, opacity: shade, pointerEvents: "none" }]} />
+        <Pressable accessible={false} tabIndex={-1} style={{ flex: 1, pointerEvents: staying ? "auto" : "none" }} onPress={dismiss}>
+          <Animated.View style={{ flex: 1, transform: [{ translateY: grip.y }, { translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [motion.travel[asSheet ? "sheet" : "rise"], 0] }) }] }}>
+            <KeyboardSafeScrollView
+              // The panel carries the dialog's name on a phone, or a screen reader
+              // announces an anonymous dialog as it takes focus.
+              accessibilityViewIsModal
+              aria-label={title}
+              {...frameOf(asSheet, insets.top)}
+              onScroll={(event) => scrolled.setValue(event.nativeEvent.contentOffset.y)}
+              scrollEventThrottle={16}
+              bottomOffset={Math.min(dialog.keyboardGap, Math.round(height * dialog.keyboardGapShare))}
+              extraKeyboardSpace={spacing.lg}
+              keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
+              keyboardShouldPersistTaps="handled"
+              automaticallyAdjustContentInsets={false}
+              showsVerticalScrollIndicator={false}
+              bounces={false}
+            >
+              {asSheet ? (
+                // One pane under two parts: the body draws it, reaching up behind
+                // the header, which does not scroll.
+                [
+                  <View key="header" style={{ zIndex: 1, userSelect: "none" } as ViewStyle} {...panHandlers}>
+                    <Pane
+                      rise={rise}
+                      onHeight={setHeaderHeight}
+                      style={{ paddingTop: SHEET_TOP, paddingHorizontal: SHEET_SIDE }}
+                      // Once the body runs under it the header has a ground of its own, and a solid one on a phone, which
+                      // does not blur what passes behind a pane.
+                      glass={
+                        <Animated.View
+                          style={[
+                            StyleSheet.absoluteFill,
+                            pane(scheme, "thick", flat || !WEB),
+                            { borderCurve: "continuous", borderTopLeftRadius: sheet.radius, borderTopRightRadius: sheet.radius, opacity: scrolled.interpolate({ inputRange: [0, spacing.md], outputRange: [0, 1], extrapolate: "clamp" }) },
+                          ]}
+                        />
+                      }
+                    >
+                      <Grab onPress={dismiss} />
+                      {heading}
+                    </Pane>
+                  </View>,
+                  <PanelMotion key="body">
+                    <Pane rise={rise} onHeight={setBodyHeight} style={{ paddingHorizontal: SHEET_SIDE, paddingBottom: Math.max(SHEET_BOTTOM, insets.bottom) }} glass={glass({ top: -headerHeight, borderRadius: sheet.radius })}>
+                      {body}
+                    </Pane>
+                  </PanelMotion>,
+                ]
+              ) : (
+                <View style={{ alignSelf: "center", width: "100%", maxWidth: box.width }}>
+                  <PanelMotion>
+                    <Pane rise={rise} style={box.padding} glass={glass({ borderRadius: box.radius })}>
+                      {heading}
+                      {body}
+                    </Pane>
+                  </PanelMotion>
+                </View>
+              )}
+            </KeyboardSafeScrollView>
+          </Animated.View>
+        </Pressable>
+        {modal.slot}
+      </Held>
     </AppModal>
   );
 }

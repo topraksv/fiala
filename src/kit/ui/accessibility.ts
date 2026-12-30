@@ -1,6 +1,6 @@
 /** Focus behavior for modal surfaces. */
 
-import { useEffect, useRef, type RefObject } from "react";
+import { createContext, useContext, useEffect, useRef, type RefObject } from "react";
 import { AccessibilityInfo, findNodeHandle, Platform, type ViewInstance } from "react-native";
 
 function moveAccessibilityFocus(target: ViewInstance | null): void {
@@ -47,6 +47,9 @@ function letFocusGo(modal: HTMLElement, opener: HTMLElement | null): () => void 
   return stop;
 }
 
+/** What a sheet is told by the `Leave` around it (`dialog.tsx`): that it is on its way out, and whom to tell once it has gone. */
+export const Held = createContext<{ leaving: boolean; gone: () => void }>({ leaving: false, gone: () => {} });
+
 /**
  * Moves focus to a modal's heading when it opens, keeps Tab inside it on the
  * web, and gives focus back to what had it when it closes; `open` is false from
@@ -54,7 +57,8 @@ function letFocusGo(modal: HTMLElement, opener: HTMLElement | null): () => void 
  * takes focus itself; `returnTo` is the control that opened it, which a phone's
  * screen reader has no other way to go back to.
  */
-export function useModalAccessibility(open: boolean, focusKey?: unknown, { heading = true, returnTo }: { heading?: boolean; returnTo?: RefObject<ViewInstance | null> } = {}): RefObject<ViewInstance | null> {
+export function useModalAccessibility(shown: boolean, focusKey?: unknown, { heading = true, returnTo }: { heading?: boolean; returnTo?: RefObject<ViewInstance | null> } = {}): RefObject<ViewInstance | null> {
+  const open = !useContext(Held).leaving && shown;
   const titleRef = useRef<ViewInstance>(null);
   const stopLetting = useRef<(() => void) | null>(null);
 

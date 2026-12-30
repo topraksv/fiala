@@ -563,7 +563,6 @@ describe("opening the app", () => {
       session().verifyPassword(A.password),
       session().changeEmail(A.email),
       session().changePassword(A.password, "yeni-parola1"),
-      session().signOutOthers(),
     ]) {
       expect(await refused).toBe(tr.auth.errNotConfigured);
     }
@@ -673,21 +672,6 @@ describe("the app's own parts", () => {
     expect(await session().signOut()).toBeNull();
     expect(parts.calls).toEqual(["erase", "forget"]);
     expect(device.stored.has("tour.seen")).toBe(false);
-  });
-});
-
-describe("ending the other sessions", () => {
-  it("ends the account's other sessions and keeps this one, with its data", async () => {
-    await session().signIn(A.email, A.password);
-    await keep("Market");
-    cloud.calls.length = 0;
-    expect(await session().signOutOthers()).toBeNull();
-    expect(cloud.calls).toEqual(["signOut:others"]);
-    expect(session().userId).toBe(A.id);
-    expect(notes()).toBe(1);
-    cloud.offline = true;
-    expect(await session().signOutOthers()).toBe(tr.auth.errNetwork);
-    expect(session().userId).toBe(A.id);
   });
 });
 

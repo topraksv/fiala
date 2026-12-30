@@ -394,7 +394,7 @@ export const tr = {
     emptyTitle: "Henüz geçmiş yok",
     emptyHint: "Kutu eklediğinde, kullandığında ya da dolaptan çıkardığında burada görünür.",
     tiles: { soon: "SKT'si yaklaşan kutu", expired: "SKT'si geçen kutu", missing: "Eksik bilgi", left: "Son 1 yılda çıkan kutu" },
-    leftDetail: (finished: number, disposed: number, lost: number) => `${finished}\u00a0biten · ${disposed}\u00a0elden çıkan · ${lost}\u00a0kayıp`,
+    leftDetail: (archived: number, disposed: number, lost: number) => `${archived}\u00a0arşivlenen · ${disposed}\u00a0elden çıkan · ${lost}\u00a0kayıp`,
     missingSection: "Bilgisi Eksik",
     noSubstance: "Etken madde girilmedi",
     doctorSection: "Doktor ve Eczacı Listesi",
@@ -756,7 +756,7 @@ export const tr = {
   settings: {
     ...shared.settings,
     welcome: "Fiala'ya hoş geldin.",
-    named: (greeting: string, name: string) => `${greeting}, ${name}`,
+    nameMessage: "Fiala seni bu adla karşılar, hanendeki herkes seni bu adla görür.",
     syncExplain: "Değişikliklerin önce bu cihazda saklanır. İnternet geldiğinde diğer cihazlarınla kendiliğinden eşitlenir.",
     footer: "Fiala",
     paletteSage: "Adaçayı",
@@ -992,7 +992,7 @@ export const tr = {
   /** The waiting page, one per account operation, each named. */
   operation: {
     ...shared.operation,
-    delete: { title: "Hesap siliniyor", body: "Hesabın ve verilerin kalıcı olarak kaldırılıyor" },
+    delete: { title: "Hesap siliniyor", body: "Hesabın ve verilerin kalıcı olarak kaldırılıyor." },
   },
   account: {
     ...shared.account,

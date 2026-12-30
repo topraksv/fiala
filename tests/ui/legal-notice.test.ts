@@ -22,7 +22,7 @@ describe("the privacy notice", () => {
   });
 
   it("is reachable from sign-up, from feedback and from Ayarlar", () => {
-    for (const file of ["src/app/feedback.tsx", "src/app/(tabs)/settings.tsx"]) expect(read(file), file).toContain('"/privacy"');
+    for (const file of ["src/app/feedback.tsx", "src/kit/ui/settings-page.tsx"]) expect(read(file), file).toContain('"/privacy"');
     // Sign-up opens it over the form: a push would cost what was typed.
     expect(read("src/app/(auth)/sign-in.tsx")).toContain("<LegalNoticeSheet");
   });

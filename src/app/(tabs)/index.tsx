@@ -88,7 +88,7 @@ function Summary({ products, boxes, counts, onAdd }: { products: number; boxes: 
       <TiltLight />
       <Body muted style={type.small}>{tr.status.summaryHint}</Body>
       {/* Two figures: a roll pairs its columns from the right, so in one the boxes' tenth would move the medicines too. */}
-      <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: spacing.sm, marginBottom: spacing.md }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: spacing.xs, marginBottom: spacing.md }}>
         <Figure value={`${tr.status.medicines(products)},`} label={tr.status.medicines(products)} style={total} />
         <Figure value={tr.status.boxes(boxes)} label={tr.status.boxes(boxes)} style={total} />
       </View>

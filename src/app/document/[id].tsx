@@ -33,7 +33,7 @@ import { openingTab, shareDocument, showPdf } from "../../services/document-file
 import { fetchDocumentFile } from "../../sync/documents";
 import { bytesOf } from "../../kit/sync/photos";
 import { AddPrompt, Body, Button, Card, IconButton, ListRow, Missing, QuietButton, Screen, SearchField, SectionHeader } from "../../ui/components";
-import { appConfirm, appError, appPrompt } from "../../kit/ui/dialog";
+import { Leave, appConfirm, appError, appPrompt } from "../../kit/ui/dialog";
 import { archiveDocument, documentTitle, KINDS, LeafletSections, Tiles } from "../../ui/documents";
 import { askHealthConsent, NamedChoices, record, ViewOnly } from "../../ui/named-choices";
 import { navigateBack } from "../../kit/ui/navigation";
@@ -257,7 +257,7 @@ function FileCard({ document, title }: { document: CabinetDocument; title: strin
           </View>
         </View>
       </Card>
-      {enlarged && shown ? <PhotoViewer uri={`data:image/jpeg;base64,${shown}`} label={title} onClose={() => setEnlarged(false)} /> : null}
+      <Leave>{enlarged && shown ? <PhotoViewer uri={`data:image/jpeg;base64,${shown}`} label={title} onClose={() => setEnlarged(false)} /> : null}</Leave>
       {leaflet?.id === fileId ? <LeafletSections leaflet={leaflet.read} /> : null}
     </>
   );

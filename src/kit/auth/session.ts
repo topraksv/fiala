@@ -231,7 +231,7 @@ async function closeEndedSession(): Promise<void> {
   await kv.remove(LAST_USER_KEY).catch(ignore);
   await closeAccount();
   // A count that fails is not a zero. The owner mark stays: its account keeps the app's preferences, and the
-  // next account's switch forgets them (the commonest cause is the person's own sign-out of other devices).
+  // next account's switch forgets them.
   if ((await ownerOf(userId).then(unsentCount).catch(ignore)) === 0 && !reopened()) await wipeWorkspace().then(() => kv.remove(LAST_EMAIL_KEY), ignore);
 }
 
@@ -301,12 +301,6 @@ interface SessionStore {
   /** Checks the two codes `changeEmail` mailed; a code already accepted is not asked again. */
   confirmEmailChange: (newEmail: string, codes: EmailChangeCodes) => Promise<EmailChangeAnswer>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<string | null>;
-  /**
-   * Ends the account's session on every other device;
-   * this one stays. Each finds out at its next token refresh, within the hour,
-   * and empties itself as any session Supabase ended does.
-   */
-  signOutOthers: () => Promise<string | null>;
 }
 
 /** The code mailed to the address now on the account, and the one mailed to the address it moves to. */
@@ -659,13 +653,6 @@ export const useSession = create<SessionStore>((set, get) => ({
     if (!supabase) return tr.auth.errNotConfigured;
     if (!isValidNewPassword(newPassword)) return tr.auth.errWeakPassword;
     const { error } = await supabase.auth.updateUser({ current_password: currentPassword, password: newPassword });
-    return error ? friendlyAuthError(error.message) : null;
-  },
-
-  signOutOthers: async () => {
-    const supabase = getSupabase();
-    if (!supabase) return tr.auth.errNotConfigured;
-    const { error } = await supabase.auth.signOut({ scope: "others" });
     return error ? friendlyAuthError(error.message) : null;
   },
 }));

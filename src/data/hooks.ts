@@ -6,7 +6,7 @@ import { useSession } from "../kit/auth/session";
 import { readActivity, readCabinet, readHouseholdEvents, readChanges, readHouseholds, readMoves, readNamed, readPeople, writes } from "./cabinet";
 import { readDocuments } from "./documents";
 import { readDoseAnswers, readDosePlans } from "./doses";
-import { frozenFrom, openHouseholdOf, profileChoice, readSettings } from "./settings";
+import { memberNameOf, frozenFrom, openHouseholdOf, profileChoice, readSettings } from "./settings";
 
 function useStore<T>(store: LiveStore<T>) {
   return useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
@@ -56,13 +56,13 @@ export function useHouseholds() {
   return { me, households, open, shows, writes: (cabinetId: string) => writes(households.data, me, cabinetId) };
 }
 
-/** The name the person goes by in a household: the one they joined with, else their profile's; `null` until there is one to ask. */
+/** The name the person goes by: the one they gave, else the one they joined a household with, else their profile's; `null` until there is one to ask. */
 export function useMemberName(): string | null {
   const { me, households } = useHouseholds();
   const people = useStore(peopleStore).data;
   const settings = useStore(settingsStore).data;
   const joined = households.data.flatMap((household) => household.members).find((member) => member.userId === me && member.name)?.name;
-  return joined ?? people.find((person) => person.id === profileChoice(settings, "me", me, people))?.name ?? null;
+  return memberNameOf(settings) ?? joined ?? people.find((person) => person.id === profileChoice(settings, "me", me, people))?.name ?? null;
 }
 
 export function useShownCabinet() {

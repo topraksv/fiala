@@ -40,7 +40,7 @@ vi.mock("expo-constants", () => ({
   },
 }));
 
-const { isFrozen, readSettings, setAccountFrozen, writeSetting } = await import("../../src/data/settings");
+const { chooseProfile, isFrozen, memberNameOf, readSettings, setAccountFrozen, setMemberName, writeSetting } = await import("../../src/data/settings");
 const { deleteRows, pendingOutboxCount, undoRows, writeRows } = await import("../../src/kit/db/mutations");
 const { flushOutbox, startSyncSession, stopSyncSession, syncNow } = await import("../../src/sync/engine");
 const { dismissDeadLetter, readDeadLetters, retryDeadLetter } = await import("../../src/kit/sync/dead-letters");
@@ -504,6 +504,32 @@ describe("a shared cabinet", () => {
     });
     expect(cloud.rows("cabinet_members").find((row) => row.user_id === USER)?.deleted_at, "the owner hears it").not.toBeNull();
     expect(count(devices.A, `SELECT COUNT(*) AS n FROM cabinets WHERE id = '${HOUSE}'`)).toBe(0);
+  });
+
+  it("carries the name a person gives themselves to every household and to their own person, and brings a later membership to it", async () => {
+    const seen = (house: string) => cloud.rows("cabinet_members").filter((row) => row.cabinet_id === house).map((row) => [row.user_id, row.name]);
+    const LATER = HOUSE.replace(/^./, "1");
+    await joined();
+    await on("A", async () => {
+      await sync();
+      const person = await addNamed("people", USER, "Ben");
+      const other = await addNamed("people", USER, "Deniz");
+      await chooseProfile("me", USER, person);
+      expect(memberNameOf(await readSettings())).toBeNull();
+      await setMemberName(USER, "  Ece   Su ");
+      expect(memberNameOf(await readSettings())).toBe("Ece Su");
+      expect(dbA("SELECT id, name FROM people ORDER BY name").all()).toEqual([{ id: other, name: "Deniz" }, { id: person, name: "Ece Su" }]);
+      await sync();
+      expect(seen(HOUSE)).toEqual([[OTHER, "Can"], [USER, "Ece Su"]]);
+      await expect(setMemberName(USER, "  ")).rejects.toThrow("A member needs a name");
+      inHousehold(LATER);
+      await sync();
+      await sync();
+      cloud.requests.length = 0;
+      await sync();
+      expect(cloud.requests.filter((request) => request.startsWith("upsert")), "nothing more to say").toEqual([]);
+    });
+    expect(seen(LATER)).toEqual([[OTHER, "Can"], [USER, "Ece Su"]]);
   });
 
   it("fetches a cabinet whole the first time its membership arrives, older than every cursor", async () => {

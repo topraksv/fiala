@@ -1,25 +1,19 @@
 import { useCallback, useEffect, useState } from "react";
-import { Platform, Text, View } from "react-native";
+import { Platform, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import * as LocalAuthentication from "expo-local-authentication";
 import Bell from "lucide-react-native/icons/bell";
-import BookOpen from "lucide-react-native/icons/book-open";
 import CircleUserRound from "lucide-react-native/icons/circle-user-round";
 import DatabaseBackup from "lucide-react-native/icons/database-backup";
 import House from "lucide-react-native/icons/house";
-import KeyRound from "lucide-react-native/icons/key-round";
 import LocateFixed from "lucide-react-native/icons/locate-fixed";
-import LogOut from "lucide-react-native/icons/log-out";
 import MapPin from "lucide-react-native/icons/map-pin";
-import MessageSquare from "lucide-react-native/icons/message-square";
-import ShieldCheck from "lucide-react-native/icons/shield-check";
 import EyeOff from "lucide-react-native/icons/eye-off";
 import ScanFace from "lucide-react-native/icons/scan-face";
 
 import { useSession } from "../../kit/auth/session";
-import { useHouseholds, usePeople, useSettings } from "../../data/hooks";
-import { profileChoice } from "../../data/settings";
-import { partOfDay } from "../../kit/domain/dates";
+import { useHouseholds, useMemberName, usePeople, useSettings } from "../../data/hooks";
+import { profileChoice, setMemberName } from "../../data/settings";
 import { tr } from "../../i18n/tr";
 import { REMINDER_DEFAULTS, REMINDER_HOURS, readReminderPreferences, saveReminderHour, saveReminderMuted, saveReminderNames, type ReminderPreferences } from "../../services/reminder-preferences";
 import { REMINDER_GROUPS, type ReminderGroup } from "../../domain/reminders";
@@ -29,13 +23,11 @@ import { kv } from "../../kit/services/kv";
 import { isSupabaseConfigured } from "../../kit/sync/supabase";
 import { lockName } from "../../kit/services/app-lock";
 import { LOCK_KEY } from "../../parts/identity";
-import { BrandMark } from "../../ui/brand";
 import { PersonMark } from "../../ui/named-choices";
 import { Body, Card, ListRow, SectionHeader, ToggleRow } from "../../ui/components";
 import { appError } from "../../kit/ui/dialog";
-import { authHero, spacing, type, useTheme } from "../../ui/theme";
+import { authHero, spacing } from "../../ui/theme";
 import { leaveAccount } from "../../kit/ui/operation-wait";
-import { TourModal } from "../../kit/ui/tour";
 import { SettingsPage } from "../../kit/ui/settings-page";
 import { Chips } from "../../kit/ui/tiles";
 
@@ -43,50 +35,37 @@ import { Chips } from "../../kit/ui/tiles";
 export default function SettingsScreen() {
   const settings = useSettings();
   const people = usePeople();
-  // The account is greeted as its own cabinet knows it.
+  // The account is pictured as its own cabinet knows it.
   const own = useHouseholds().me;
   const me = people.data.find((person) => person.id === profileChoice(settings.data, "me", own, people.data));
-  const [touring, setTouring] = useState(false);
   const dataRow = <ListRow icon={DatabaseBackup} title={tr.dataPrivacy.title} subtitle={tr.dataPrivacy.row} chevron onPress={() => router.push("/data-privacy")} />;
   return (
-    <>
-      <SettingsPage
-        greeting={<Greeting me={me} />}
-        own={
+    <SettingsPage
+      person={{ name: useMemberName(), onRename: async (name) => own && setMemberName(own, name) }}
+      picture={me ? <PersonMark person={me} size={authHero.mark} /> : undefined}
+      own={
+        <>
+          <Card rows>
+            <ListRow icon={CircleUserRound} title={tr.profile.title} subtitle={tr.profile.row} chevron onPress={() => router.push("/profile")} />
+            <ListRow icon={House} title={tr.households.row} subtitle={tr.households.rowHint} chevron onPress={() => router.push("/households")} />
+            {/* A device with no account has no account section to hold it. */}
+            {isSupabaseConfigured ? null : dataRow}
+          </Card>
+          <PharmacyPreferences />
+        </>
+      }
+      device={
+        Platform.OS === "web" && !remindersAvailable ? undefined : (
           <>
-            <Card rows>
-              <ListRow icon={CircleUserRound} title={tr.profile.title} subtitle={tr.profile.row} chevron onPress={() => router.push("/profile")} />
-              <ListRow icon={House} title={tr.households.row} subtitle={tr.households.rowHint} chevron onPress={() => router.push("/households")} />
-              {/* A device with no account has no account section to hold it. */}
-              {isSupabaseConfigured ? null : dataRow}
-            </Card>
+            {Platform.OS === "web" ? null : <AppLock />}
             {remindersAvailable ? <Reminders /> : null}
-            <PharmacyPreferences />
           </>
-        }
-        device={Platform.OS === "web" ? undefined : <AppLock />}
-        account={
-          <>
-            <Card rows>
-              <ListRow icon={KeyRound} title={tr.account.security} subtitle={tr.account.securityDesc} chevron onPress={() => router.push("/account-security")} />
-              {dataRow}
-            </Card>
-            <Card rows>
-              <ListRow icon={LogOut} title={tr.account.signOut} subtitle={tr.account.signOutDescription} chevron onPress={() => void leaveAccount()} />
-            </Card>
-          </>
-        }
-        help={
-          <>
-            <ListRow icon={BookOpen} title={tr.tour.replay} subtitle={tr.tour.replayDesc} chevron onPress={() => setTouring(true)} />
-            <ListRow icon={ShieldCheck} title={tr.legal.title} subtitle={tr.legal.subtitle} chevron onPress={() => router.push("/privacy")} />
-            <ListRow icon={MessageSquare} title={tr.feedback.title} subtitle={tr.feedback.settingsDesc} chevron onPress={() => router.push("/feedback")} />
-          </>
-        }
-        footer={tr.settings.footer}
-      />
-      {touring ? <TourModal onClose={() => setTouring(false)} /> : null}
-    </>
+        )
+      }
+      accountRows={dataRow}
+      signOut={{ onPress: () => void leaveAccount(), description: tr.account.signOutDescription }}
+      footer={tr.settings.footer}
+    />
   );
 }
 
@@ -127,31 +106,26 @@ function Reminders() {
     change({ muted: next }, saveReminderMuted(next));
   };
   return (
-    <>
-      <SectionHeader>{tr.reminders.title}</SectionHeader>
-      <Card rows>
-        <ToggleRow icon={Bell} title={tr.reminders.title} subtitle={tr.reminders.hint} value={on} onValueChange={turn} />
-        {on ? (
-          <>
-            <ToggleRow icon={EyeOff} title={tr.reminders.names} subtitle={tr.reminders.namesHint} value={preferences.names} onValueChange={(names) => change({ names }, savePrivacy(!names, () => saveReminderNames(names)))} />
-            {(Object.keys(REMINDER_GROUPS) as ReminderGroup[]).map((group) => (
-              <ToggleRow key={group} title={tr.reminders.groups[group]} value={!muted.includes(group)} onValueChange={mute(group)} />
-            ))}
-          </>
-        ) : null}
-      </Card>
+    <View>
+      <ToggleRow icon={Bell} title={tr.reminders.title} subtitle={tr.reminders.hint} value={on} onValueChange={turn} />
       {on ? (
-        <Card>
-          <Body style={{ marginBottom: spacing.sm }}>{tr.reminders.hour}</Body>
-          <Chips
-            label={tr.reminders.hour}
-            options={REMINDER_HOURS.map((offered) => ({ id: offered, name: tr.reminders.at(offered) }))}
-            chosen={hour as (typeof REMINDER_HOURS)[number]}
-            onChoose={(offered) => change({ hour: offered }, saveReminderHour(offered))}
-          />
-        </Card>
+        <>
+          <ToggleRow icon={EyeOff} title={tr.reminders.names} subtitle={tr.reminders.namesHint} value={preferences.names} onValueChange={(names) => change({ names }, savePrivacy(!names, () => saveReminderNames(names)))} />
+          {(Object.keys(REMINDER_GROUPS) as ReminderGroup[]).map((group) => (
+            <ToggleRow key={group} title={tr.reminders.groups[group]} value={!muted.includes(group)} onValueChange={mute(group)} />
+          ))}
+          <View style={{ gap: spacing.sm, paddingBottom: spacing.md }}>
+            <Body>{tr.reminders.hour}</Body>
+            <Chips
+              label={tr.reminders.hour}
+              options={REMINDER_HOURS.map((offered) => ({ id: offered, name: tr.reminders.at(offered) }))}
+              chosen={hour as (typeof REMINDER_HOURS)[number]}
+              onChoose={(offered) => change({ hour: offered }, saveReminderHour(offered))}
+            />
+          </View>
+        </>
       ) : null}
-    </>
+    </View>
   );
 }
 
@@ -191,31 +165,6 @@ function AppLock() {
     });
   };
   return <ToggleRow icon={ScanFace} title={label} subtitle={tr.lock.hint} value={on === true} disabled={on === null} onValueChange={turn} />;
-}
-
-/** Under the page's own title, so the tabs keep one title line. The tab stays mounted, so the
- *  hour is read again on the hour. The account's person, once chosen (F1.28), is greeted by
- *  name, their picture in place of the mark. */
-function Greeting({ me }: { me?: Parameters<typeof PersonMark>[0]["person"] }) {
-  const { palette } = useTheme();
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const next = new Date(now);
-    next.setHours(now.getHours() + 1, 0, 0, 0);
-    const timer = setTimeout(() => setNow(new Date()), next.getTime() - now.getTime());
-    return () => clearTimeout(timer);
-  }, [now]);
-  return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md, marginBottom: spacing.md }}>
-      {me ? <PersonMark person={me} size={authHero.mark} /> : <BrandMark height={authHero.mark} />}
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text accessibilityRole="header" aria-level={2} style={[type.heading, { color: palette.textStrong }]}>
-          {me ? tr.settings.named(tr.settings.greeting[partOfDay(now)], me.name) : tr.settings.greeting[partOfDay(now)]}
-        </Text>
-        <Body muted style={type.small}>{tr.settings.welcome}</Body>
-      </View>
-    </View>
-  );
 }
 
 /** F5.10: the place is the one last chosen on Eczaneler, read again each time the tab comes back. */

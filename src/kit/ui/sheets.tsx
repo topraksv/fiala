@@ -14,11 +14,6 @@ import { confirmDiscard } from "./dirty-exit";
 import { interactionSurface } from "./interaction";
 import { Press } from "./press";
 
-/** What is only read, its way out in words beside the title. `detents` rests it at half height on a phone, for a long list. */
-export function ReadSheet({ visible, ...sheetProps }: { title: string; visible: boolean; onClose: () => void; detents?: boolean; children: ReactNode }) {
-  return visible ? <ReadPanel {...sheetProps} /> : null;
-}
-
 /** The way out of what is only read: the word, in the accent, at the end of the title's row. */
 export function CloseWord({ onPress }: { onPress: () => void }) {
   const { palette } = useTheme();
@@ -43,7 +38,8 @@ export function CloseWord({ onPress }: { onPress: () => void }) {
   );
 }
 
-function ReadPanel({ title, onClose, detents, children }: { title: string; onClose: () => void; detents?: boolean; children: ReactNode }) {
+/** What is only read, its way out in words beside the title. `detents` rests it at half height on a phone, for a long list. */
+export function ReadSheet({ title, onClose, detents, children }: { title: string; onClose: () => void; detents?: boolean; children: ReactNode }) {
   const titleRef = useModalAccessibility(true);
   return (
     <DialogShell title={title} titleRef={titleRef} onDismiss={onClose} action={<CloseWord onPress={onClose} />} detents={detents}>
@@ -71,11 +67,7 @@ interface FormSheetProps {
 }
 
 /** What is filled in and saved: the delete, Vazgeç and Kaydet in one row, and a draft never lost without asking. */
-export function FormSheet({ visible, ...form }: FormSheetProps & { visible: boolean }) {
-  return visible ? <FormPanel {...form} /> : null;
-}
-
-function FormPanel({ title, message, action, dirty, onClose, onSave, saveLabel = tr.common.save, saving = false, deleteAction, children }: FormSheetProps) {
+export function FormSheet({ title, message, action, dirty, onClose, onSave, saveLabel = tr.common.save, saving = false, deleteAction, children }: FormSheetProps) {
   const titleRef = useModalAccessibility(true);
   const close = () => {
     if (!saving) confirmDiscard(dirty, onClose);

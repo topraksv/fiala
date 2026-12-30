@@ -13,31 +13,8 @@ export * from "../kit/ui/theme";
 
 export const DEFAULT_PALETTE_ID: PaletteId = "sage";
 
-/**
- * The mark drawing itself (`src/ui/brand.tsx`), on the brand kit's timeline
- * (its `motion/fiala-motion.json`): the staff is traced,
- * the thread's turns follow `every` apart, then the three leaves open from
- * their stems `every` apart, each swinging in by `turn` degrees. Milliseconds
- * from the first frame.
- */
-export const brandMark = {
-  staff: { at: 0, for: 900 },
-  turns: { at: 180, every: 60, for: 300 },
-  leaves: { at: 900, every: 70, for: 220, turn: 8 },
-  /**
-   * A cold start's name under the mark (owner, 2026-10-02): it starts writing
-   * as the staff is half drawn and finishes with the last leaf. Its cap height
-   * is the kit's wordmark file's own, not the lockup's 1.6 scaled to the
-   * splash mark, which would make the name wider than the screen.
-   */
-  wordAt: 450,
-  wordCap: 44,
-  /** A cold start's mark: the same timeline stretched to `draw`; what follows is the kit's `launchMelt`. */
-  launch: { draw: 2000 },
-  /** The side leaves' ink, the kit's, the same on every palette; the thread and
-   *  the middle leaf take the palette's accent, as Helix's and Gital's marks do. */
-  sage: "#8B9583",
-} as const;
+/** How long a cold start's mark takes to draw itself; what follows is the kit's `launchMelt`. */
+export const brandMark = { launch: { draw: 2000 } } as const;
 
 /** A screenshot on a report (SPEC 4.1): enough to tell one from another. `edge` is what is sent, where print must read. */
 export const screenshot = { thumb: 84, edge: 1600 } as const;

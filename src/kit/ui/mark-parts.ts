@@ -33,6 +33,15 @@ export const MARK_HIDDEN = {
   pointerEvents: "none",
 } as const;
 
+/** `onDrawn` a frame after the mark at rest is committed. Apart from the clock's effect, whose cleanup would take the frame back. */
+export function useFrameAfter(done: boolean, onDrawn: (() => void) | undefined): void {
+  useEffect(() => {
+    if (!done || !onDrawn) return;
+    const frame = requestAnimationFrame(onDrawn);
+    return () => cancelAnimationFrame(frame);
+  }, [done, onDrawn]);
+}
+
 /**
  * The drawing as a lazy chunk, so the first screen does not wait for it.
  * `preload` settles once it can be drawn: the launch screen waits on it, so

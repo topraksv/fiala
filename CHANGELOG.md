@@ -8,6 +8,23 @@ Notlar kısa tutulur: ne değişti, tek cümle. Sebebi ve ölçümü commit'te.
 `scripts/release-notes.mjs` bir bölümü etiketinin GitHub sürüm notuna çevirir;
 bölümü olmayan sürüm yayımlanamaz.
 
+## 0.5.0
+
+### Minor Changes
+
+- Uygulamanın işareti yeniden çizildi: simgesi, açılışı, girişteki ve ayarlardaki hâli yeni. Rengi her palette Amber. Açılışta yılan dala dolanıyor, çiçek açılıyor.
+- Telefonda tema ya da renk paleti değişince yeni görünüm, bastığın kutudan daire gibi açılıyor.
+- Bir satırı silmek ya da arşivlemek için kaydırınca işlemin rengi satırı boydan boya geçiyor, iş ondan sonra yapılıyor. Önceden parmağını kaldırdığın anda yapılıyordu.
+- Açılan bir pencere kapanırken sönerek iniyor, arkadaki sayfa yerine yumuşakça geliyor. Önceden ikisi de bir anda değişiyordu.
+- Tanıtım turunda adımlar yana kayarak geçiyor, pencere boy değiştirmiyor.
+- Adını Ayarlar'dan ya da Profil ve Varsayılanlar'dan değiştirebiliyorsun. Hanendeki kişiler de yeni adını görüyor.
+- Hatırlatmalar Ayarlar'da "Uygulama" başlığı altına geçti.
+- Hesap Güvenliği'nde "Cihazlar" bölümü kalktı. Eşitleme kartı Ayarlar'da "Hesap ve Güvenlik" altında duruyor.
+
+### Patch Changes
+
+- Expo Go'da başka bir uygulamadan geçince ya da aynı uygulamaya yeniden girince arkadaki canlı zemin görünüyor. Önceden Expo Go tamamen kapatılana kadar düz renk kalıyordu.
+
 ## 0.4.0
 
 ### Minor Changes

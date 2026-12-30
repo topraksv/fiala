@@ -134,7 +134,7 @@ export default function RootLayout() {
         <RootFrame>
           {/* The ground lies outside `KeyboardSafeRoot`, which on a phone is an animated view: Skia's canvas
               must have no animated ancestor (`ground.native.tsx`). Its colour is what shows should the ground not draw. */}
-          <View style={{ flex: 1, backgroundColor: theme.palette.background }}>
+          <View collapsable={false} style={{ flex: 1, backgroundColor: theme.palette.background }}>
             <Ground />
             <KeyboardSafeRoot>
               <Animated.View nativeID="first" style={firstScreen}>
@@ -154,9 +154,9 @@ export default function RootLayout() {
                 <UndoSnackbar />
                 <SharedLayer />
                 <OverlaySlot />
-                <ThemeDissolve />
               </Animated.View>
             </KeyboardSafeRoot>
+            <ThemeDissolve />
           </View>
         </RootFrame>
       ) : (

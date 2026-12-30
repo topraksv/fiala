@@ -22,6 +22,7 @@ import { readHouseholds, writes } from "../data/cabinet";
 import { settleDoseMoves } from "../data/doses";
 import { ASKS_THE_PERSON } from "../parts/write-parts";
 import { sendPendingDocuments, sweepUnnamedDocuments } from "./documents";
+import { keepMemberName } from "../data/settings";
 import { prefetch, pullTable, pushTable, releaseUnpulled, FROM_START, type LocalDatabase, PURGE_AFTER_MS, SWEEP_LIMIT, type ServerHead, TABLES, assertActive } from "../kit/sync/engine";
 import { scheduler } from "../kit/sync/scheduler";
 import { SETTLE } from "../parts/sync-parts";
@@ -232,6 +233,7 @@ export const { flushOutbox, scheduleSync, startSyncSession, stopSyncSession, syn
     await followMemberships(supabase, userId, token);
     assertActive(token);
     await settlePulledDoses(userId);
+    await keepMemberName(userId);
     await purgeDeletedHouseholds();
     await fetchMissingPhotos(supabase, token.signal);
     await sweepUnnamedPhotos(supabase, token.signal);

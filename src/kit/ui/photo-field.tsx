@@ -16,7 +16,7 @@ import { readPhoto, type NewPhoto, type PhotoChange } from "../data/photos";
 import { tr } from "../../i18n/tr";
 import { refusedFiles } from "../sync/photos";
 import { IconButton, Notice, SectionHeader } from "../../ui/components";
-import { appError } from "./dialog";
+import { Leave, appError } from "./dialog";
 import { interactionSurface } from "./interaction";
 import { PhotoViewer } from "./photo-viewer";
 import { Press } from "./press";
@@ -108,7 +108,7 @@ export function PhotoField({
                 style={{ width: "100%", height: photoPreview.height, borderRadius: radius.md, backgroundColor: palette.surfaceAlt }}
               />
             </Press>
-            {enlarged ? <PhotoViewer uri={shown} label={tr.photos.of(name)} onClose={() => setEnlarged(false)} /> : null}
+            <Leave>{enlarged ? <PhotoViewer uri={shown} label={tr.photos.of(name)} onClose={() => setEnlarged(false)} /> : null}</Leave>
             {/* On the photo's own corners: what is drawn is what they act on. */}
             {onChange ? (
               <>

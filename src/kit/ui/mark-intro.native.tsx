@@ -11,7 +11,7 @@ import Svg, { Defs, G, LinearGradient, Mask, Path, Rect, Stop } from "react-nati
 import { scheduleOnRN } from "react-native-worklets";
 
 import { useReducedMotion } from "./motion";
-import { CONCEAL, EASE, REVEAL, type Span, type Stroke, type Wordmark } from "./mark-parts";
+import { CONCEAL, EASE, REVEAL, type Span, type Stroke, useFrameAfter, type Wordmark } from "./mark-parts";
 
 /** A running intro; `null` draws the mark at rest. */
 export type Intro = { pace: number; clock: SharedValue<number> };
@@ -41,20 +41,14 @@ export function useIntro({ duration, natural, ready, onDrawn }: { duration?: num
   const running = !reducedMotion && duration !== undefined && !done;
   useEffect(() => {
     if (!running || !ready) return;
-    let frame = 0;
-    const finish = () => {
-      setDone(true);
-      if (onDrawn) frame = requestAnimationFrame(onDrawn);
-    };
+    const finish = () => setDone(true);
     // Linear: each part eases over its own window, as the kit's timeline does.
     clock.value = withTiming(duration, { duration, easing: Easing.linear, reduceMotion: ReduceMotion.Never }, (finished) => {
       if (finished) scheduleOnRN(finish);
     });
-    return () => {
-      cancelAnimation(clock);
-      cancelAnimationFrame(frame);
-    };
-  }, [running, ready, duration, onDrawn, clock]);
+    return () => cancelAnimation(clock);
+  }, [running, ready, duration, clock]);
+  useFrameAfter(done, onDrawn);
   return running ? { pace: duration / natural, clock } : null;
 }
 

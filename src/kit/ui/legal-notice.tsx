@@ -9,7 +9,7 @@
  * measured blocks. `tests/ui/legal-notice.test.ts` holds what makes it real.
  */
 
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import Check from "lucide-react-native/icons/check";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
 import ShieldCheck from "lucide-react-native/icons/shield-check";
@@ -17,10 +17,9 @@ import ShieldCheck from "lucide-react-native/icons/shield-check";
 import { tr } from "../../i18n/tr";
 import { useModalAccessibility } from "./accessibility";
 import { Body, Card, PanelHeader, SectionHeader } from "../../ui/components";
-import { useModalSlot } from "./dialog";
+import { FadeModal } from "./dialog";
 import { selectionTap } from "./haptics";
 import { interactionSurface } from "./interaction";
-import { useReducedMotion } from "./motion";
 import { shouldPresentOptionsAsSheet } from "./responsive";
 import { CloseWord } from "./sheets";
 import { alpha, borderWidth, controlSize, legalNotice, offset, radius, spacing, themeShadow, type, useTheme, weight } from "../../ui/theme";
@@ -106,13 +105,11 @@ export function LegalNoticeBody() {
  */
 export function LegalNoticeSheet({ onClose, onAccept }: { onClose: () => void; onAccept?: () => void }) {
   const { palette } = useTheme();
-  const reducedMotion = useReducedMotion();
   const { width, height } = useWindowDimensions();
   const asSheet = shouldPresentOptionsAsSheet(width);
   const titleRef = useModalAccessibility(true);
-  const modal = useModalSlot("sheet");
   return (
-    <Modal aria-label={tr.legal.title} transparent animationType={reducedMotion ? "none" : "fade"} visible statusBarTranslucent navigationBarTranslucent onRequestClose={onClose} onDismiss={modal.onGone}>
+    <FadeModal slot aria-label={tr.legal.title} onRequestClose={onClose}>
       <View style={{ flex: 1, justifyContent: asSheet ? "flex-end" : "center", padding: asSheet ? 0 : spacing.lg }}>
         <Pressable accessible={false} tabIndex={-1} onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: palette.scrim }]} />
         <View
@@ -177,8 +174,7 @@ export function LegalNoticeSheet({ onClose, onAccept }: { onClose: () => void; o
           </ScrollView>
         </View>
       </View>
-      {modal.slot}
-    </Modal>
+    </FadeModal>
   );
 }
 

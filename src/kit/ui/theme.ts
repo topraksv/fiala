@@ -366,6 +366,8 @@ export const motion = {
   feedback: 120,
   /** A row making room or closing a gap. */
   standard: 220,
+  /** The tour's row of slides moving by one: a whole panel's width, so longer than a row. */
+  tour: 420,
   /** A switch's thumb crossing its track: at about 100 ms the change still reads as the finger's own. */
   toggle: 100,
   /** The selection travelling between tabs: it stretches on its way, so it takes the expressive end of M3's default spring (152 to 174). */
@@ -967,7 +969,7 @@ export const tabIcon = {
 } as const;
 
 /** A row swiped aside: the drag is the row's after `slop` points, and the action fires past `threshold`, where its icon grows to `iconLift`. */
-export const rowSwipe = { slop: 10, threshold: 88, iconLift: 1.25 } as const;
+export const rowSwipe = { slop: 10, threshold: 88, iconLift: 1.25, crossMs: 260, holdMs: 350 } as const;
 
 /** A row lifted to be reordered grows to `scale` over `lift`, while the finger is still holding it in place, and rides above the others at `layer`. */
 export const drag = { scale: 1.03, layer: 10, lift: 300 } as const;
@@ -989,6 +991,25 @@ export const digit = { row: 1.15, leave: { ms: 320, shift: 0.45, scale: 0.5 }, e
  * series it is longer than a bubble holds, and a finger covers what sits under it.
  */
 export const chartTouch = { sliceOut: 14, sliceMs: 620, sliceEase: "cubic-bezier(0.5, 0, 0.3, 1.25)" } as const;
+
+/**
+ * The mark as glass (`brand-mark.tsx`), from `from` points up: under that a rim is thinner than a pixel. `stops` are
+ * where each tone's three colours lie and how much of the ground they let through; the rim is white, brightest where
+ * the light falls and again at the foot, and thinner on a basket's strands (`thin`). `room` is how far a mask reaches past the drawing.
+ */
+export const markGlass = {
+  /** Amber's colours on every palette (the owner, 2026-12-30): the mark is one thing wherever it stands. */
+  palette: "clay" as PaletteId,
+  from: 56,
+  light: "#ffffff",
+  stops: [[0, 0.94], [0.46, 0.92], [1, 0.95]],
+  rim: { width: 2.4, thin: { w: 1.4, h: 0.5 } as Record<string, number>, stops: [[0, 0.85], [0.4, 0.08], [0.8, 0.04], [1, 0.5]] },
+  shine: 0.5,
+  room: 40,
+} as const;
+
+/** The name under a cold start's mark: its cap height, how far under, and the share of the drawing done when it starts to write itself. */
+export const markName = { cap: 34, gap: 24, from: 0.4, edge: 0.5 } as const;
 
 /**
  * The launch screen melting into the first screen: the one wait the app imposes itself, so all of it is `ms`, no

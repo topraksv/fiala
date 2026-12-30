@@ -1,8 +1,11 @@
 /** Fiala's keys beside the kit's (`src/kit/data/settings.ts`): health consent, profile choices, the open household. */
 
-import { findRow, nowIso, writeRows } from "../kit/db/mutations";
+import { getSqliteAsync } from "../kit/db/client";
+import { editRow, findRow, nowIso, writeRows, type RowSnapshot, type RowWrite } from "../kit/db/mutations";
+import { keepName, writeMemberName } from "../kit/data/member-name";
 import { readSettings, settingWrite, writeSetting, type Setting } from "../kit/data/settings";
 
+export { memberNameOf } from "../kit/data/member-name";
 export * from "../kit/data/settings";
 
 /** Explicit consent to keep health data (KVKK m. 6), apart from the notice's acceptance at sign-up. */
@@ -79,3 +82,22 @@ export function openHouseholdOf<T extends { id: string }>(all: readonly Setting[
 }
 
 export const chooseHousehold = (id: string) => writeSetting(OPEN_HOUSEHOLD, id);
+
+export const setMemberName = (me: string, input: string) =>
+  writeMemberName(input, async (name) => [...(await membershipsNamed(me, name)), ...(await personNamed(me, name))]);
+/** A household's row alone: a person renamed on their own page keeps that name until this one is said again. */
+export const keepMemberName = (me: string) => keepName((name) => membershipsNamed(me, name));
+
+async function membershipsNamed(me: string, name: string): Promise<RowWrite[]> {
+  const sqlite = await getSqliteAsync();
+  const mine = await sqlite.getAllAsync<RowSnapshot>("SELECT * FROM cabinet_members WHERE user_id = ? AND deleted_at IS NULL", [me]);
+  return mine.flatMap((row) => editRow("cabinet_members", row, { name }));
+}
+
+/** Who the account is among its own cabinet's people (F1.28) is the same person, so they are called the same. */
+async function personNamed(me: string, name: string): Promise<RowWrite[]> {
+  const sqlite = await getSqliteAsync();
+  const own = await sqlite.getAllAsync<RowSnapshot & { id: string }>("SELECT * FROM people WHERE cabinet_id = ? AND deleted_at IS NULL", [me]);
+  const chosen = profileChoice(await readSettings(), "me", me, own);
+  return own.filter(({ id }) => id === chosen).flatMap((row) => editRow("people", row, { name }));
+}

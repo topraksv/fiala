@@ -1,24 +1,20 @@
 /**
  * A theme change that does not read as a reload. In a browser with View Transitions the page in its new theme opens
- * as a circle from the control that asked, or cross-fades when no control is named. Everywhere else, phones
- * included, `ThemeDissolve` fades the PREVIOUS background over the new theme, armed before the change commits so the
- * first frame is veiled. Where motion is reduced the change shows at once.
+ * as a circle from the control that asked, or cross-fades when no control is named. In any other browser
+ * `ThemeDissolve` fades the PREVIOUS background over the new theme, armed before the change commits so the first
+ * frame is veiled. Where motion is reduced the change shows at once. The phone's twin is `theme-transition.native.tsx`.
  */
 
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
-import { Animated, Easing, Platform, StyleSheet, type ViewStyle } from "react-native";
-import { APPEARANCE_KEYS, kv } from "../services/kv";
+import { StyleSheet, View, type ViewStyle } from "react-native";
+import { choose, type Appearance, type Origin } from "./appearance";
 import { isReducedMotion, useReducedMotion } from "./motion";
-import { motion, useTheme, type PaletteId, type ThemePreference } from "../../ui/theme";
+import { motion, useTheme } from "../../ui/theme";
+
+export { subscribeAppearance, type Appearance } from "./appearance";
 
 type ViewTransition = { ready: Promise<void>; finished: Promise<void> };
 type ViewTransitionStarter = { startViewTransition: (callback: () => void) => ViewTransition & { skipTransition: () => void } };
-
-/** A place in the window, in its own points. */
-interface Origin {
-  x: number;
-  y: number;
-}
 
 // The old page stays whole underneath and the new one is cut to a growing circle over it. Only under the root's
 // attribute, so a change that names no control keeps the browser's own cross-fade.
@@ -63,32 +59,12 @@ function viewTransitionDocument(): ViewTransitionStarter | null {
   return typeof doc?.startViewTransition === "function" ? (doc as ViewTransitionStarter) : null;
 }
 
-export interface Appearance {
-  theme: ThemePreference;
-  palette: PaletteId;
-}
-
-const appearanceListeners = new Set<(next: Partial<Appearance>) => void>();
-
-export function subscribeAppearance(listener: (next: Partial<Appearance>) => void): () => void {
-  appearanceListeners.add(listener);
-  return () => void appearanceListeners.delete(listener);
-}
-
 /**
  * The settings screen's one door into the theme. `fromBackground` is what the veil fades out of; `origin` is the
- * middle of the control that asked, where a browser's circle opens. A phone takes the veil whatever `origin` says.
+ * middle of the control that asked, where the circle opens.
  */
 export function setAppearance(next: Partial<Appearance>, fromBackground: string, origin?: Origin) {
-  // A write the keychain refuses still leaves the choice applied for this run.
-  if (next.theme) kv.set(APPEARANCE_KEYS.theme, next.theme).catch(() => {});
-  if (next.palette) kv.set(APPEARANCE_KEYS.palette, next.palette).catch(() => {});
-  let committed = false;
-  const commit = () => {
-    if (committed) return;
-    committed = true;
-    for (const listener of appearanceListeners) listener(next);
-  };
+  const commit = choose(next);
   if (isReducedMotion()) return commit();
   const doc = viewTransitionDocument();
   pendingBackground = doc ? null : fromBackground;
@@ -128,8 +104,7 @@ const useThemeChangeEffect = typeof window === "undefined" ? useEffect : useLayo
 
 /** Rendered last in the root, so the palette being left covers everything while it fades. */
 export function ThemeDissolve() {
-  // Out of the React Compiler: this reads `pendingBackground`, armed outside React, and compiled the
-  // veil's style was cached on hook inputs alone, so the native fade froze at full strength.
+  // Out of the React Compiler: this reads `pendingBackground`, armed outside React.
   "use no memo";
   const { palette, scheme, paletteId, preference } = useTheme();
   const reducedMotion = useReducedMotion();
@@ -137,9 +112,8 @@ export function ThemeDissolve() {
   const previous = useRef(identity);
   const previousBackground = useRef(palette.background);
   const browserCrossFades = viewTransitionDocument() != null;
-  const [progress] = useState(() => new Animated.Value(0));
   const [from, setFrom] = useState<string | null>(null);
-  const [webVeiled, setWebVeiled] = useState(false);
+  const [veiled, setVeiled] = useState(false);
   const [, redraw] = useReducer((drawn: number) => drawn + 1, 0);
   const prepared = pendingBackground;
   const veil = from ?? prepared;
@@ -160,50 +134,32 @@ export function ThemeDissolve() {
     setFrom(background);
     // RN Web's JS-driven Animated repaints a full-screen opacity every frame and
     // hitches against the theme repaint; mount the veil once and let CSS fade it.
-    if (Platform.OS === "web") {
-      setWebVeiled(true);
-      const frame = window.requestAnimationFrame(() => setWebVeiled(false));
-      const timer = window.setTimeout(() => setFrom(null), motion.theme + motion.fadeTail);
-      return () => {
-        window.cancelAnimationFrame(frame);
-        window.clearTimeout(timer);
-        setFrom(null);
-      };
-    }
-    progress.setValue(0);
-    const animation = Animated.timing(progress, {
-      toValue: 1,
-      duration: motion.theme,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
-    });
-    animation.start(({ finished }) => {
-      if (finished) setFrom(null);
-    });
+    setVeiled(true);
+    const frame = window.requestAnimationFrame(() => setVeiled(false));
+    const timer = window.setTimeout(() => setFrom(null), motion.theme + motion.fadeTail);
     return () => {
-      animation.stop();
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
       setFrom(null);
     };
-  }, [identity, preference, palette.background, progress, reducedMotion, browserCrossFades]);
+  }, [identity, preference, palette.background, reducedMotion, browserCrossFades]);
 
   if (!veil) return null;
   return (
-    <Animated.View
+    <View
       testID="theme-dissolve"
       pointerEvents="none"
       aria-hidden
       style={[
         StyleSheet.absoluteFill,
-        { backgroundColor: veil },
-        Platform.OS === "web"
-          ? ({
-              opacity: webVeiled || prepared ? VEIL_STRENGTH : 0,
-              transitionProperty: "opacity",
-              transitionDuration: `${motion.theme}ms`,
-              transitionTimingFunction: motion.webEase,
-              willChange: "opacity",
-            } as unknown as ViewStyle)
-          : { opacity: prepared ? VEIL_STRENGTH : progress.interpolate({ inputRange: [0, 1], outputRange: [VEIL_STRENGTH, 0] }) },
+        {
+          backgroundColor: veil,
+          opacity: veiled || prepared ? VEIL_STRENGTH : 0,
+          transitionProperty: "opacity",
+          transitionDuration: `${motion.theme}ms`,
+          transitionTimingFunction: motion.webEase,
+          willChange: "opacity",
+        } as unknown as ViewStyle,
       ]}
     />
   );

@@ -7,7 +7,7 @@
  * app is ready where that is later, and removes the screen without a fade.
  */
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { Animated, Appearance, Easing, Platform, StyleSheet, type ViewStyle } from "react-native";
 import * as SplashScreen from "expo-splash-screen";
 
@@ -130,17 +130,21 @@ export function Launch({ shown, ready }: { shown: boolean; ready: boolean }) {
   // colour is not something it animates, an opacity is.
   const turns = from != null && from !== palette.background && !reducedMotion;
   const done = ready && drawn;
+  const finish = useCallback(() => {
+    markDrawn();
+    setDrawn(true);
+  }, []);
 
   useEffect(() => {
     let live = true;
+    const show = () => live && setDrawable(true);
     // A rejected chunk still ends the wait: the ground alone is the splash
     // without its mark, and the app behind it is what matters.
-    const show = () => live && setDrawable(true);
-    preloadBrandMark().then(show, show);
+    preloadBrandMark().then(show, finish);
     return () => {
       live = false;
     };
-  }, []);
+  }, [finish]);
 
   // A frame after the commit that holds the mark, since an effect runs after
   // the commit and not after the paint: the native splash gives way to the
@@ -156,16 +160,10 @@ export function Launch({ shown, ready }: { shown: boolean; ready: boolean }) {
     // phone's mark draws off the JavaScript thread, so nothing waits there either.
     if (reducedMotion || Platform.OS !== "web") markDrawn();
     if (!shown) return;
-    // Also ends the hold on the first screen, should the drawing's own clock not report its last frame.
-    const timer = setTimeout(
-      () => {
-        markDrawn();
-        setDrawn(true);
-      },
-      reducedMotion ? launchMelt.still : brandMark.launch.draw,
-    );
+    // The drawing says itself when it is done (`onDrawn`); this only ends the wait should it never say so.
+    const timer = setTimeout(finish, reducedMotion ? launchMelt.still : 2 * brandMark.launch.draw);
     return () => clearTimeout(timer);
-  }, [shown, reducedMotion]);
+  }, [shown, reducedMotion, finish]);
 
   useEffect(() => {
     if (!shown || !turns) return;
@@ -226,7 +224,7 @@ export function Launch({ shown, ready }: { shown: boolean; ready: boolean }) {
       {leaving && <Ring arrive={arrive} grow={grow} />}
       {drawable && (
         <Animated.View style={web ? leaving && played("mark", mark.ms) : { opacity: between(grow, 1, 0), transform: [{ scale: between(grow, 1, mark.to) }] }}>
-          <BrandMark height={LAUNCH_HEIGHT} duration={brandMark.launch.draw} named onDrawn={markDrawn} />
+          <BrandMark height={LAUNCH_HEIGHT} duration={brandMark.launch.draw} named onDrawn={finish} />
         </Animated.View>
       )}
     </Animated.View>

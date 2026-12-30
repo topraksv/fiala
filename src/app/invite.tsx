@@ -12,7 +12,7 @@ import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import LogIn from "lucide-react-native/icons/log-in";
 
 import { useHouseholds, useMemberName } from "../data/hooks";
-import { chooseHousehold } from "../data/settings";
+import { chooseHousehold, setMemberName } from "../data/settings";
 import { tr } from "../i18n/tr";
 import { syncNow } from "../sync/engine";
 import { acceptInvite, answerOffer, inviteFromPage, inviteTokenFrom, peekInvite, useOffers, type CabinetOffer, type InvitePeek } from "../sync/sharing";
@@ -145,6 +145,7 @@ function Join({ invite, accept, decline, onJoined }: { invite: InvitePeek; accep
   };
   const tryJoin = () => (name === "" ? setAttempted(true) : void hold("join", join));
   const join = async () => {
+    if (!known && me) await setMemberName(me, name);
     const answer = await accept(name);
     if ("refused" in answer) return void appError(answer.refused);
     selectionTap();

@@ -22,7 +22,7 @@ const DRAWN = ringMs + tickMs;
 const RING = `M${CENTRE} ${CENTRE - r}a${r} ${r} 0 0 1 0 ${2 * r}a${r} ${r} 0 0 1 0 ${-2 * r}`;
 
 /** Read from the token's CSS, never retyped. */
-function curve(css: string) {
+export function curve(css: string) {
   const [x1 = 0, y1 = 0, x2 = 1, y2 = 1] = (css.match(/[\d.]+/g) ?? []).map(Number);
   return Easing.bezier(x1, y1, x2, y2);
 }

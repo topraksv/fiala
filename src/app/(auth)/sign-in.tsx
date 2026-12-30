@@ -8,7 +8,7 @@ import { isEmail } from "../../kit/domain/names";
 import { tr } from "../../i18n/tr";
 import { heldInvite } from "../../sync/sharing";
 import { Body, Button, Card, CODE_LENGTH, CodeField, EMAIL_FIELD, Notice, Screen, TextField } from "../../ui/components";
-import { appConfirm } from "../../kit/ui/dialog";
+import { Leave, appConfirm } from "../../kit/ui/dialog";
 import { LegalConsentControl, LegalNoticeSheet } from "../../kit/ui/legal-notice";
 import { BrandMark } from "../../ui/brand";
 import { JOURNEY } from "../../parts/screen-parts";
@@ -314,13 +314,15 @@ export default function SignInScreen() {
         <ModeLinks mode={mode} busy={busy} onSwitch={switchTo} onResend={() => void resend()} />
         <OfflineNote />
       </Card>
-      {noticeOpen ? (
-        <LegalNoticeSheet
-          onClose={() => setNoticeOpen(false)}
-          // Only sign-up accepts; opened from anywhere else it is a document to read.
-          onAccept={mode === "signUp" ? accept : undefined}
-        />
-      ) : null}
+      <Leave>
+        {noticeOpen ? (
+          <LegalNoticeSheet
+            onClose={() => setNoticeOpen(false)}
+            // Only sign-up accepts; opened from anywhere else it is a document to read.
+            onAccept={mode === "signUp" ? accept : undefined}
+          />
+        ) : null}
+      </Leave>
     </Screen>
   );
 }

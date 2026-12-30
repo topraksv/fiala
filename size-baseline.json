@@ -1,8 +1,8 @@
 {
-  "src": 1266251,
-  "srcLines": 31457,
-  "tests": 723740,
-  "testsLines": 15653,
+  "src": 1289547,
+  "srcLines": 31748,
+  "tests": 723548,
+  "testsLines": 15645,
   "raised": [
     {
       "on": "2026-11-30",
@@ -609,6 +609,46 @@
       "tests": 724333,
       "testsLines": 15667,
       "reason": "Redesign review: choices and chips fill a phone's line, enlarged text keeps its words, a low panel clears the keyboard"
+    },
+    {
+      "on": "2026-12-30",
+      "src": 1282442,
+      "srcLines": 31636,
+      "tests": 722395,
+      "testsLines": 15620,
+      "reason": "the marks drawn again, a theme's circle on a phone, sheets that leave, swipes that are seen"
+    },
+    {
+      "on": "2026-12-30",
+      "src": 1282530,
+      "srcLines": 31637,
+      "tests": 722395,
+      "testsLines": 15620,
+      "reason": "the marks drawn again, a theme's circle on a phone, sheets that leave, swipes that are seen"
+    },
+    {
+      "on": "2026-12-30",
+      "src": 1288324,
+      "srcLines": 31734,
+      "tests": 723548,
+      "testsLines": 15645,
+      "reason": "A person can change the name their household sees, from Ayarlar and Profil"
+    },
+    {
+      "on": "2026-12-30",
+      "src": 1289295,
+      "srcLines": 31749,
+      "tests": 723548,
+      "testsLines": 15645,
+      "reason": "The mark is drawn in sheets, so a phone draws only what moves"
+    },
+    {
+      "on": "2026-12-30",
+      "src": 1289547,
+      "srcLines": 31748,
+      "tests": 723548,
+      "testsLines": 15645,
+      "reason": "A sheet leaves whole even under a finger, and the launch hears the drawing end"
     }
   ]
 }

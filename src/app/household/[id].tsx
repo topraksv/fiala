@@ -19,6 +19,7 @@ import UserMinus from "lucide-react-native/icons/user-minus";
 
 import { removeMember, renameNamed, setMemberRole, setPhoto, type Activity as Entry, type Household, type Member } from "../../data/cabinet";
 import { useActivity, useHouseholds, useLocations, useMemberName, usePeople } from "../../data/hooks";
+import { setMemberName } from "../../data/settings";
 import { deleteRows, undoRows } from "../../kit/db/mutations";
 import { tr } from "../../i18n/tr";
 import { shareText } from "../../kit/services/share";
@@ -225,6 +226,7 @@ function Invite({ household, me }: { household: Household; me: string }) {
     setBusy(true);
     setRefused(null);
     try {
+      if (!known) await setMemberName(me, name);
       const made = await createInvite(household.id, role, name, () => syncNow(me));
       if ("refused" in made) setRefused(made.refused);
       else {

@@ -9,7 +9,7 @@ import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import Svg, { Defs, LinearGradient, Mask, Path, Rect, Stop } from "react-native-svg";
 
 import { useReducedMotion } from "./motion";
-import { CONCEAL, EASE, REVEAL, type Span, type Stroke, type Wordmark } from "./mark-parts";
+import { CONCEAL, EASE, REVEAL, type Span, type Stroke, useFrameAfter, type Wordmark } from "./mark-parts";
 
 /** A running intro; `null` draws the mark at rest. */
 export type Intro = { pace: number };
@@ -46,16 +46,10 @@ export function useIntro({ duration, natural, ready, onDrawn }: { duration?: num
   const running = !reducedMotion && duration !== undefined && !done;
   useEffect(() => {
     if (!running || !ready) return;
-    let frame = 0;
-    const timer = setTimeout(() => {
-      setDone(true);
-      if (onDrawn) frame = requestAnimationFrame(onDrawn);
-    }, duration);
-    return () => {
-      clearTimeout(timer);
-      cancelAnimationFrame(frame);
-    };
-  }, [running, ready, duration, onDrawn]);
+    const timer = setTimeout(() => setDone(true), duration);
+    return () => clearTimeout(timer);
+  }, [running, ready, duration]);
+  useFrameAfter(done, onDrawn);
   return running ? { pace: duration / natural } : null;
 }
 

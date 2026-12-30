@@ -132,8 +132,10 @@ export const shared = {
   settings: {
     /** The greeting, by `partOfDay`. */
     greeting: { night: "İyi geceler", morning: "Günaydın", day: "İyi günler", evening: "İyi akşamlar" },
+    welcomeName: (name: string) => `Hoş geldin, ${name}.`,
+    name: "Adın",
+    nameMissing: "Henüz yazılmadı",
     appSection: "Uygulama",
-    syncSection: "Cihazlar",
     helpSection: "Yardım",
     theme: "Tema",
     themeSystem: "Sistem",
@@ -380,14 +382,6 @@ export const shared = {
     frozenBody: "Devam etmek için şifrenle hesabı yeniden aç ya da çıkış yap.",
     reopen: "Hesabı Yeniden Aç",
     reopenPasswordBody: "Hesabı yeniden açmak için şifreni gir.",
-    /** Every device signed in on, and ending the others' sessions. */
-    devices: "Cihazlar",
-    devicesHint: "Hesabına giriş yapılan cihazlar ve son girişleri. Kaybettiğin ya da artık kullanmadığın bir cihazdaki oturumu buradan kapatabilirsin.",
-    deviceLine: (iso: string, device: string | null, here: boolean) => [device ?? "Adı bilinmeyen cihaz", dateTimeLabel(iso), here ? "bu\u00a0cihaz" : null].filter(Boolean).join(" · "),
-    signOutOthers: "Diğer Cihazlarda Oturumu Kapat",
-    signOutOthersTitle: "Diğer cihazlarda oturum kapatılsın mı?",
-    signOutOthersBody: "Bu cihaz dışındaki her cihaz en geç bir saat içinde hesaptan çıkar; gönderilmemiş değişikliği olmayan cihazdaki kopya silinir. Buluttaki verilerin ve bu cihazdaki oturumun korunur.",
-    signedOutOthers: "Diğer cihazlardaki oturumlar kapatılıyor.",
   },
   dataReset: {
     title: "Verileri Sıfırla",

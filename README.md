@@ -15,13 +15,13 @@ are, their expiry and stock, dose plans, prescriptions, and a guide over
 TİTCK's list with OpenStreetMap's pharmacies. iOS, Android and the web from one
 codebase.*
 
-<a href="https://topraksv.github.io/fiala/"><img alt="Fiala'yı aç" src="https://img.shields.io/badge/Fiala'yı_aç-3F6B62?style=for-the-badge&logo=expo&logoColor=white"></a>
+<a href="https://topraksv.github.io/fiala/"><img alt="Fiala'yı aç" src="https://img.shields.io/badge/Fiala'yı_aç-4B6A45?style=for-the-badge&logo=expo&logoColor=white"></a>
 
 [![ci](https://github.com/topraksv/fiala/actions/workflows/ci.yml/badge.svg)](https://github.com/topraksv/fiala/actions/workflows/ci.yml)
-[![sürüm](https://img.shields.io/github/v/release/topraksv/fiala?label=s%C3%BCr%C3%BCm&color=3F6B62)](https://github.com/topraksv/fiala/releases)
+[![sürüm](https://img.shields.io/github/v/release/topraksv/fiala?label=s%C3%BCr%C3%BCm&color=4B6A45)](https://github.com/topraksv/fiala/releases)
 [![Expo SDK 58](https://img.shields.io/badge/Expo-SDK%2058-0F0F0D?logo=expo&logoColor=white)](https://docs.expo.dev/versions/v58.0.0/)
 [![Node 22](https://img.shields.io/badge/Node-22-0F0F0D?logo=nodedotjs&logoColor=5FA04E)](#geliştirici-kurulumu)
-[![Proprietary](https://img.shields.io/badge/license-proprietary-3F6B62)](LICENSE)
+[![Proprietary](https://img.shields.io/badge/license-proprietary-4B6A45)](LICENSE)
 
 <br>
 
@@ -125,10 +125,15 @@ getirdiği [CHANGELOG.md](CHANGELOG.md) içinde.
 
 ## Tasarım
 
-Fiala, Helix'in ve Gital'ın tasarım dilini taşır: aynı tokenlar, aynı bileşenler.
+Fiala, Helix ve Gital ile aynı tasarım dilini taşır: aynı bileşenler, aynı
+ölçüler, aynı üç palet.
 
-- **Palet:** Fiala'nın kendi Adaçayı'sı ve ailenin üç paleti, Ayarlar'dan
-  anında değişir; işaret seçilen paletin rengini alır.
+- **İşaret:** çiçek açmış bir dala dolanan yılan. Uygulama açılırken çizilir.
+- **Palet:** Adaçayı (gri yeşil), Amber (pişmiş toprak), Petrol (mineral mavi).
+  Fiala Adaçayı ile açılır, Ayarlar'dan anında değişir.
+- **Zemin yaşar.** Ekranların arkasında yavaşça hareket eden bir renk zemini var,
+  kartlar üstünde cam gibi durur. Ayarlar'dan hareketi durdurulur, saydamlığı
+  kapatılır.
 - **Hareket öğededir;** hareket azaltma tercihi hepsini durdurur.
 - **Erişilebilirlik ölçülür.** Metin kontrastı iki temada da hesaplanır; her
   dokunma hedefi en az 44 nokta; büyük yazıda kutular sütun bırakır, harf

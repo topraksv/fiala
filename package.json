@@ -1,6 +1,6 @@
 {
   "name": "fiala",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "main": "expo-router/entry",
   "license": "UNLICENSED",
   "private": true,
@@ -103,7 +103,7 @@
     "typed-rest-client": {
       "qs": "6.16.1"
     },
-    "minimatch@^10": "11.0.10",
+    "minimatch@^10": "11.0.25",
     "domutils": "4.1.0"
   }
 }
