@@ -28,7 +28,7 @@ export function boxPill(box: BoxFacts, today: string): Pill | null {
   const days = daysUntil(day, today);
   if (state === "expired") return { tone: "error", label: tr.status.daysAgo(-days) };
   if (state === "soon") return { tone: "warning", label: tr.status.daysLeft(days) };
-  return { tone: "ok", label: day === printed ? tr.cabinet.expires(formatDay(day)) : tr.cabinet.openUntil(formatDay(day)) };
+  return { tone: "ok", label: day === printed ? tr.cabinet.expires(day) : tr.cabinet.openUntil(formatDay(day)) };
 }
 
 /** The worst of a product's boxes, the soonest first among equals. */

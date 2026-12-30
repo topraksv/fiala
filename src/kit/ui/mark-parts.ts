@@ -8,11 +8,25 @@ import { useEffect, useState } from "react";
 
 import { maskInk } from "../../ui/theme";
 
-/** A path traced under a mask: its width covers the ink it reveals, `length` is its own. */
-export type Stroke = { d: string; width: number; length: number };
-
 /** A part's window on the kit's timeline, in its milliseconds; an intro stretches it evenly to its own length. */
 export type Span = { at: number; for: number };
+
+/** How a piece is uncovered: by a straight edge that crosses it towards `angle`, in degrees, on the stretch of the pen's own curve (`ease`) that goes through it. */
+export type Veil = Span & { angle: number; ease: readonly [number, number, number, number] };
+
+/** What sways or opens: the point it turns on, in the box it is drawn in, and which way. */
+export type Stem = { pivot: readonly [number, number]; turn: number };
+
+/** The veil's own box, turned to its angle round the middle of a piece `width` by `height`: `across` is how far the edge goes. */
+export function veilBox(width: number, height: number, angle: number) {
+  const [cos, sin] = [Math.abs(Math.cos((angle * Math.PI) / 180)), Math.abs(Math.sin((angle * Math.PI) / 180))];
+  const across = Math.ceil(width * cos + height * sin);
+  const tall = Math.ceil(width * sin + height * cos);
+  const frame = { position: "absolute", left: (width - across) / 2, top: (height - tall) / 2, width: across, height: tall } as const;
+  /** The piece again, in the middle of that box and upright. */
+  const held = { position: "absolute", left: (across - width) / 2, top: (tall - height) / 2, width, height, transform: [{ rotate: `${-angle}deg` }] } as const;
+  return { across, frame, held };
+}
 
 /** The name's outlines and their box in font units, y down from the cap line. */
 export type Wordmark = { d: string; box: readonly [number, number, number, number]; cap: number };
@@ -50,13 +64,20 @@ export function useFrameAfter(done: boolean, onDrawn: (() => void) | undefined):
 export function lazyArt<Art>(load: () => Promise<Art>): { preload: () => Promise<Art>; useArt: () => Art | undefined } {
   let art: Art | undefined;
   let pending: Promise<Art> | undefined;
-  const preload = () => (pending ??= load().then((module) => (art = module)));
+  const preload = () =>
+    (pending ??= load().then(
+      (module) => (art = module),
+      (error: unknown) => {
+        // Offline, say: the next to ask loads it again.
+        pending = undefined;
+        throw error;
+      },
+    ));
   function useArt(): Art | undefined {
     const [, setArrived] = useState(art !== undefined);
     useEffect(() => {
-      if (art) return;
       let live = true;
-      void preload().then(() => live && setArrived(true));
+      preload().then(() => live && setArrived(true), () => {});
       return () => {
         live = false;
       };

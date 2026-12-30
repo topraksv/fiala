@@ -237,7 +237,7 @@ export function HeroFigure({ eyebrow, value, label, pill, under, trio, action }:
   return (
     <View style={{ gap: spacing.md }}>
       <View style={{ gap: spacing.xs }}>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: spacing.sm }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.sm }}>
           <Text style={[type.small, { color: palette.textSecondary, fontWeight: weight.semibold }]}>{eyebrow}</Text>
           {pill}
         </View>

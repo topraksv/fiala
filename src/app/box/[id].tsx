@@ -20,7 +20,7 @@ import ListChecks from "lucide-react-native/icons/list-checks";
 import { addNamed, addTo, correctTo, deleteBoxes, editBoxes, moveBox, setPhoto, takeFrom, type CabinetBox, type CabinetProduct, type Member, type Named } from "../../data/cabinet";
 import { useCabinet, useChanges, useHouseholds, useLocations, useMoves, usePeople } from "../../data/hooks";
 import { undoRows } from "../../kit/db/mutations";
-import { boxExpiry, formatAmount, formatDay, lastOpenDay, localDay, parseAmount, parseDay, parseDays, SOON_DAYS, WARN_DAYS_MAX } from "../../domain/boxes";
+import { boxExpiry, formatAmount, formatDay, formatExpiry, lastOpenDay, localDay, medicineTitle, parseAmount, parseDay, parseDays, SOON_DAYS, WARN_DAYS_MAX } from "../../domain/boxes";
 import type { PACKAGE_DISPOSITIONS } from "../../parts/schema";
 import type { NewPhoto } from "../../kit/data/photos";
 import { tr } from "../../i18n/tr";
@@ -36,14 +36,12 @@ import { spacing, type } from "../../ui/theme";
 import { showNotice, showUndo } from "../../kit/ui/undo";
 
 /** What each of a box's detail rows reads: its value, or that it was not given. */
-function said(product: CabinetProduct, box: CabinetBox, unit: string) {
+function said(box: CabinetBox, unit: string) {
   const day = (value: string | null) => (value ? formatDay(value) : tr.box.unknown);
   const openedUntil = lastOpenDay(box.openedOn, box.useWithinDays);
   return {
-    // Under a nickname, the product's own name is what is said first.
-    subtitle: tr.common.joined(box.nickname ? product.name : undefined, product.strength ?? undefined, product.form ?? undefined),
     nickname: box.nickname ?? tr.box.unknown,
-    expiresOn: day(box.expiresOn),
+    expiresOn: box.expiresOn ? formatExpiry(box.expiresOn) : tr.box.unknown,
     openedOn: day(box.openedOn),
     useWithinDays: box.useWithinDays == null ? tr.box.unknown : tr.common.joined(tr.box.days(box.useWithinDays), openedUntil ? tr.cabinet.openUntil(formatDay(openedUntil)) : undefined),
     lowMilli: box.lowMilli == null ? tr.box.lowNone : tr.box.lowAt(formatAmount(box.lowMilli), unit),
@@ -83,7 +81,7 @@ export default function BoxScreen() {
   const editable = writes(box.cabinetId);
   // What only someone who may change the box is given.
   const changing = <T,>(control: T) => (editable ? control : undefined);
-  const name = box.nickname ?? product.name;
+  const name = box.nickname ?? medicineTitle(product);
 
   const move = async (kind: "use" | "add" | "count") => {
     const title = kind === "use" ? tr.box.useTitle : kind === "add" ? tr.box.addTitle : tr.box.countTitle;
@@ -157,9 +155,10 @@ export default function BoxScreen() {
     }
   };
 
-  const shown = said(product, box, unit);
-  const details: [string, string, (() => void) | undefined][] = [
-    [tr.box.nickname, shown.nickname, () => void changeText("nickname", tr.box.nickname, 80, tr.box.nicknameExamples)],
+  const shown = said(box, unit);
+  // The last is what an empty one may hold. Never a day or a number: beside an expiry left out, an example reads as the expiry.
+  const details: [string, string, (() => void) | undefined, string?][] = [
+    [tr.box.nickname, shown.nickname, () => void changeText("nickname", tr.box.nickname, 80, tr.box.nicknameExamples), tr.box.nicknameExamples[1]],
     [tr.addBox.expiry, shown.expiresOn, () => void changeDay("expiresOn", tr.addBox.expiry, tr.placeholders.expiry)],
     [tr.addBox.opened, shown.openedOn, () => void changeDay("openedOn", tr.addBox.opened, tr.placeholders.opened)],
     [
@@ -181,10 +180,10 @@ export default function BoxScreen() {
         void change("warnDays", tr.box.warn, tr.box.warnHint, { kind: "amount", examples: ["7", "30", "90"], initialValue: box.warnDays?.toString() ?? "", maxLength: 3 }, (typed) => parseDays(typed, WARN_DAYS_MAX), tr.box.warnInvalid),
     ],
     [tr.box.acquiredOn, shown.acquiredOn, () => void changeDay("acquiredOn", tr.box.acquiredOn)],
-    [tr.box.acquiredFrom, shown.acquiredFrom, () => void changeText("acquiredFrom", tr.box.acquiredFrom, 200, tr.box.acquiredFromExamples)],
+    [tr.box.acquiredFrom, shown.acquiredFrom, () => void changeText("acquiredFrom", tr.box.acquiredFrom, 200, tr.box.acquiredFromExamples), tr.box.acquiredFromExamples[0]],
     [tr.addBox.serial, shown.serial, undefined],
     [tr.addBox.lot, shown.lot, undefined],
-    [tr.box.note, shown.note, () => void changeText("note", tr.box.note, 2000, tr.box.noteExamples)],
+    [tr.box.note, shown.note, () => void changeText("note", tr.box.note, 2000, tr.box.noteExamples), tr.box.noteExamples[0]],
   ];
   // Read, the choices below are two lines here.
   const nameIn = (named: readonly Named[], id: string | null) => named.find((each) => each.id === id)?.name ?? tr.cabinet.unassigned;
@@ -197,7 +196,7 @@ export default function BoxScreen() {
       actions={changing(<IconButton icon={Trash} label={tr.box.delete} tone="danger" onPress={() => void remove()} />)}
     >
       <ViewOnly cabinetId={box.cabinetId} />
-      <Summary product={product} box={box} subtitle={shown.subtitle} />
+      <Summary product={product} box={box} />
       {box.disposition ? <Left disposition={box.disposition} onBringBack={changing(() => void leave(null))} /> : null}
       <Remaining box={box} unit={unit} onMove={changing((kind: "use" | "add" | "count") => void move(kind))} />
 
@@ -208,8 +207,8 @@ export default function BoxScreen() {
       <SectionHeader>{tr.box.detailsSection}</SectionHeader>
       <Card rows>
         {/* A serial and a lot are given only as a box is added: without one there is nothing to read here, nor to fill. */}
-        {details.filter(([, value, onPress]) => onPress || value !== tr.box.unknown).map(([label, value, onPress]) => (
-          <ListRow key={label} title={label} subtitle={value} chevron={editable && onPress != null} onPress={editable ? onPress : undefined} />
+        {details.filter(([, value, onPress]) => onPress || value !== tr.box.unknown).map(([label, value, onPress, example]) => (
+          <ListRow key={label} title={label} subtitle={editable && example && value === tr.box.unknown ? tr.box.unknownLike(example) : value} chevron={editable && onPress != null} onPress={editable ? onPress : undefined} />
         ))}
       </Card>
 
@@ -242,20 +241,20 @@ export default function BoxScreen() {
   );
 }
 
-/** What it is a box of and how near its end is, over the way to its product. */
-function Summary({ product, box, subtitle }: { product: CabinetProduct; box: CabinetBox; subtitle: string }) {
+/** How near its end is and its form, over the way to its medicine, which that row names only under a nickname: the title has said it. */
+function Summary({ product, box }: { product: CabinetProduct; box: CabinetBox }) {
   const router = useRouter();
   const pill = boxPill(box, localDay());
   return (
     <>
-      {subtitle || pill ? (
+      {product.form || pill ? (
         <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.sm, marginBottom: spacing.md }}>
           {pill ? <StatusPill {...pill} /> : null}
-          {subtitle ? <Body muted style={[type.small, { flexShrink: 1 }]}>{subtitle}</Body> : null}
+          {product.form ? <Body muted style={[type.small, { flexShrink: 1 }]}>{product.form}</Body> : null}
         </View>
       ) : null}
       <Card rows>
-        <ListRow icon={Pill} title={product.name} subtitle={product.activeSubstance ?? tr.box.productRow} chevron onPress={() => router.push({ pathname: "/product/[id]", params: { id: product.id } })} />
+        <ListRow icon={Pill} title={box.nickname ? medicineTitle(product) : tr.box.productRow} subtitle={product.activeSubstance ?? undefined} chevron onPress={() => router.push({ pathname: "/product/[id]", params: { id: product.id } })} />
       </Card>
     </>
   );

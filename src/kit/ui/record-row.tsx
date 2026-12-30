@@ -16,7 +16,7 @@ import { useReduceTransparency } from "./glass-state";
 import { interactionSurface } from "./interaction";
 import { webKeys } from "./keys";
 import { Press } from "./press";
-import { useRowPress } from "./rows";
+import { StatusPill, useRowPress } from "./rows";
 import { cardEdge } from "./states";
 
 /** The fill of a chosen row, thin enough that the card's glass and rim show through it. */
@@ -185,14 +185,7 @@ export function LinkCard({
       <View style={{ flex: 1, minWidth: 0, gap: offset.tight }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
           <Text style={[type.body, { color: palette.textStrong, fontWeight: weight.semibold, flex: 1 }]}>{title}</Text>
-          {/* A view for the pill, its words centred in it. A Text wearing the fill
-              was its bare line box, unrounded on iOS and with Android's font
-              padding above the glyphs, so its words sat off the title's line. */}
-          {badge ? (
-            <View style={{ backgroundColor: palette.primarySoft, borderRadius: radius.full, paddingHorizontal: spacing.sm, paddingVertical: offset.tuck }}>
-              <Text style={[type.small, { color: palette.accentText, fontWeight: weight.semibold }]}>{badge}</Text>
-            </View>
-          ) : null}
+          {badge ? <StatusPill tone="primary" label={badge} /> : null}
           {figure ? <Text style={[type.body, { color: palette.textStrong, fontWeight: weight.semibold }]}>{figure}</Text> : null}
         </View>
         <Text style={[type.small, { color: palette.textSecondary }]}>{detail}</Text>

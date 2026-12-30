@@ -9,12 +9,15 @@
  * where `row-swipe.tsx` keeps gesture-handler out of the bundle.
  */
 
+import ChevronDown from "lucide-react-native/icons/chevron-down";
+import ChevronUp from "lucide-react-native/icons/chevron-up";
 import GripVertical from "lucide-react-native/icons/grip-vertical";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Animated, Easing, PanResponder, Platform, StyleSheet, View, type GestureResponderHandlers, type ViewStyle } from "react-native";
 
 import { tr } from "../../i18n/tr";
 import { controlSize, density, drag, iconSize, motion, radius, themeShadow, useTheme } from "../../ui/theme";
+import { IconButton } from "./controls";
 import { appError } from "./dialog";
 import { errorNotice, mediumTap, selectionTap } from "./haptics";
 import { webKeys } from "./keys";
@@ -296,9 +299,23 @@ function DraggableRow({
  * The grip a row is dragged by. `adjustable`, because increment and decrement
  * move the row without a drag; the role needs a value, so the row's place is
  * published, which also makes it heard as "3 of 12". `label` names the row and
- * the act.
+ * the act. `steps` stands an up and a down beside it, for a hand that cannot
+ * drag: on where a row holds nothing but its order, off where it carries its
+ * own edit and delete, which would leave a phone's row no room for its name.
  */
-export function ReorderGrip({ handle, label, position, count }: { handle: DragHandle; label: string; position: number; count: number }) {
+export function ReorderGrip({ steps = false, ...grip }: { handle: DragHandle; label: string; position: number; count: number; steps?: boolean }) {
+  const { handle: { disabled, moveUp, moveDown }, label, position, count } = grip;
+  if (!steps) return <Grip {...grip} />;
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center" }}>
+      <IconButton icon={ChevronUp} label={`${label}, ${tr.common.up}`} disabled={disabled || position === 1} onPress={moveUp} />
+      <IconButton icon={ChevronDown} label={`${label}, ${tr.common.down}`} disabled={disabled || position === count} onPress={moveDown} />
+      <Grip {...grip} />
+    </View>
+  );
+}
+
+function Grip({ handle, label, position, count }: { handle: DragHandle; label: string; position: number; count: number }) {
   const { palette } = useTheme();
   const { panHandlers, disabled, moveUp, moveDown } = handle;
   return (
@@ -364,7 +381,7 @@ export function SortSections<T extends { id: string }>({
             onReorder={(keys) => reorder(sections.flatMap((other, index) => (index === at ? keys : other.items.map(idOf))))}
             onDragging={onDragging}
             renderRow={(item, handle, position) =>
-              renderRow(item, <ReorderGrip handle={handle} label={gripLabel(item)} position={position + 1} count={section.items.length} />, handle)
+              renderRow(item, <ReorderGrip handle={handle} label={gripLabel(item)} position={position + 1} count={section.items.length} steps />, handle)
             }
           />
         </View>

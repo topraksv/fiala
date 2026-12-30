@@ -6,7 +6,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { Text, useWindowDimensions, View } from "react-native";
 
 import { tr } from "../i18n/tr";
-import { Body, Button, Card, cardEdge, IconButton, ListRow } from "../kit/ui/components";
+import { Body, Button, Card, cardEdge, ListRow } from "../kit/ui/components";
 import { pane } from "../kit/ui/glass";
 import { useReduceTransparency } from "../kit/ui/glass-state";
 import { interactionSurface } from "../kit/ui/interaction";
@@ -42,19 +42,18 @@ export function FieldCard({ children }: { children: ReactNode }) {
 }
 
 /**
- * A record of a list that one act takes off it: a rightward swipe, and the same act on its button. Without `finish`,
- * for whoever only reads it, neither is there. Its parent spaces the cards, so the ones left glide into the gap.
+ * A record of a list that one act takes off it: a rightward swipe, and the same act on its button, at the row's end or,
+ * where a pill has the end, under its lines. Without `finish`, for whoever only reads it, neither is there. Its parent
+ * spaces the cards, so the ones left glide into the gap.
  */
-export function FinishCard({ finish, ...row }: Omit<ComponentProps<typeof ListRow>, "right"> & { finish?: Omit<RowAction, "tone"> & { /** Words beside the button's mark: the button then stands under the row's lines, which keep the width. */ text?: string } }) {
+export function FinishCard({ finish, ...row }: Omit<ComponentProps<typeof ListRow>, "right" | "footer"> & { finish?: Omit<RowAction, "tone"> & { text: string } }) {
+  const button = finish ? <Button icon={finish.icon} label={finish.text} accessibilityLabel={finish.label} variant="secondary" size="sm" onPress={finish.run} /> : undefined;
+  const under = row.pill != null && button != null;
   return (
     <RowMotion>
       <RowSwipe right={finish ? { ...finish, tone: "secondary" } : undefined}>
         <Card rows style={{ marginBottom: 0 }}>
-          {finish?.text ? (
-            <ListRow {...row} footer={<View style={{ marginTop: spacing.sm, marginBottom: offset.tight }}><Button icon={finish.icon} label={finish.text} accessibilityLabel={finish.label} variant="secondary" size="sm" onPress={finish.run} /></View>} />
-          ) : (
-            <ListRow {...row} right={finish ? <IconButton icon={finish.icon} label={finish.label} tone="primary" onPress={finish.run} /> : undefined} />
-          )}
+          <ListRow {...row} right={under ? undefined : button} footer={under ? <View style={{ marginTop: spacing.sm, marginBottom: offset.tight }}>{button}</View> : undefined} />
         </Card>
       </RowSwipe>
     </RowMotion>

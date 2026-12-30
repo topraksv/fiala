@@ -13,7 +13,6 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import BookOpen from "lucide-react-native/icons/book-open";
 import Flag from "lucide-react-native/icons/flag";
 import Info from "lucide-react-native/icons/info";
-import Package from "lucide-react-native/icons/package";
 import Pencil from "lucide-react-native/icons/pencil";
 import Plus from "lucide-react-native/icons/plus";
 import Star from "lucide-react-native/icons/star";
@@ -21,8 +20,8 @@ import Tag from "lucide-react-native/icons/tag";
 import TagPlus from "lucide-react-native/icons/tag-plus";
 
 import { addNamed, editProduct, setPhoto, tagProduct, type CabinetBox, type Named, type ProductFields } from "../../data/cabinet";
-import { useCabinet, useHouseholds, useTags } from "../../data/hooks";
-import { formatAmount, formatDay, localDay, printedGtin } from "../../domain/boxes";
+import { useCabinet, useHouseholds, useLocations, usePeople, useTags } from "../../data/hooks";
+import { formatAmount, localDay, medicineTitle, printedGtin } from "../../domain/boxes";
 import type { NewPhoto } from "../../kit/data/photos";
 import { tr } from "../../i18n/tr";
 import { catalogueByGtin } from "../../services/guide";
@@ -34,7 +33,7 @@ import { Figure } from "../../kit/ui/figure";
 import { RowMotion } from "../../kit/ui/layout-motion";
 import { bornHere } from "../../kit/ui/row-birth";
 import { productPill } from "../../ui/expiry-pill";
-import { record, ViewOnly } from "../../ui/named-choices";
+import { BoxRow, record, ViewOnly } from "../../ui/named-choices";
 import { PhotoField } from "../../kit/ui/photo-field";
 import { StockBar } from "../../ui/stock-bar";
 import { spacing, type, useTheme, weight } from "../../ui/theme";
@@ -70,6 +69,8 @@ export default function ProductScreen() {
     router.push({ pathname: "/medicine/[id]", params: { id: found[0].id } });
   }
   const cabinet = useCabinet();
+  const people = usePeople().data;
+  const locations = useLocations().data;
   const [more, setMore] = useState(false);
   const newTag = useRef<ViewInstance>(null);
   const allTags = useTags();
@@ -120,7 +121,7 @@ export default function ProductScreen() {
   return (
     <Screen
       back="/cabinet"
-      title={product.name}
+      title={medicineTitle(product)}
       actions={
         <>
           {changing(<IconButton icon={Star} label={tr.product.star} on={product.starred} onPress={() => void record(() => editProduct(product.id, { starred: !product.starred }))} />)}
@@ -172,17 +173,13 @@ export default function ProductScreen() {
       <SectionHeader>{tr.product.boxesSection}</SectionHeader>
       <Card rows>
         {product.boxes.map((box) => (
-          <ListRow
+          <BoxRow
             key={box.id}
-            icon={Package}
-            title={box.expiresOn ? tr.cabinet.expires(formatDay(box.expiresOn)) : tr.cabinet.noExpiry}
-            subtitle={tr.common.joined(
-              box.nickname ?? undefined,
-              box.disposition ? tr.cabinet.dispositions[box.disposition] : undefined,
-              box.counted ? tr.cabinet.remaining(formatAmount(box.remainingMilli), tr.units[box.unit]) : tr.cabinet.uncounted,
-            )}
+            box={box}
+            people={people}
+            places={locations}
+            alone={home.length === 1}
             footer={home.length > 1 && !box.disposition ? <StockBar box={box} /> : undefined}
-            chevron
             onPress={() => router.push({ pathname: "/box/[id]", params: { id: box.id } })}
           />
         ))}

@@ -70,8 +70,8 @@ describe("the plan", () => {
 
   it("names the box, and opens it, once names are allowed", async () => {
     await saveReminderNames(true);
-    phone.boxes = [box(), box({ id: "0199d000-0001-7000-8000-000000000000", nickname: "Çocuğun şurubu" })];
-    expect(await said()).toEqual(expect.arrayContaining([`${EXPIRED}Parol · 500 mg kutusunun son kullanma tarihi doldu; elden çıkarmayı düşün.`, `${EXPIRED}Çocuğun şurubu kutusunun son kullanma tarihi doldu; elden çıkarmayı düşün.`]));
+    phone.boxes = [box(), box({ id: "0199d000-0001-7000-8000-000000000000", nickname: "Seyahat kutusu" })];
+    expect(await said()).toEqual(expect.arrayContaining([`${EXPIRED}Parol · 500 mg kutusunun son kullanma tarihi doldu; elden çıkarmayı düşün.`, `${EXPIRED}Seyahat kutusunun son kullanma tarihi doldu; elden çıkarmayı düşün.`]));
     expect((await planned())[0]!.data).toEqual({ fialaTarget: { kind: "box", id: "0199d000-0000-7000-8000-000000000000" } });
   });
 

@@ -18,7 +18,7 @@ import { refusedFiles } from "../sync/photos";
 import { IconButton, Notice, SectionHeader } from "../../ui/components";
 import { Leave, appError } from "./dialog";
 import { interactionSurface } from "./interaction";
-import { PhotoViewer } from "./photo-viewer";
+import { PictureViewer, whenViewable } from "./picture-viewer";
 import { Press } from "./press";
 import { borderWidth, circle, iconStroke, photoPreview, radius, spacing, type, useTheme, weight } from "../../ui/theme";
 
@@ -100,7 +100,7 @@ export function PhotoField({
         <RefusedFile id={photoId} />
         {shown ? (
           <View>
-            <Press accessibilityRole="button" accessibilityLabel={tr.common.withDetail(enlargeLabel, tr.photos.of(name))} onPress={() => setEnlarged(true)}>
+            <Press accessibilityRole="button" accessibilityLabel={tr.common.withDetail(enlargeLabel, tr.photos.of(name))} onPress={() => whenViewable(() => setEnlarged(true))}>
               <Image
                 source={{ uri: shown }}
                 accessible={false}
@@ -108,7 +108,7 @@ export function PhotoField({
                 style={{ width: "100%", height: photoPreview.height, borderRadius: radius.md, backgroundColor: palette.surfaceAlt }}
               />
             </Press>
-            <Leave>{enlarged ? <PhotoViewer uri={shown} label={tr.photos.of(name)} onClose={() => setEnlarged(false)} /> : null}</Leave>
+            <Leave>{enlarged ? <PictureViewer uri={shown} label={tr.photos.of(name)} onClose={() => setEnlarged(false)} /> : null}</Leave>
             {/* On the photo's own corners: what is drawn is what they act on. */}
             {onChange ? (
               <>

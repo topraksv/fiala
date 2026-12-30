@@ -18,22 +18,18 @@ export interface Palette {
   textMuted: string;
 
   primary: string;
-  primaryStrong: string;
   primarySoft: string;
   accentText: string;
   primaryText: string;
   onPrimary: string;
 
   secondary: string;
-  secondaryStrong: string;
   secondarySoft: string;
   secondaryText: string;
   onSecondary: string;
   tertiary: string;
-  tertiaryStrong: string;
   tertiarySoft: string;
   tertiaryText: string;
-  onTertiary: string;
 
   shadow: string;
   shadowStrong: string;
@@ -51,9 +47,9 @@ export interface Palette {
 }
 
 type Accent = Pick<Palette,
-  | "primary" | "primaryStrong" | "primarySoft" | "accentText" | "onPrimary" | "focus"
-  | "secondary" | "secondaryStrong" | "secondarySoft" | "secondaryText" | "onSecondary"
-  | "tertiary" | "tertiaryStrong" | "tertiarySoft" | "tertiaryText" | "onTertiary"
+  | "primary" | "primarySoft" | "accentText" | "onPrimary" | "focus"
+  | "secondary" | "secondarySoft" | "secondaryText" | "onSecondary"
+  | "tertiary" | "tertiarySoft" | "tertiaryText"
 >;
 type Body = Omit<Palette, keyof Accent>;
 
@@ -132,113 +128,89 @@ function accent(group: Omit<Accent, "focus">): Accent {
 // Clay: terracotta, olive and aged brass.
 const clayLight = accent({
   primary: "#A55335",
-  primaryStrong: "#88432D",
   primarySoft: "#EED8CC",
   accentText: "#753726",
   onPrimary: "#FBF4EF",
   secondary: "#6C7047",
-  secondaryStrong: "#585C39",
   secondarySoft: "#E2E1C9",
   secondaryText: "#555937",
   onSecondary: "#FAF8F0",
   tertiary: "#91672F",
-  tertiaryStrong: "#765226",
   tertiarySoft: "#EDDFC5",
   tertiaryText: "#775624",
-  onTertiary: "#FBF7EE",
 });
 
 const clayDark = accent({
   primary: "#D88967",
-  primaryStrong: "#BE6B4A",
   primarySoft: "#3C2A22",
   accentText: "#EAAC93",
   onPrimary: "#2C1D17",
   secondary: "#A3A774",
-  secondaryStrong: "#898E5E",
   secondarySoft: "#3A3B2B",
   secondaryText: "#CED1A5",
   onSecondary: "#25261B",
   tertiary: "#CAA05F",
-  tertiaryStrong: "#AD8549",
   tertiarySoft: "#443824",
   tertiaryText: "#E3C187",
-  onTertiary: "#2D2416",
 });
 
 // Ocean: petrol blue and a small coral counterweight.
 const oceanLight = accent({
   primary: "#315F78",
-  primaryStrong: "#244C63",
   primarySoft: "#DCE8EE",
   accentText: "#284F65",
   onPrimary: "#F7FAFB",
   secondary: "#5B7973",
-  secondaryStrong: "#4E6C66",
   secondarySoft: "#DFE9E6",
   secondaryText: "#44645D",
   onSecondary: "#F6FAF8",
   tertiary: "#A8604C",
-  tertiaryStrong: "#874937",
   tertiarySoft: "#F0E0DA",
   tertiaryText: "#7E4434",
-  onTertiary: "#FFF9F6",
 });
 
 const oceanDark = accent({
   primary: "#7FAAC2",
-  primaryStrong: "#628FA8",
   primarySoft: "#263842",
   accentText: "#AFCCE0",
   onPrimary: "#1B2A32",
   secondary: "#91B1A9",
-  secondaryStrong: "#75978F",
   secondarySoft: "#2D3D39",
   secondaryText: "#C2D7D1",
   onSecondary: "#202C29",
   tertiary: "#D08C79",
-  tertiaryStrong: "#B4715F",
   tertiarySoft: "#44312D",
   tertiaryText: "#EDB9AA",
-  onTertiary: "#2D201D",
 });
 
 // Sage: a grey green, with brass and a dusty rose. Its `accentText` is the accent's ink as the design base derives
 // one: `color-mix(in oklab, primary 78%, #000)` in light, `color-mix(in oklab, primary 70%, #fff)` in dark.
 const sageLight = accent({
   primary: "#4B6A45",
-  primaryStrong: "#2E4938",
   primarySoft: "#DFE7E1",
   accentText: "#334A2F",
   onPrimary: "#F4F7F1",
   secondary: "#987F4D",
-  secondaryStrong: "#6E5A35",
   secondarySoft: "#ECE5D5",
   secondaryText: "#66532F",
   onSecondary: "#1A1A12",
   tertiary: "#885966",
-  tertiaryStrong: "#704551",
   tertiarySoft: "#EADDE0",
   tertiaryText: "#69414C",
-  onTertiary: "#F9F3F4",
 });
 
 const sageDark = accent({
   primary: "#A9C29D",
-  primaryStrong: "#739078",
   primarySoft: "#2B3830",
   accentText: "#C2D4BA",
   onPrimary: "#141B12",
   secondary: "#B1AA76",
-  secondaryStrong: "#96905F",
   secondarySoft: "#403D2C",
   secondaryText: "#D9D4A6",
   onSecondary: "#29271B",
   tertiary: "#BE8E95",
-  tertiaryStrong: "#A4747C",
   tertiarySoft: "#443335",
   tertiaryText: "#DFC0C4",
-  onTertiary: "#2D2123",
 });
 
 /** The living ground's four fold colours, in the order its shader takes them. */
@@ -790,7 +762,7 @@ export const pillButton = { radius: 22, padX: 18, topLight: "inset 0 1px 0 rgba(
  * answer takes. The label leaves and the tick arrives across `travel`, the tick from `enterScale`; the tick
  * stays `doneHold`, long enough to be read as the answer, and the label is back in `labelBack`.
  */
-export const buttonWork = { minWidth: 132, spinner: 18, stroke: 2.5, turn: 800, travel: 14, enterScale: 0.5, doneHold: 1500, labelBack: 400 } as const;
+export const buttonWork = { minWidth: 132, spinner: 18, stroke: 2.5, turn: 800, travel: 14, enterScale: 0.5, doneHold: 1500, labelBack: 400, ring: 320 } as const;
 
 /**
  * The button held to delete (`motion.holdToDelete`): it fills from the left in the error colour at `fillAlpha`,
@@ -1008,6 +980,20 @@ export const markGlass = {
   room: 40,
 } as const;
 
+/**
+ * A mark beside words while the page is seen: a leaf sways `leaf` degrees each way in `ms`, each `lag` behind the one
+ * before it, and a mark that hangs rocks by `rock`. Slow and small, since it stands beside what is read. When it is
+ * touched, or a sync asked for beside it ends, it answers once: its leaves fold and open again, and a hanging one
+ * dips. It is still where motion is reduced and where *Canlı zemin* is off.
+ */
+export const markSway = {
+  ms: 2200,
+  lag: 330,
+  leaf: 5,
+  rock: 2.6,
+  answer: { ms: 1100, lag: 60, turn: 38, back: -7, fold: 0.86, swell: 1.05, wide: 1.05, low: 0.95 },
+} as const;
+
 /** The name under a cold start's mark: its cap height, how far under, and the share of the drawing done when it starts to write itself. */
 export const markName = { cap: 34, gap: 24, from: 0.4, edge: 0.5 } as const;
 
@@ -1028,7 +1014,8 @@ export const launchMelt = {
 } as const;
 
 /**
- * The light on glass follows the phone, across the card over `range` degrees of tilt either way. `light` is its
+ * The light on glass follows the phone, across the card over `range` degrees of tilt either way, and leans by up to
+ * `turn` as it goes, as a gleam does. `light` is its
  * strength, kept to where an error's words still read under it.
  */
-export const tilt = { range: 45, light: { light: 0.224, dark: 0.042 } } as const;
+export const tilt = { range: 45, turn: 16, light: { light: 0.224, dark: 0.042 } } as const;

@@ -8,6 +8,31 @@ Notlar kısa tutulur: ne değişti, tek cümle. Sebebi ve ölçümü commit'te.
 `scripts/release-notes.mjs` bir bölümü etiketinin GitHub sürüm notuna çevirir;
 bölümü olmayan sürüm yayımlanamaz.
 
+## 0.6.0
+
+### Minor Changes
+
+- Uygulamanın işareti canlı: yaprakları hafifçe sallanıyor, dokununca ve eşitleme bitince karşılık veriyor. "Canlı zemin" kapalıyken duruyor.
+- Dolabım'da ve ilaç sayfasında bir kutu önce kimin olduğunu ve nerede durduğunu söylüyor, solunda kişinin işareti var. Tarihi ve kalanı altında yazıyor.
+- Son kullanma tarihi ayın son günüyse kutudaki gibi ay ve yılla yazılıyor: "SKT 03/2027". Dışa aktarılan dosya tam günü koruyor.
+- Bildirimlerde ve geçmişte günler "Bugün", "Dün", "22 Aralık" diye yazıyor.
+- Durum'da açılmamış, açık ve biten kutular üç kutucukta sayılıyor.
+- Dolap boşken de Durum'da bildirimler ve kart düzeni, Dolabım'da İlaç Ekle yerinde duruyor.
+- Elden Çıkarılacaklar her kutunun kişisini, yerini, kalanını ve kaç gün önce geçtiğini söylüyor.
+- Alınacaklar'da "Alındı", Elden Çıkarılacaklar'da işlem düğmesi satırın sonunda yazıyla duruyor.
+- Geçmiş'te her satırın solunda kişinin işareti var, ne olduğu kendi satırında.
+- Durdurulan ve biten doz planları renkli birer etiketle gösteriliyor, favori ilaçta yıldız var.
+- Seçtiğin PDF'in adı görünüyor.
+- Kişinin adı, kişi sayfasının üstündeki kalemle değişiyor. Kendi adın yalnız Profil ve Varsayılanlar'da duruyor.
+- Ayarlar'daki "Bekleyen Kayıtlar" satırı kaç kayıt olduğunu söylüyor.
+- Kaydeden ve gönderen büyük düğmeler iş sürerken halkaya dönüşüyor, bitince yeniden açılıyor.
+
+### Patch Changes
+
+- Stok çubuğu yeşil, stok azalınca sarı.
+- Ekleme sayfalarının hepsi aynı bitiyor: boydan boya Kaydet, altında Vazgeç.
+- Açılıştaki çizim telefonda takılmadan akıyor.
+
 ## 0.5.0
 
 ### Minor Changes

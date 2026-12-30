@@ -18,6 +18,7 @@ import {
   HISTORY_KINDS,
   HISTORY_SPANS,
   formatDay,
+  formatExpiry,
   groupByDay,
   historyKind,
   inView,
@@ -25,6 +26,7 @@ import {
   lastOpenDay,
   localDay,
   matchesSearch,
+  medicineTitle,
   missingInfo,
   remainingByUnit,
   sameSubstanceHeld,
@@ -170,6 +172,39 @@ describe("a typed day", () => {
 
   it("is written back the Turkish way", () => {
     expect(formatDay("2027-03-31")).toBe("31.03.2027");
+  });
+
+  it("is said as a box prints its expiry: by the month where it is the month's last day, and never hiding any other day", () => {
+    expect(["2027-03-31", "2027-04-30", "2027-02-28", "2028-02-29", "2026-12-31"].map(formatExpiry)).toEqual(["03/2027", "04/2027", "02/2027", "02/2028", "12/2026"]);
+    expect(["2027-03-05", "2027-03-30", "2028-02-28", "2027-04-01"].map(formatExpiry)).toEqual(["05.03.2027", "30.03.2027", "28.02.2028", "01.04.2027"]);
+  });
+});
+
+describe("a medicine's title", () => {
+  const title = (name: string, strength: string | null) => medicineTitle({ name, strength });
+
+  it("carries the strength unless the name says it already, however it is written", () => {
+    expect(title("Parol", "500 mg")).toBe("Parol 500 mg");
+    expect(title("Parol 500 MG Tablet", "500 mg")).toBe("Parol 500 MG Tablet");
+    expect(title("Parol 500mg", "500 mg")).toBe("Parol 500mg");
+    expect(title("Levotiron 125 mcg", "25 mcg"), "a part of a number is not the number").toBe("Levotiron 125 mcg 25 mcg");
+    expect([title("Magnezyum", null), title("Magnezyum", "")]).toEqual(["Magnezyum", "Magnezyum"]);
+  });
+});
+
+describe("a day and a moment in words", () => {
+  const today = "2026-12-30";
+
+  it("are today and yesterday by name, any other day by its month, and by its year only in another year", () => {
+    expect(["2026-12-30", "2026-12-29", "2026-12-28", "2026-01-05", "2025-12-31", "2027-01-01"].map((day) => tr.common.day(day, today))).toEqual(["Bugün", "Dün", "28\u00a0Aralık", "5\u00a0Ocak", "31\u00a0Aralık\u00a02025", "1\u00a0Ocak\u00a02027"]);
+    expect(tr.common.day("2025-12-31", "2026-01-01"), "yesterday was another year").toBe("Dün");
+  });
+
+  it("say the hour as every other time in the app, and a stamp no device can read as it is", () => {
+    expect(tr.common.moment(new Date(2026, 11, 30, 9, 5).toISOString(), today)).toBe("Bugün 09:05");
+    expect(tr.common.moment(new Date(2025, 4, 2, 21, 40).toISOString(), today)).toBe("2\u00a0Mayıs\u00a02025 21:40");
+    expect([tr.common.moment("bozuk"), tr.common.day("bozuk"), tr.history.time("bozuk")]).toEqual(["bozuk", "bozuk", "bozuk"]);
+    expect(tr.doses.times(["08:00", "20:30"])).toBe("08:00, 20:30");
   });
 });
 

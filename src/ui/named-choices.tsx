@@ -1,24 +1,27 @@
 /**
- * Whose a box is, or where it is kept: the cabinet's names as pills, with
- * "Atanmamış" first, and a way to add a name without leaving the screen.
+ * Whose a box is, or where it is kept: as a box's row says it, and to choose
+ * from, the cabinet's names as pills, with "Atanmamış" first, and a way to
+ * add a name without leaving the screen.
  * Which cabinet a new box goes to comes before them, since the names are that cabinet's.
  */
 
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
 import { Image, Text, View } from "react-native";
+import Package from "lucide-react-native/icons/package";
 import PawPrint from "lucide-react-native/icons/paw-print";
 import Plus from "lucide-react-native/icons/plus";
 
-import type { BoxChange, Named, Person } from "../data/cabinet";
+import type { BoxChange, CabinetBox, Named, Person } from "../data/cabinet";
 import { useHouseholds } from "../data/hooks";
 import { giveHealthConsent, hasHealthConsent, readSettings } from "../data/settings";
 import { PERSON_COLORS, type PACKAGE_DISPOSITIONS } from "../parts/schema";
-import { formatAmount, formatDay } from "../domain/boxes";
+import { formatAmount, formatDay, formatExpiry, lastOpenDay, localDay } from "../domain/boxes";
 import { tr } from "../i18n/tr";
-import { AddPrompt, Body, Button, Card, ChoiceTile, SectionHeader } from "./components";
+import { AddPrompt, Body, Button, Card, ChoiceTile, ListRow, SectionHeader } from "./components";
 import { appConfirm, appError, appPrompt } from "../kit/ui/dialog";
 import { radioGroupKeys } from "../kit/ui/keys";
 import { Chips } from "../kit/ui/tiles";
+import { boxPill } from "./expiry-pill";
 import { circle, controlSize, personColors, personMark, spacing, type, useTheme, weight } from "./theme";
 
 /** The colour of a person given none: the one their id falls on, so it is the same on every device. */
@@ -43,6 +46,40 @@ export function PersonMark({ person, size = personMark.size }: { person: Pick<Pe
         </Text>
       )}
     </View>
+  );
+}
+
+/** What is left in a box, as its row says it. */
+export const amountLeft = (box: Pick<CabinetBox, "counted" | "remainingMilli" | "unit">) =>
+  box.counted ? tr.cabinet.remaining(formatAmount(box.remainingMilli), tr.units[box.unit]) : tr.cabinet.uncounted;
+
+/**
+ * A box under its medicine, in Dolabım and on the medicine's own page: whose and where it is, then its day and what is
+ * left. Of a box `alone`, the medicine's pill has said how near its day is. The names are the screen's, so no row asks for them.
+ */
+export function BoxRow({ box, people, places, alone, ...row }: { box: CabinetBox; people: readonly Person[]; places: readonly Named[]; alone: boolean } & Pick<ComponentProps<typeof ListRow>, "footer" | "onPress" | "onLongPress" | "selected">) {
+  const { palette } = useTheme();
+  const person = people.find((each) => each.id === box.personId);
+  const pill = boxPill(box, localDay());
+  const tone = pill && pill.tone !== "ok" ? pill.tone : null;
+  const openUntil = box.disposition ? null : lastOpenDay(box.openedOn, box.useWithinDays);
+  return (
+    <ListRow
+      {...row}
+      icon={person ? undefined : Package}
+      iconColor={tone ? palette[tone] : undefined}
+      leading={person ? <PersonMark person={person} /> : undefined}
+      title={tr.common.joined(person?.name, places.find((each) => each.id === box.locationId)?.name) || tr.cabinet.unassigned}
+      subtitle={tr.common.joined(
+        box.nickname ?? undefined,
+        box.disposition ? tr.cabinet.dispositions[box.disposition] : undefined,
+        tr.cabinet.expires(box.expiresOn),
+        openUntil ? tr.cabinet.openUntil(formatDay(openUntil)) : undefined,
+        amountLeft(box),
+      )}
+      pill={tone && !alone ? pill : null}
+      chevron
+    />
   );
 }
 
@@ -201,7 +238,7 @@ const CHANGED: Partial<Record<string, string>> = {
   locationId: tr.addBox.whereSection,
   disposition: tr.box.disposition,
 };
-const DAYS = new Set(["expiresOn", "openedOn", "acquiredOn"]);
+const DAYS = new Set(["openedOn", "acquiredOn"]);
 
 /** One line of an edit, in a box's history and a household's: the field, what it was and what it became, each as the page shows it. */
 function changeLine(field: string, [before, after]: [unknown, unknown], unit: string, people: readonly Named[], places: readonly Named[], writer: Writer): string | null {
@@ -211,6 +248,7 @@ function changeLine(field: string, [before, after]: [unknown, unknown], unit: st
   if (!label) return null;
   const shown = (value: unknown): string => {
     if (value == null) return field === "disposition" ? tr.box.atHome : tr.box.unknown;
+    if (field === "expiresOn") return formatExpiry(String(value));
     if (DAYS.has(field)) return formatDay(String(value));
     if (field === "personId" || field === "locationId") return (field === "personId" ? people : places).find((each) => each.id === value)?.name ?? tr.cabinet.unassigned;
     if (field === "disposition") return tr.cabinet.dispositions[value as (typeof PACKAGE_DISPOSITIONS)[number]];

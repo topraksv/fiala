@@ -27,7 +27,6 @@ import {
   HISTORY_KINDS,
   HISTORY_SPANS,
   SOON_DAYS,
-  daysUntil,
   expiryState,
   filterHistory,
   formatAmount,
@@ -55,7 +54,7 @@ import { pane } from "../kit/ui/glass";
 import { useReduceTransparency } from "../kit/ui/glass-state";
 import { Press } from "../kit/ui/press";
 import { shouldUseWideGutter } from "../kit/ui/responsive";
-import { changeLines, useWriter } from "../ui/named-choices";
+import { changeLines, PersonMark, useWriter } from "../ui/named-choices";
 import { alpha, chip, iconSize, iconStroke, offset, optionTile, spacing, type, useTheme } from "../ui/theme";
 import { showNotice } from "../kit/ui/undo";
 
@@ -131,10 +130,18 @@ export default function HistoryScreen() {
   );
 }
 
-/** Today and yesterday by name, any other day by its date. */
-function heading(day: string, today: string): string {
-  const ago = daysUntil(day, today);
-  return ago === 0 ? tr.history.today : ago === -1 ? tr.history.yesterday : formatDay(day);
+/** What happened to a box, on its line: the kind's mark in its colour, in the text's own height, and the words. */
+function KindLine({ kind, text }: { kind: HistoryKind; text: string }) {
+  const { palette } = useTheme();
+  const Icon = KIND_ICONS[kind];
+  return (
+    <View style={{ flexDirection: "row", gap: spacing.xs }}>
+      <View style={{ height: type.small.lineHeight, justifyContent: "center" }}>
+        <Icon accessible={false} size={iconSize.compact} color={palette[KIND_TONES[kind] ?? "textSecondary"]} strokeWidth={iconStroke.regular} />
+      </View>
+      <Text style={[type.small, { flex: 1, color: palette.textSecondary }]}>{text}</Text>
+    </View>
+  );
 }
 
 function HistoryTab({ entries, products }: { entries: readonly Activity[]; products: readonly CabinetProduct[] }) {
@@ -213,19 +220,16 @@ function HistoryTab({ entries, products }: { entries: readonly Activity[]; produ
       {shown.length === 0 ? <Body muted>{tr.history.noMatch}</Body> : null}
       {groupByDay(shown).map(({ day, entries: dayEntries }) => (
         <Fragment key={day}>
-          <SectionHeader>{heading(day, today)}</SectionHeader>
+          <SectionHeader>{tr.common.day(day, today)}</SectionHeader>
           <Card rows>
-            {dayEntries.map((each) => (
-              <ListRow
-                key={each.id}
-                icon={KIND_ICONS[historyKind(each)]}
-                iconColor={tone(historyKind(each))}
-                title={each.name}
-                subtitle={tr.common.joined(said(each), each.cabinetId === open?.id ? writer(each.by) : undefined, tr.history.time(each.at))}
-                chevron
-                onPress={() => router.push({ pathname: "/box/[id]", params: { id: each.boxId } })}
-              />
-            ))}
+            {dayEntries.map((each) => {
+              const kind = historyKind(each);
+              const person = everyone.find((one) => one.id === each.ownerId);
+              const text = tr.common.joined(said(each), each.cabinetId === open?.id ? writer(each.by) : undefined, tr.history.time(each.at));
+              // Whose box it is leads, and what happened keeps its mark on the line that says it; nobody's box leads with what happened.
+              const look = person ? { leading: <PersonMark person={person} />, footer: <KindLine kind={kind} text={text} />, says: tr.common.joined(person.name, text) } : { icon: KIND_ICONS[kind], iconColor: tone(kind), subtitle: text };
+              return <ListRow key={each.id} {...look} title={each.name} chevron onPress={() => router.push({ pathname: "/box/[id]", params: { id: each.boxId } })} />;
+            })}
           </Card>
         </Fragment>
       ))}
@@ -296,7 +300,7 @@ function ReportsTab({ entries, products }: { entries: readonly Activity[]; produ
           tr.common.joined(product.name, product.strength ?? undefined, product.form ?? undefined),
           product.activeSubstance ?? null,
           remainingOf(product),
-          plans.filter((plan) => plan.productId === product.id && runsOn(plan, today)).map((plan) => tr.common.joined(doseAmount(plan), timesOf(plan.times).join(", "), daysOf(plan.weekdays))),
+          plans.filter((plan) => plan.productId === product.id && runsOn(plan, today)).map((plan) => tr.common.joined(doseAmount(plan), tr.doses.times(timesOf(plan.times)), daysOf(plan.weekdays))),
         ),
       ),
     );

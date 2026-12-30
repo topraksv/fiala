@@ -69,7 +69,7 @@ async function addBoxAndOpenIt(page: Page): Promise<string[]> {
   await page.getByRole("button", { name: /^Parasetamol, 1 kutu/ }).click();
   await expect(page).toHaveURL(/\/fiala\/product\/[^/]+$/);
   const product = new URL(page.url()).pathname;
-  await page.getByRole("button", { name: /^SKT 01\.01\.2030/ }).last().click();
+  await page.getByRole("button", { name: /^Atanmamış, SKT 01\.01\.2030/ }).last().click();
   await expect(page).toHaveURL(/\/fiala\/box\/[^/]+$/);
   return [product, new URL(page.url()).pathname];
 }

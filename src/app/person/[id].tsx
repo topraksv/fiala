@@ -8,6 +8,7 @@
 import { View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import HeartPulse from "lucide-react-native/icons/heart-pulse";
+import Pencil from "lucide-react-native/icons/pencil";
 import Pill from "lucide-react-native/icons/pill";
 import Trash from "lucide-react-native/icons/trash";
 
@@ -98,11 +99,18 @@ export default function PersonScreen() {
     <Screen
       back="/names/people"
       title={person.name}
-      actions={editable ? <IconButton icon={Trash} label={tr.common.joined(tr.names.removeConfirm, person.name)} tone="danger" onPress={() => void remove()} /> : null}
+      actions={
+        editable ? (
+          <>
+            <IconButton icon={Pencil} label={tr.common.joined(tr.names.rename, person.name)} onPress={() => void rename()} />
+            <IconButton icon={Trash} label={tr.common.joined(tr.names.removeConfirm, person.name)} tone="danger" onPress={() => void remove()} />
+          </>
+        ) : null
+      }
     >
       <ViewOnly cabinetId={person.cabinetId} />
       <Card rows>
-        <ListRow leading={<Carried id={person.id} lands><PersonMark person={person} size={personMark.large} /></Carried>} title={person.name} subtitle={tr.common.joined(tr.person.kinds[person.kind], tr.person.boxes(boxes))} />
+        <ListRow leading={<Carried id={person.id} lands><PersonMark person={person} size={personMark.large} /></Carried>} title={tr.person.kinds[person.kind]} subtitle={tr.person.boxes(boxes)} />
       </Card>
 
       <Card rows>
@@ -111,7 +119,6 @@ export default function PersonScreen() {
       </Card>
 
       <Card rows>
-        <ListRow title={tr.person.name} subtitle={person.name} chevron={editable} onPress={editable ? () => void rename() : undefined} />
         <ListRow
           title={tr.box.warn}
           subtitle={person.warnDays == null ? tr.box.warnDefault(tr.box.warnBefore(SOON_DAYS)) : tr.box.warnBefore(person.warnDays)}

@@ -14,7 +14,6 @@ import Pause from "lucide-react-native/icons/pause";
 import Pill from "lucide-react-native/icons/pill";
 import Play from "lucide-react-native/icons/play";
 import Plus from "lucide-react-native/icons/plus";
-import Save from "lucide-react-native/icons/save";
 import Trash from "lucide-react-native/icons/trash";
 import X from "lucide-react-native/icons/x";
 
@@ -30,8 +29,9 @@ import { readDoseRinging, ringsHere, saveDoseRinging } from "../services/reminde
 import { AddPrompt, Button, Card, FieldCard, IconButton, ListRow, Missing, Notice, QuietButton, Screen, SectionHeader, TextField, ToggleRow } from "../ui/components";
 import { appError } from "../kit/ui/dialog";
 import { confirmDiscard, useDirtyExitGuard } from "../kit/ui/dirty-exit";
-import { daysOf, doseAmount, WeekChips } from "../ui/doses";
-import { askHealthConsent, NamedChoices, ViewOnly } from "../ui/named-choices";
+import { FormActions } from "../kit/ui/form-actions";
+import { daysOf, doseAmount, planPill, WeekChips } from "../ui/doses";
+import { amountLeft, askHealthConsent, NamedChoices, ViewOnly } from "../ui/named-choices";
 import { navigateBack } from "../kit/ui/navigation";
 import { field, spacing } from "../ui/theme";
 import { showNotice, showUndo } from "../kit/ui/undo";
@@ -96,12 +96,11 @@ const NO_ERRORS: ReturnType<typeof readFields>["errors"] = { amount: null, days:
 function PlanFacts({ plan }: { plan: CabinetDosePlan }) {
   return (
     <Card rows>
-      <ListRow title={tr.doses.amountLabel(null)} subtitle={doseAmount(plan)} />
-      <ListRow title={tr.doses.timesSection} subtitle={timesOf(plan.times).join(", ")} />
+      <ListRow title={tr.doses.amountLabel(null)} subtitle={doseAmount(plan)} pill={planPill(plan)} />
+      <ListRow title={tr.doses.timesSection} subtitle={tr.doses.times(timesOf(plan.times))} />
       <ListRow title={tr.doses.daysSection} subtitle={daysOf(plan.weekdays)} />
       <ListRow title={tr.doses.startsOn} subtitle={tr.common.joined(formatDay(plan.startsOn), plan.endsOn ? formatDay(plan.endsOn) : undefined)} />
       {plan.instructions ? <ListRow title={tr.doses.instructions} subtitle={plan.instructions} /> : null}
-      {plan.paused ? <ListRow title={tr.doses.paused} /> : null}
     </Card>
   );
 }
@@ -146,8 +145,8 @@ function BoxPick({ home, packageId, onPick }: { home: readonly CabinetBox[]; pac
         {home.map((each) => (
           <ListRow
             key={each.id}
-            title={each.nickname ?? (each.expiresOn ? tr.cabinet.expires(formatDay(each.expiresOn)) : tr.cabinet.noExpiry)}
-            subtitle={each.counted ? tr.cabinet.remaining(formatAmount(each.remainingMilli), tr.units[each.unit]) : tr.cabinet.uncounted}
+            title={each.nickname ?? tr.cabinet.expires(each.expiresOn)}
+            subtitle={amountLeft(each)}
             selected={each.id === packageId}
             onPress={() => onPick(each.id)}
           />
@@ -376,11 +375,10 @@ function PlanForm({ title, plan, products, productId: given, packageId: givenBox
       ) : null}
 
       {failure ? <Notice tone="error" text={failure} /> : null}
-      <View style={{ gap: spacing.sm }}>
-        <QuietButton label={tr.legal.open} onPress={() => router.push("/privacy")} />
-        <Button label={tr.doses.save} icon={Save} loading={busy} disabled={busy} onPress={() => void save()} />
+      <QuietButton gap={spacing.sm} label={tr.legal.open} onPress={() => router.push("/privacy")} />
+      <FormActions loading={busy} onSave={() => void save()} back="/doses">
         {plan ? <PausePlan plan={plan} /> : null}
-      </View>
+      </FormActions>
     </Screen>
   );
 }

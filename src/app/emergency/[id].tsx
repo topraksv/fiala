@@ -39,7 +39,7 @@ export default function EmergencyCardScreen() {
   const today = localDay();
   const medicines = plans
     .filter((plan) => plan.personId === person.id && runsOn(plan, today))
-    .map((plan) => tr.emergency.dose(tr.common.joined(plan.name, plan.strength ?? undefined), doseAmount(plan), timesOf(plan.times).join(", ")));
+    .map((plan) => tr.emergency.dose(tr.common.joined(plan.name, plan.strength ?? undefined), doseAmount(plan), tr.doses.times(timesOf(plan.times))));
   const sections: [string, string][] = [
     [tr.person.allergies, person.allergies ?? tr.person.none],
     [tr.person.conditions, person.conditions ?? tr.person.none],

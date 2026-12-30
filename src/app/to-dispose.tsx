@@ -11,13 +11,15 @@ import PackageCheck from "lucide-react-native/icons/package-check";
 import PackageX from "lucide-react-native/icons/package-x";
 
 import { editBoxes, type CabinetBox, type CabinetProduct } from "../data/cabinet";
-import { useHouseholds, useShownCabinet } from "../data/hooks";
-import { SOON_DAYS, expiryState, formatDay, isEmpty, localDay } from "../domain/boxes";
+import { useHouseholds, useLocations, usePeople, useShownCabinet } from "../data/hooks";
+import { SOON_DAYS, expiryState, isEmpty, localDay } from "../domain/boxes";
 import { undoRows } from "../kit/db/mutations";
 import { tr } from "../i18n/tr";
 import { Body, Button, Card, EmptyState, FinishCard, Intro, ListRow, ReadFailed, Screen, SectionHeader } from "../ui/components";
 import { appError } from "../kit/ui/dialog";
+import { boxPill } from "../ui/expiry-pill";
 import { openLink } from "../ui/guide";
+import { amountLeft, PersonMark } from "../ui/named-choices";
 import { spacing, type, useTheme, weight } from "../ui/theme";
 import { showUndo } from "../kit/ui/undo";
 
@@ -51,6 +53,8 @@ function HowToDispose() {
 export default function ToDispose() {
   const { palette } = useTheme();
   const cabinet = useShownCabinet();
+  const people = usePeople().data;
+  const places = useLocations().data;
   const today = localDay();
   // As Durum counts them: an empty box asks for nothing.
   const expired: Held[] = cabinet.data.flatMap((product) =>
@@ -87,16 +91,27 @@ export default function ToDispose() {
         <>
           <Intro>{tr.toDispose.hint}</Intro>
           <View style={{ gap: spacing.md, marginBottom: spacing.md }}>
-            {expired.map((held) => (
-              <FinishCard
-                key={held.box.id}
-                icon={PackageX}
-                iconColor={palette.error}
-                title={nameOf(held)}
-                subtitle={tr.cabinet.expires(formatDay(held.box.expiresOn!))}
-                finish={theirs.includes(held) ? { icon: PackageCheck, label: tr.toDispose.done(nameOf(held)), text: tr.toDispose.doneShort, run: () => void dispose([held]) } : undefined}
-              />
-            ))}
+            {expired.map((held) => {
+              const { box } = held;
+              const person = people.find((each) => each.id === box.personId);
+              return (
+                <FinishCard
+                  key={box.id}
+                  icon={person ? undefined : PackageX}
+                  iconColor={palette.error}
+                  leading={person ? <PersonMark person={person} /> : undefined}
+                  title={nameOf(held)}
+                  subtitle={tr.common.joined(
+                    person?.name,
+                    places.find((each) => each.id === box.locationId)?.name,
+                    tr.cabinet.expires(box.expiresOn),
+                    amountLeft(box),
+                  )}
+                  pill={boxPill(box, today)}
+                  finish={theirs.includes(held) ? { icon: PackageCheck, label: tr.toDispose.done(nameOf(held)), text: tr.toDispose.doneShort, run: () => void dispose([held]) } : undefined}
+                />
+              );
+            })}
           </View>
           {theirs.length > 1 ? (
             <View style={{ marginBottom: spacing.md }}>

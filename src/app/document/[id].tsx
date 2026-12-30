@@ -38,7 +38,7 @@ import { archiveDocument, documentTitle, KINDS, LeafletSections, Tiles } from ".
 import { askHealthConsent, NamedChoices, record, ViewOnly } from "../../ui/named-choices";
 import { navigateBack } from "../../kit/ui/navigation";
 import { RefusedFile } from "../../kit/ui/photo-field";
-import { PhotoViewer } from "../../kit/ui/photo-viewer";
+import { PictureViewer, whenViewable } from "../../kit/ui/picture-viewer";
 import { Press } from "../../kit/ui/press";
 import { Chips } from "../../kit/ui/tiles";
 import { photoPreview, radius, spacing, type, useTheme } from "../../ui/theme";
@@ -207,7 +207,7 @@ function FileCard({ document, title }: { document: CabinetDocument; title: strin
       const data = await read();
       if (data) {
         setImage({ id: fileId, data });
-        setEnlarged(true);
+        whenViewable(() => setEnlarged(true));
       }
       return;
     }
@@ -233,7 +233,7 @@ function FileCard({ document, title }: { document: CabinetDocument; title: strin
       <Card>
         <View style={{ gap: spacing.sm }}>
           {shown ? (
-            <Press accessibilityRole="button" accessibilityLabel={tr.common.withDetail(tr.documents.open, title)} onPress={() => setEnlarged(true)}>
+            <Press accessibilityRole="button" accessibilityLabel={tr.common.withDetail(tr.documents.open, title)} onPress={() => whenViewable(() => setEnlarged(true))}>
               <Image
                 source={{ uri: `data:image/jpeg;base64,${shown}` }}
                 accessible={false}
@@ -257,7 +257,7 @@ function FileCard({ document, title }: { document: CabinetDocument; title: strin
           </View>
         </View>
       </Card>
-      <Leave>{enlarged && shown ? <PhotoViewer uri={`data:image/jpeg;base64,${shown}`} label={title} onClose={() => setEnlarged(false)} /> : null}</Leave>
+      <Leave>{enlarged && shown ? <PictureViewer uri={`data:image/jpeg;base64,${shown}`} label={title} onClose={() => setEnlarged(false)} /> : null}</Leave>
       {leaflet?.id === fileId ? <LeafletSections leaflet={leaflet.read} /> : null}
     </>
   );
@@ -274,7 +274,6 @@ function Links({ document, editable }: { document: CabinetDocument; editable: bo
   const boxes = cabinet.flatMap((product) => product.boxes.map((box) => ({ box, product })));
   const linkedBoxes = boxes.filter(({ box }) => document.packageIds.includes(box.id));
   const linkedProducts = cabinet.filter((product) => document.productIds.includes(product.id));
-  const boxLabel = (expiresOn: string | null) => (expiresOn ? tr.cabinet.expires(formatDay(expiresOn)) : tr.cabinet.noExpiry);
   const offers = cabinet
     .filter((product) => shows(product.cabinetId) && matchesSearch([product.name, product.brand, product.activeSubstance, product.strength], query))
     .slice(0, LINK_OFFERS);
@@ -302,7 +301,7 @@ function Links({ document, editable }: { document: CabinetDocument; editable: bo
               key={box.id}
               icon={Package}
               title={box.nickname ?? product.name}
-              subtitle={boxLabel(box.expiresOn)}
+              subtitle={tr.cabinet.expires(box.expiresOn)}
               onPress={() => router.push({ pathname: "/box/[id]", params: { id: box.id } })}
               right={editable ? <IconButton icon={Unlink} label={tr.documents.unlink(box.nickname ?? product.name)} onPress={() => void link({ packageId: box.id }, false)} /> : undefined}
             />
@@ -331,7 +330,7 @@ function Links({ document, editable }: { document: CabinetDocument; editable: bo
                     key={box.id}
                     icon={Package}
                     title={box.nickname ?? product.name}
-                    subtitle={boxLabel(box.expiresOn)}
+                    subtitle={tr.cabinet.expires(box.expiresOn)}
                     selected={document.packageIds.includes(box.id)}
                     onPress={() => void link({ packageId: box.id }, !document.packageIds.includes(box.id))}
                   />

@@ -19,7 +19,7 @@ import Plus from "lucide-react-native/icons/plus";
 import Star from "lucide-react-native/icons/star";
 
 import { useCabinet } from "../../data/hooks";
-import { catalogueFields, foldName, formatDay, printedGtin } from "../../domain/boxes";
+import { catalogueFields, foldName, formatDay, medicineTitle, printedGtin } from "../../domain/boxes";
 import { tr } from "../../i18n/tr";
 import { catalogueEntry, catalogueRelated, recentMedicines, starredMedicines, type CatalogueEntry } from "../../services/guide";
 import { EntryRow } from "../../ui/catalogue";
@@ -64,7 +64,7 @@ export default function MedicineScreen() {
   return (
     <Screen
       back="/guide"
-      title={name}
+      title={medicineTitle({ name, strength })}
       actions={
         <IconButton
           icon={Star}

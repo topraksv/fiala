@@ -86,10 +86,13 @@ export const daysOf = (weekdays: number) => (weekdays === EVERY_DAY ? tr.doses.e
 /** How much a dose is, in its box's unit while it names a live one. */
 export const doseAmount = (plan: Pick<CabinetDosePlan, "amountMilli" | "unit">) => tr.doses.amount(formatAmount(plan.amountMilli), plan.unit ? tr.units[plan.unit] : null);
 
+/** A plan that asks for no dose any more, and why: run out, or stopped by hand, which is amber since it can go on. */
+export const planPill = (plan: Pick<CabinetDosePlan, "endsOn" | "paused">): { tone: "muted" | "warning"; label: string } | null =>
+  plan.endsOn && plan.endsOn < localDay() ? { tone: "muted", label: tr.doses.ended } : plan.paused ? { tone: "warning", label: tr.doses.paused } : null;
+
 export function PlanRows({ plans, onAdd }: { plans: readonly CabinetDosePlan[]; /** Ends the card with a button for one more. */ onAdd?: () => void }) {
   const router = useRouter();
   const people = usePeople().data;
-  const today = localDay();
   return (
     <Card rows>
       {plans.map((plan) => (
@@ -99,12 +102,12 @@ export function PlanRows({ plans, onAdd }: { plans: readonly CabinetDosePlan[]; 
           title={tr.common.joined(plan.name, plan.strength ?? undefined)}
           subtitle={tr.common.joined(
             doseAmount(plan),
-            timesOf(plan.times).join(", "),
+            tr.doses.times(timesOf(plan.times)),
             daysOf(plan.weekdays),
             people.find((person) => person.id === plan.personId)?.name,
-            plan.endsOn && plan.endsOn < today ? tr.doses.ended : plan.endsOn ? formatDay(plan.endsOn) : undefined,
-            plan.paused ? tr.doses.paused : undefined,
+            plan.endsOn ? formatDay(plan.endsOn) : undefined,
           )}
+          pill={planPill(plan)}
           chevron
           onPress={() => router.push({ pathname: "/dose-plan", params: { id: plan.id } })}
         />

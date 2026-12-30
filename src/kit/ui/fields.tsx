@@ -612,7 +612,7 @@ export function SearchField(props: TextInputProps & { examples?: readonly string
 export function QuickAddRow({ children, ...field }: ComponentProps<typeof TextField> & { children: ReactNode }) {
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
-      <TextField blurOnSubmit={false} returnKeyType="done" style={{ flex: 1 }} {...field} />
+      <TextField blurOnSubmit={false} returnKeyType="done" style={{ flex: 1, minWidth: 0 }} {...field} />
       {children}
     </View>
   );

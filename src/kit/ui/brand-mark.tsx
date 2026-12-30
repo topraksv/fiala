@@ -31,7 +31,7 @@ export function brandOf({ launch, aspect, load }: { launch: number; aspect: { la
     const drawn = useArt();
     const width = Math.round(height * aspect[height >= markGlass.from ? "large" : "small"]);
     return (
-      <View {...MARK_HIDDEN} style={{ width, height }}>
+      <View {...MARK_HIDDEN} pointerEvents={props.duration === undefined ? "box-none" : "none"} style={{ width, height }}>
         {drawn ? <drawn.BrandDrawing {...props} art={drawn.art} width={width} /> : null}
       </View>
     );

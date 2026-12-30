@@ -22,8 +22,8 @@ import UserCheck from "lucide-react-native/icons/user-check";
 import Pill from "lucide-react-native/icons/pill";
 import UserPlus from "lucide-react-native/icons/user-plus";
 
-import { formatDay, localDay } from "../domain/boxes";
-import { routeOf, type Reminder, type ReminderKind } from "../domain/reminders";
+import { localDay } from "../domain/boxes";
+import { REMINDER_GROUPS, routeOf, type Reminder, type ReminderKind } from "../domain/reminders";
 import { tr } from "../i18n/tr";
 import { Card, EmptyState, Intro, ListRow, ReadFailed, Screen, SectionHeader } from "../ui/components";
 import { Attention } from "../ui/attention";
@@ -49,6 +49,10 @@ const ICONS: Record<ReminderKind, LucideIcon> = {
 
 const WARNED: ReadonlySet<ReminderKind> = new Set(["expired", "openEnded", "empty"]);
 
+/** What someone did has its minute; a warning is of a day, and the hour it was said at is only the person's chosen one. */
+const TIMED: ReadonlySet<ReminderKind> = new Set(REMINDER_GROUPS.household);
+const when = ({ kind, at }: Reminder) => (TIMED.has(kind) ? tr.common.moment(at.toISOString()) : tr.common.day(localDay(at)));
+
 export default function Notices() {
   const router = useRouter();
   const { palette } = useTheme();
@@ -67,7 +71,7 @@ export default function Notices() {
               icon={ICONS[notice.kind]}
               iconColor={WARNED.has(notice.kind) ? palette.error : undefined}
               title={tr.reminders.kinds[notice.kind]}
-              subtitle={`${tr.reminders.body(notice.kind, notice.name, notice.by, notice.count)} ${formatDay(localDay(notice.at))}`}
+              subtitle={`${tr.reminders.body(notice.kind, notice.name, notice.by, notice.count)} ${when(notice)}`}
               chevron
               onPress={() => router.push(routeOf(notice.target))}
             />

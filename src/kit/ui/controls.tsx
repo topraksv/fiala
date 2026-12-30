@@ -4,8 +4,8 @@
  */
 
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
-import { Animated, Easing, Platform, type PressableStateCallbackType, StyleSheet, Text, View, type ViewStyle } from "react-native";
-import { useReducedMotion, useSpringTo } from "./motion";
+import { Animated, Easing, type LayoutChangeEvent, Platform, type PressableStateCallbackType, StyleSheet, Text, View, type ViewStyle } from "react-native";
+import { curve, useReducedMotion, useSpringTo } from "./motion";
 import { alpha, appearanceTile, borderWidth, buttonWork, checkMark, chip, circle, controlSize, disabledPrimary, field as fieldSize, iconSize, iconStroke, maxFontScale, motion, offset, optionTile, type Palette, pillButton, progressBar, radius, shine, spacing, themeShadow, toggleSize, type, useTheme, weight } from "../../ui/theme";
 import Check from "lucide-react-native/icons/check";
 import { tr } from "../../i18n/tr";
@@ -427,13 +427,47 @@ function useButtonPhase(loading: boolean, done: boolean): "rest" | "work" | "don
   return done && !read ? "done" : loading ? "work" : "rest";
 }
 
+/**
+ * The main button's fill while it works: its two ends come together round the ring and part again once the tick is
+ * read. Two circles and a bar that thins between them, since a width that shrinks lays the page out every frame.
+ * `drawn` is `null` once it is a whole button again, which then wears its own fill.
+ */
+function useWorkRing(main: boolean, phase: "rest" | "work" | "done", fill: string): { drawn: ReactNode; onLayout: (event: LayoutChangeEvent) => void } {
+  const reducedMotion = useReducedMotion();
+  const works = main && !reducedMotion && phase !== "rest";
+  const [pull] = useState(() => new Animated.Value(0));
+  const [box, setBox] = useState({ width: 0, height: 0 });
+  const [drawn, setDrawn] = useState(false);
+  if (works && !drawn) setDrawn(true);
+  useEffect(() => {
+    if (!drawn) return;
+    const moving = Animated.timing(pull, { toValue: works ? 1 : 0, duration: buttonWork.ring, easing: curve(motion.webEase), useNativeDriver: ON_UI });
+    moving.start(({ finished }) => finished && !works && setDrawn(false));
+    return () => moving.stop();
+  }, [works, drawn, pull]);
+  return { drawn: drawn && box.width > box.height ? <WorkRing size={box} pull={pull} fill={fill} /> : null, onLayout: ({ nativeEvent: { layout } }) => setBox({ width: layout.width, height: layout.height }) };
+}
+
+function WorkRing({ size: { width, height }, pull, fill }: { size: { width: number; height: number }; pull: Animated.Value; fill: string }) {
+  const travel = (width - height) / 2;
+  const end = { position: "absolute", top: 0, width: height, height, borderRadius: circle(height), backgroundColor: fill } as const;
+  const to = (x: number) => ({ transform: [{ translateX: pull.interpolate({ inputRange: [0, 1], outputRange: [0, x] }) }] });
+  return (
+    <View aria-hidden style={[StyleSheet.absoluteFill, { pointerEvents: "none" }]}>
+      <Animated.View style={{ position: "absolute", top: 0, bottom: 0, left: circle(height), right: circle(height), backgroundColor: fill, transform: [{ scaleX: pull.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }] }} />
+      <Animated.View style={[end, { left: 0 }, to(travel)]} />
+      <Animated.View style={[end, { right: 0 }, to(-travel)]} />
+    </View>
+  );
+}
+
 const FACE = { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center" } as const;
 
 /**
  * `primary` for the one action a surface is for, `secondary`
  * for an action beside something else (a row's "Şimdi Güncelle"), `ghost` for
- * the way out. `loading` holds the button while its work runs, and `done` then answers with a tick. The label keeps
- * its room meanwhile, so the button's width and the page around it stay still.
+ * the way out. `loading` holds the button while its work runs, and `done` then answers with a tick; a main button
+ * draws together into a ring meanwhile. The label keeps its room, so the page around it stays still.
  */
 export function Button({
   label,
@@ -470,6 +504,7 @@ export function Button({
   const small = size === "sm";
   const held = disabled || phase !== "rest";
   const look = buttonLook(palette, variant, disabled && phase === "rest");
+  const ring = useWorkRing(variant === "primary" && !small, phase, palette.primary);
   const text = [small ? type.buttonCompact : type.button, { color: look.foreground, textAlign: "center", flexShrink: 1 }] as const;
   const face = { flexDirection: "row", gap: spacing.sm, alignItems: "center", justifyContent: "center" } as const;
   const content = (
@@ -491,9 +526,10 @@ export function Button({
       onPress={onPress}
       wave={variant === "primary"}
       light={variant !== "primary"}
+      onLayout={works ? ring.onLayout : undefined}
       style={(state) => ({
         ...interactionSurface(palette, state, { base: look.background, enabled: !held }),
-        boxShadow: look.boxShadow,
+        ...(ring.drawn ? { backgroundColor: "transparent" } : { boxShadow: look.boxShadow }),
         borderRadius: pillButton.radius,
         borderCurve: "continuous",
         paddingVertical: small ? spacing.sm : spacing.md,
@@ -506,6 +542,7 @@ export function Button({
     >
       {works ? (
         <>
+          {ring.drawn}
           <Roll shown={phase === "rest"} stays ms={buttonWork.labelBack} style={{ ...face, flexShrink: 1 }}>
             {content}
           </Roll>

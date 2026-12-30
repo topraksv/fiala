@@ -1,8 +1,8 @@
 {
-  "src": 1289547,
-  "srcLines": 31748,
-  "tests": 723659,
-  "testsLines": 15647,
+  "src": 1310508,
+  "srcLines": 32130,
+  "tests": 726161,
+  "testsLines": 15685,
   "raised": [
     {
       "on": "2026-11-30",
@@ -657,6 +657,30 @@
       "tests": 723659,
       "testsLines": 15647,
       "reason": "The sign-in's test holds a tie and a date that is no date"
+    },
+    {
+      "on": "2026-12-30",
+      "src": 1308427,
+      "srcLines": 32096,
+      "tests": 725544,
+      "testsLines": 15677,
+      "reason": "A box says whose and where it is, expiry by its month, count tiles, state pills, one end for forms, marks that wait and answer"
+    },
+    {
+      "on": "2026-12-30",
+      "src": 1309689,
+      "srcLines": 32121,
+      "tests": 725538,
+      "testsLines": 15677,
+      "reason": "A box says whose and where it is, expiry by its month, count tiles, state pills, one end for forms, marks that wait and answer"
+    },
+    {
+      "on": "2026-12-30",
+      "src": 1310508,
+      "srcLines": 32130,
+      "tests": 726161,
+      "testsLines": 15685,
+      "reason": "A box says whose and where it is, expiry by its month, count tiles, state pills, one end for forms, marks that wait and answer"
     }
   ]
 }

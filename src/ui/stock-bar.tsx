@@ -4,9 +4,9 @@ import { View } from "react-native";
 
 import type { CabinetBox } from "../data/cabinet";
 import { useMoves } from "../data/hooks";
-import { localDay } from "../domain/boxes";
+import { isLow } from "../domain/boxes";
 import { ProgressBar } from "./components";
-import { boxPill, stockShare } from "./expiry-pill";
+import { stockShare } from "./expiry-pill";
 import { spacing, useTheme } from "./theme";
 
 /**
@@ -19,10 +19,10 @@ export function StockBar({ box, tall = false }: { box: CabinetBox; tall?: boolea
   const moves = useMoves(box.id);
   const share = box.counted && (moves.status === "ready" || moves.status === "stale") ? stockShare(box.remainingMilli, moves.data) : null;
   if (share == null) return null;
-  const tone = boxPill(box, localDay())?.tone;
   return (
     <View style={{ marginTop: tall ? 0 : spacing.sm }}>
-      <ProgressBar value={share} tall={tall} color={tone === "error" ? palette.error : tone === "warning" ? palette.warning : palette.primary} />
+      {/* How much is left and nothing else: a near day is the pill's. Green, since Amber's own accent reads as a warning. */}
+      <ProgressBar value={share} tall={tall} color={isLow(box) ? palette.warning : palette.success} />
     </View>
   );
 }

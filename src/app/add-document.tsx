@@ -13,7 +13,6 @@ import * as DocumentPicker from "expo-document-picker";
 import Camera from "lucide-react-native/icons/camera";
 import FileText from "lucide-react-native/icons/file-text";
 import ImagePlus from "lucide-react-native/icons/image-plus";
-import Save from "lucide-react-native/icons/save";
 import X from "lucide-react-native/icons/x";
 import type { LucideIcon } from "lucide-react-native";
 
@@ -26,11 +25,12 @@ import { tr } from "../i18n/tr";
 import { UserFacingError } from "../kit/domain/user-error";
 import { readPickedBytes } from "../kit/services/picked-file";
 import { base64Of } from "../kit/sync/photos";
-import { Body, Button, Card, FieldCard, IconButton, ListRow, Notice, QuietButton, Screen, SectionHeader, TextField } from "../ui/components";
+import { Body, Card, FieldCard, IconButton, ListRow, Notice, QuietButton, Screen, SectionHeader, TextField } from "../ui/components";
 import { KINDS } from "../ui/documents";
 import { DateField } from "../kit/ui/date-field";
 import { appConfirm, appError } from "../kit/ui/dialog";
 import { useDirtyExitGuard } from "../kit/ui/dirty-exit";
+import { FormActions } from "../kit/ui/form-actions";
 import { askHealthConsent, CabinetChoice, NamedChoices, useCabinetChoice } from "../ui/named-choices";
 import { navigateBack } from "../kit/ui/navigation";
 import { Source } from "../kit/ui/photo-field";
@@ -48,7 +48,9 @@ const MAX: Readonly<Record<keyof Fields, number>> = { title: 120, reference: 40,
 
 const orNull = (text: string) => text.trim() || null;
 
-type Take = () => Promise<NewDocumentFile | "cancelled" | "denied">;
+/** What was chosen, and what the person knows a PDF by: its own name, which the document does not keep. */
+type Chosen = NewDocumentFile & { name?: string };
+type Take = () => Promise<Chosen | "cancelled" | "denied">;
 
 async function photoFile(from: "camera" | "library"): Promise<NewDocumentFile | "cancelled" | "denied"> {
   const takePhoto = (await import("../kit/ui/photo-take")).default;
@@ -57,14 +59,14 @@ async function photoFile(from: "camera" | "library"): Promise<NewDocumentFile | 
   return { base64: taken.data.slice(taken.data.indexOf(",") + 1), type: "jpeg" };
 }
 
-async function pdfFile(): Promise<NewDocumentFile | "cancelled"> {
+async function pdfFile(): Promise<Chosen | "cancelled"> {
   const picked = await DocumentPicker.getDocumentAsync({ type: ["application/pdf"], copyToCacheDirectory: true });
   const asset = picked.canceled ? null : picked.assets[0];
   if (!asset) return "cancelled";
   const base64 = base64Of(await readPickedBytes(asset, DOCUMENT_BYTES, tr.documents.tooLarge));
   // What the picker calls a PDF is kept only when its bytes say so.
   if (fileTypeOf(base64) !== "pdf") throw new UserFacingError(tr.documents.unreadable);
-  return { base64, type: "pdf" };
+  return { base64, type: "pdf", name: asset.name };
 }
 
 export default function AddDocumentScreen() {
@@ -75,7 +77,7 @@ export default function AddDocumentScreen() {
   const cabinetId = target.cabinetId;
   const settings = useSettings();
   const people = usePeople().data.filter((each) => each.cabinetId === cabinetId);
-  const [file, setFile] = useState<NewDocumentFile | null>(null);
+  const [file, setFile] = useState<Chosen | null>(null);
   const [kind, setKind] = useState<DocumentKind>("prescription");
   const [fields, setFields] = useState(EMPTY);
   const [issuedOn, setIssuedOn] = useState<string | null>(null);
@@ -152,7 +154,7 @@ export default function AddDocumentScreen() {
       <SectionHeader flush>{tr.documents.fileSection}</SectionHeader>
       {file?.type === "pdf" ? (
         <Card rows>
-          <ListRow icon={FileText} title={tr.documents.pdfOf(tr.documents.size(byteSizeOf(file.base64)))} right={<IconButton icon={X} label={tr.documents.removeFile} onPress={() => setFile(null)} />} />
+          <ListRow icon={FileText} title={file.name ?? tr.documents.pdf} subtitle={tr.documents.pdfOf(tr.documents.size(byteSizeOf(file.base64)))} right={<IconButton icon={X} label={tr.documents.removeFile} onPress={() => setFile(null)} />} />
         </Card>
       ) : (
         <Card>
@@ -204,10 +206,8 @@ export default function AddDocumentScreen() {
       />
 
       {failure ? <Notice tone="error" text={failure} /> : null}
-      <View style={{ gap: spacing.sm }}>
-        <QuietButton label={tr.legal.open} onPress={() => router.push("/privacy")} />
-        <Button label={tr.documents.save} icon={Save} loading={busy} disabled={busy} onPress={() => void save()} />
-      </View>
+      <QuietButton gap={spacing.sm} label={tr.legal.open} onPress={() => router.push("/privacy")} />
+      <FormActions loading={busy} onSave={() => void save()} back="/documents" />
     </Screen>
   );
 }

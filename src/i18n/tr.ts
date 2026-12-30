@@ -1,15 +1,38 @@
 /** Every string a user reads. Turkish in the interface, English in code. */
 
-import { formatAmount } from "../domain/boxes";
+import { formatAmount, formatExpiry } from "../domain/boxes";
 import type { ReminderKind } from "../domain/reminders";
-import { dateTimeLabel, shared } from "../kit/i18n/shared";
+import { daysBetweenISO, todayISO } from "../kit/domain/dates";
+import { shared } from "../kit/i18n/shared";
+import { screens } from "../kit/i18n/shared-screens";
 
-/** "14:05" on the device's clock, for a row under its day's heading. */
-const TIME = new Intl.DateTimeFormat("tr-TR", { timeStyle: "short" });
 
+// A stamp this device cannot read shows as it is rather than throwing in render, in each of these.
+const unread = (at: Date) => Number.isNaN(at.getTime());
+
+/** A box a person named "Seyahat kutusu" is not the box of a box. */
+const boxless = (name: string) => name.replace(/ kutusu$/iu, "");
+
+/** "14:05", a stamp's hour on the device's clock, for a row under its day's heading. */
 function timeLabel(iso: string): string {
-  const value = new Date(iso);
-  return Number.isNaN(value.getTime()) ? iso : TIME.format(value);
+  const at = new Date(iso);
+  return unread(at) ? iso : at.toTimeString().slice(0, 5);
+}
+
+/** A day as a person says it: "Bugün", "Dün", "22 Aralık", and its year only when it is another one. */
+function dayLabel(day: string, today = todayISO()): string {
+  const ago = daysBetweenISO(day, today);
+  if (Number.isNaN(ago)) return day;
+  if (ago === 0) return "Bugün";
+  if (ago === 1) return "Dün";
+  const dated = shared.calendar.day(day).replace(/ /g, "\u00a0");
+  return day.slice(0, 4) === today.slice(0, 4) ? dated.slice(0, -" 2026".length) : dated;
+}
+
+/** "Dün 21.40". */
+function momentLabel(iso: string, today?: string): string {
+  const at = new Date(iso);
+  return unread(at) ? iso : `${dayLabel(todayISO(at), today)} ${timeLabel(iso)}`;
 }
 
 export const tr = {
@@ -46,6 +69,8 @@ export const tr = {
   calendar: { ...shared.calendar },
   common: {
     ...shared.common,
+    day: dayLabel,
+    moment: momentLabel,
     /** The parts that are there, on one line. */
     joined: (...parts: (string | undefined)[]) => parts.filter(Boolean).join(tr.common.separator),
     /** A box by the name it was given, else its medicine's and strength. */
@@ -96,7 +121,7 @@ export const tr = {
   /** Who the account is, and what a new box starts with (F1.28). */
   profile: {
     title: "Profil ve Varsayılanlar",
-    row: "Kim olduğun, yeni kutunun sahibi ve yeri",
+    row: "Adın, kim olduğun, yeni kutunun sahibi ve yeri",
     hint: "Dolaptaki kişilerden hangisinin sen olduğunu ve yeni bir kutunun kimin, nerede olacağını seç. Hesabınla her cihazına gelir; eklerken yine değiştirebilirsin.",
     me: "Sen kimsin?",
     owner: "Yeni kutu kimin?",
@@ -115,9 +140,12 @@ export const tr = {
     count: (products: number) => (products === 0 ? "Liste boş" : `${products}\u00a0ilaç`),
     emptyTitle: "Alınacak bir şey yok",
     emptyHint: "Bir ilacı kendi sayfasından listeye ekle; azalan ve biten ilaçlar da burada önerilir.",
-    bought: (name: string) => `${name}: Alındı`,
+    boughtShort: "Alındı",
+    bought: (name: string) => `${name}: ${tr.toBuy.boughtShort}`,
     boughtNotice: (name: string) => `${name} listeden çıktı`,
-    add: (name: string) => `${name}: Alınacaklara Ekle`,
+    addShort: "Ekle",
+    // The button's word stands whole in what is heard, for a voice that says what it sees.
+    add: (name: string) => `${name}: Alınacaklara ${tr.toBuy.addShort}`,
     share: "Listeyi Paylaş",
     copied: "Liste panoya kopyalandı",
   },
@@ -150,9 +178,9 @@ export const tr = {
     add: "İlaç Ekle",
     addFirst: "İlk İlacını Ekle",
     boxes: (count: number) => `${count}\u00a0kutu`,
-    expires: (day: string) => `SKT ${day}`,
+    expires: (day: string | null | undefined) => (day ? `SKT\u00a0${formatExpiry(day)}` : tr.cabinet.noExpiry),
     noExpiry: "SKT girilmedi",
-    remaining: (amount: string, unit: string) => `Kalan ${amount}\u00a0${unit}`,
+    remaining: (amount: string, unit: string) => `Kalan\u00a0${amount}\u00a0${unit}`,
     uncounted: "Miktar girilmedi",
     unassigned: "Atanmamış",
     search: "Dolabında ara",
@@ -160,7 +188,6 @@ export const tr = {
     sortBy: "Sıralama",
     sorts: { expiry: "SKT", name: "Ad", added: "Eklenme", amount: "Az kalan", owner: "Sahip" },
     noMatch: (query: string) => `"${query}" dolabında yok. Ad, etken madde, marka ya da barkodla aramayı dene.`,
-    expiryStates: { expired: "süresi geçti", soon: "yaklaşıyor" } as Partial<Record<string, string>>,
     everyone: { people: "Herkes", locations: "Her yer", tags: "Tüm etiketler" },
     editNames: { people: "Kişileri Düzenle", locations: "Yerleri Düzenle", tags: "Etiketleri Düzenle" },
     starred: "Favoriler",
@@ -295,12 +322,14 @@ export const tr = {
     reasons: { initial: "İlk miktar", use: "Kullanıldı", add: "Eklendi", correction: "Sayıldı" },
     move: (reason: "initial" | "use" | "add" | "correction", milli: number, unit: string) =>
       `${tr.box.reasons[reason]} ${milli > 0 ? "+" : "−"}${formatAmount(Math.abs(milli))} ${unit}`,
-    when: (iso: string) => dateTimeLabel(iso),
+    when: (iso: string) => momentLabel(iso),
     unknown: "Girilmedi",
+    /** Beside a field with nothing in it, what may be written there. */
+    unknownLike: (sample: string) => tr.common.joined(tr.box.unknown, tr.placeholders.example(sample)),
     productRow: "İlacın kendi sayfası",
     changeTitle: (field: string) => `${field} değişsin`,
     delete: "Kutuyu Sil",
-    deleted: (name: string) => `${name} kutusu silindi`,
+    deleted: (name: string) => `${boxless(name)} kutusu silindi`,
     deletedDetail: "Geçmişi de dolabından kalkar.",
     seenBySection: "Kimler görür?",
     movedPrivate: "Kutu özel yapıldı",
@@ -346,7 +375,6 @@ export const tr = {
   },
   person: {
     notFound: "Bu kişi artık dolapta değil.",
-    name: "Adı",
     colorSection: "Renk",
     colorHint: "Kutuları dolapta bu renkle ayırt edersin. Fotoğraf eklersen renk yerine o görünür.",
     colorAuto: "Otomatik",
@@ -387,8 +415,6 @@ export const tr = {
     filters: { product: "İlaç", person: "Kişi", place: "Yer" },
     everything: "Tümü",
     filterChosen: (filter: string, chosen: string) => `${filter}: ${chosen}`,
-    today: "Bugün",
-    yesterday: "Dün",
     time: timeLabel,
     noMatch: "Bu seçime uyan bir kayıt yok.",
     emptyTitle: "Henüz geçmiş yok",
@@ -408,7 +434,7 @@ export const tr = {
     text: (day: string, medicines: readonly string[]) => [`Fiala — ilaç listem (${day})`, ...medicines, "Fiala ile hazırlandı; kişinin kendi girdiği bilgidir."].join("\n\n"),
   },
   photos: {
-    ...shared.photos,
+    ...screens.photos,
     denied: "Kamera izni verilmedi. Telefonun ayarlarından Fiala'ya kamera izni verebilirsin.",
     refused: "Bu dosya buluta yüklenemedi: depolama alanın dolu olabilir. Yalnız bu cihazda duruyor; başka cihazların ve hane üyelerin göremez.",
   },
@@ -448,7 +474,6 @@ export const tr = {
     whoseSection: "Kimin belgesi",
     targetSection: "Belge nereye gitsin?",
     seenBySection: "Kimler görür?",
-    save: "Kaydet",
     saved: "Belge kaydedildi.",
     failed: "Belge kaydedilemedi. Yeniden dene.",
     shareTitle: "Belge haneyle paylaşılacak",
@@ -509,6 +534,7 @@ export const tr = {
     weekdays: ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"],
     weekdayNames: ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"],
     everyDay: "Her gün",
+    times: (times: readonly string[]) => times.join(", "),
     states: { taken: "Alındı", skipped: "Atlandı", snoozed: "Ertelendi", missed: "Kaçırıldı", due: "Zamanı geldi", upcoming: "Sırada", unanswered: "Cevaplanmadı" },
     answers: { taken: "Aldım", skipped: "Atladım", snoozed: "Ertele", missed: "Kaçırdım" },
     moreAnswers: "Diğer cevaplar",
@@ -544,7 +570,6 @@ export const tr = {
     instructions: "Kullanım talimatı",
     instructionsExamples: ["Tok karnına", "Bol suyla", "Yatmadan önce"],
     whoseSection: "Kimin İçin",
-    save: "Planı Kaydet",
     saved: "Doz planı kaydedildi",
     failed: "Plan kaydedilemedi. Tekrar dene.",
     pause: "Planı Durdur",
@@ -623,7 +648,6 @@ export const tr = {
     addLocation: "Yer Ekle",
     addLocationMessage: "Kutunun evde nerede durduğu: bir dolap, bir raf, bir çanta.",
     add: "Ekle",
-    save: "Kaydet",
     saveAndNext: "Kaydet ve Yenisini Ekle",
     saved: (name: string) => `${name} dolabına eklendi.`,
     failed: "Kaydedilemedi. Yeniden dene.",
@@ -815,7 +839,7 @@ export const tr = {
       household: "Hanedeki değişiklikler",
     },
     hour: "Bildirim saati",
-    at: (hour: number) => `${String(hour).padStart(2, "0")}.00`,
+    at: (hour: number) => `${String(hour).padStart(2, "0")}:00`,
     kinds: {
       dose: "İlaç saati",
       doseRenew: "Doz hatırlatmaları duracak",
@@ -833,7 +857,8 @@ export const tr = {
       boxLeft: "Kutu dolaptan çıktı",
     },
     /** With no name, the same words for every box: the notification opens the cabinet. */
-    body: (kind: ReminderKind, name: string | null, by = "Bir üye", count = 1) => {
+    body: (kind: ReminderKind, called: string | null, by = "Bir üye", count = 1) => {
+      const name = called && boxless(called);
       const box = name ? `${name} kutusu` : "Bir kutu";
       const boxOf = name ? `${name} kutusunun` : "Bir kutunun";
       const said: Record<ReminderKind, string> = {
@@ -928,7 +953,7 @@ export const tr = {
     signUpNotice: "Hesap oluşturduğunda e-postan ve verilerin cihazından çıkıp bulut sunucusunda tutulmaya başlar. Nereye ve neden olduğu Aydınlatma Metni'nde yazıyor.",
   },
   feedback: {
-    ...shared.feedback,
+    ...screens.feedback,
     categoryHint: {
       visual: "Bozuk görünüm, kayan hizalama, üst üste binen ya da kesilen yazı.",
       functional: "Basınca tepki vermeyen bir kontrol, açılmayan bir ekran.",
@@ -991,11 +1016,11 @@ export const tr = {
   },
   /** The waiting page, one per account operation, each named. */
   operation: {
-    ...shared.operation,
+    ...screens.operation,
     delete: { title: "Hesap siliniyor", body: "Hesabın ve verilerin kalıcı olarak kaldırılıyor." },
   },
   account: {
-    ...shared.account,
+    ...screens.account,
     signOutDescription: "Bu cihazdaki oturum kapanır; hesabın ve buluttaki verilerin korunur.",
     freezeSignatureDescription: "Hesabın geçici olarak askıya alınır; verilerin korunur ve tekrar girişte yeniden açılır.",
     deleteBody: "Hesabın ve bütün verilerin hem bu cihazdan hem sunucudan kalıcı olarak silinir. Kurduğun haneler içindekilerle üyeleri için de silinir; üyesi olduğun hanelerde yalnız üyeliğin gider. Bu geri alınamaz.",
@@ -1003,7 +1028,7 @@ export const tr = {
     freezeBody: "Verilerin silinmez. Bu cihazdan çıkış yapılır; diğer cihazlarında hesap, şifrenle yeniden açılana kadar kilitli kalır. Yeniden giriş yapınca hesabın açılır.",
   },
   dataReset: {
-    ...shared.dataReset,
+    ...screens.dataReset,
     scope: { cabinet: "Dolap" },
     scopeHint: { cabinet: "İlaçlar, kutular, kullanımlar, kişiler ve yerler" },
   },

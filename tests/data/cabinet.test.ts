@@ -425,6 +425,14 @@ describe("a household's activity", () => {
     ]);
     expect(activity.every((each) => each.boxId === box && each.unit === "tablet")).toBe(true);
     expect((await readMoves(box)).map((move) => move.createdBy)).toEqual(["ayse", null]);
+    // A box handed on: what happened before says whose it was then.
+    const [ali, can] = [await addNamed("people", "ev", "Ali"), await addNamed("people", "ev", "Can")];
+    harness.db!.exec("UPDATE package_moves SET created_at = '2026-01-01T00:00:00.000Z'; UPDATE package_changes SET created_at = '2026-01-02T00:00:00.000Z'");
+    for (const [at, personId] of [["03", ali], ["04", can]] as const) {
+      await editBoxes([box], { personId });
+      harness.db!.exec(`UPDATE package_changes SET created_at = '2026-01-${at}T00:00:00.000Z' WHERE created_at > '2026-01-04T12'`);
+    }
+    expect((await readActivity(["ev"])).map((each) => [each.ownerId, each.personId])).toEqual([[can, can], [ali, can], ["", can], ["", can], ["", can]]);
     expect(await readActivity(["ev"], 1), "only as many as asked").toHaveLength(1);
   });
 

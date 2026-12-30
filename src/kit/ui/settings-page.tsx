@@ -23,7 +23,7 @@ import { Card, ListRow, Screen, SectionHeader } from "../../ui/components";
 import { appError, appPrompt, Leave } from "./dialog";
 import { Appearance, SyncCard } from "./settings-blocks";
 import { Body } from "./states";
-import { TourModal } from "./tour";
+import { Tour, whenTourReady } from "./tour";
 
 export interface PersonName {
   /** What the person goes by, `null` until they said. */
@@ -33,7 +33,7 @@ export interface PersonName {
 }
 
 export function SettingsPage({ person, picture, own, device, waiting, accountRows, signOut, localAccount, footer }: {
-  person: PersonName;
+  person: Omit<PersonName, "onRename"> & Partial<PersonName>;
   /** In the mark's place beside the greeting: the person's own photo. */
   picture?: ReactNode;
   /** The app's own sections, each with its heading. */
@@ -41,7 +41,7 @@ export function SettingsPage({ person, picture, own, device, waiting, accountRow
   /** Rows for what this device does (reminders, keep awake, the lock), drawn in one card; leave it out where none applies. */
   device?: ReactNode;
   /** `SyncCard`'s. */
-  waiting?: boolean;
+  waiting?: number;
   /** Under the name and "Hesap Güvenliği". */
   accountRows?: ReactNode;
   /** `running` stands under the row while it works. */
@@ -63,7 +63,7 @@ export function SettingsPage({ person, picture, own, device, waiting, accountRow
           <SectionHeader>{tr.account.section}</SectionHeader>
           {isSupabaseConfigured ? <SyncCard waiting={waiting} /> : null}
           <Card rows>
-            <NameRow {...person} />
+            {person.onRename ? <NameRow name={person.name} onRename={person.onRename} /> : null}
             {isSupabaseConfigured ? <ListRow icon={KeyRound} title={tr.account.security} subtitle={tr.account.securityDesc} chevron onPress={() => router.push("/account-security")} /> : null}
             {accountRows}
           </Card>
@@ -78,12 +78,12 @@ export function SettingsPage({ person, picture, own, device, waiting, accountRow
       ) : null}
       <SectionHeader>{tr.settings.helpSection}</SectionHeader>
       <Card rows testID="settings-feedback">
-        <ListRow icon={BookOpen} title={tr.tour.replay} subtitle={tr.tour.replayDesc} chevron onPress={() => setTouring(true)} />
+        <ListRow icon={BookOpen} title={tr.tour.replay} subtitle={tr.tour.replayDesc} chevron onPress={() => whenTourReady(() => setTouring(true))} />
         <ListRow icon={ShieldCheck} title={tr.legal.title} subtitle={tr.legal.subtitle} chevron onPress={() => router.push("/privacy")} />
         <ListRow icon={MessageSquare} title={tr.feedback.title} subtitle={tr.feedback.settingsDesc} chevron onPress={() => router.push("/feedback")} />
       </Card>
       <Body muted style={{ ...type.small, textAlign: "center", marginTop: spacing.md }}>{footer}</Body>
-      <Leave>{touring ? <TourModal onClose={() => setTouring(false)} /> : null}</Leave>
+      <Leave>{touring ? <Tour onClose={() => setTouring(false)} /> : null}</Leave>
     </Screen>
   );
 }

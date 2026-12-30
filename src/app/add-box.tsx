@@ -12,7 +12,6 @@
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import Save from "lucide-react-native/icons/save";
 import FileUp from "lucide-react-native/icons/file-up";
 import Pill from "lucide-react-native/icons/pill";
 import ScanLine from "lucide-react-native/icons/scan-line";
@@ -31,6 +30,7 @@ import { askHealthConsent, CabinetChoice, NamedChoices, useCabinetChoice } from 
 import { DateField } from "../kit/ui/date-field";
 import { appConfirm } from "../kit/ui/dialog";
 import { useDirtyExitGuard } from "../kit/ui/dirty-exit";
+import { FormActions } from "../kit/ui/form-actions";
 import { navigateBack } from "../kit/ui/navigation";
 import { Chips } from "../kit/ui/tiles";
 import { spacing, type } from "../ui/theme";
@@ -367,11 +367,10 @@ export default function AddBoxScreen() {
 
       {alreadyThere ? <Notice tone="warning" text={tr.addBox.duplicate} /> : null}
       {failure ? <Notice tone="error" text={failure} /> : null}
-      <View style={{ gap: spacing.sm }}>
-        <QuietButton label={tr.legal.open} onPress={() => router.push("/privacy")} />
-        <Button label={tr.addBox.save} icon={Save} loading={busy} disabled={busy} onPress={() => void save(false)} />
+      <QuietButton gap={spacing.sm} label={tr.legal.open} onPress={() => router.push("/privacy")} />
+      <FormActions loading={busy} onSave={() => void save(false)} back="/cabinet">
         <Button label={tr.addBox.saveAndNext} variant="secondary" disabled={busy} onPress={() => void save(true)} />
-      </View>
+      </FormActions>
     </Screen>
   );
 }

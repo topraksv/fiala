@@ -167,6 +167,13 @@ export function formatDay(day: string): string {
   return `${date}.${month}.${year}`;
 }
 
+/** An expiry as the box prints it: `03/2027` for a month's last day. Any other day stays whole, since that box ends before its month does. */
+export function formatExpiry(day: string): string {
+  const [year, month] = day.split("-");
+  const printed = `${month}/${year}`;
+  return parseDay(printed) === day ? printed : formatDay(day);
+}
+
 /** Today on the device's own calendar: an expiry is a local day. */
 export const localDay = todayISO;
 
@@ -259,6 +266,13 @@ export function foldName(name: string): string {
     .replace(/\p{M}/gu, "")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+/** A medicine by its name and strength, "Parol 500 mg", unless its name says the strength already. */
+export function medicineTitle({ name, strength }: { name: string; strength?: string | null }): string {
+  // "500mg" is "500 mg". Whole words: in part, a name's 125 mg would hide a strength of 25 mg.
+  const words = (text: string) => ` ${foldName(text).replace(/(\d) (?=\p{L})/gu, "$1")} `;
+  return strength && !words(name).includes(words(strength)) ? `${name} ${strength}` : name;
 }
 
 /**

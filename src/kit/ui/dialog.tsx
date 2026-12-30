@@ -32,7 +32,7 @@ import { useSafeAreaFrame, useSafeAreaInsets } from "react-native-safe-area-cont
 import { create } from "zustand";
 import { tr } from "../../i18n/tr";
 import { Held, useModalAccessibility } from "./accessibility";
-import { Button } from "./controls";
+import { Button, InBar } from "./controls";
 import { TextField } from "./fields";
 import { pane } from "./glass";
 import { useReduceTransparency } from "./glass-state";
@@ -631,68 +631,71 @@ export function DialogShell({
     >
       <Held value={STAYS}>
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: palette.scrim, opacity: shade, pointerEvents: "none" }]} />
-        <Pressable accessible={false} tabIndex={-1} style={{ flex: 1, pointerEvents: staying ? "auto" : "none" }} onPress={dismiss}>
-          <Animated.View style={{ flex: 1, transform: [{ translateY: grip.y }, { translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [motion.travel[asSheet ? "sheet" : "rise"], 0] }) }] }}>
-            <KeyboardSafeScrollView
-              // The panel carries the dialog's name on a phone, or a screen reader
-              // announces an anonymous dialog as it takes focus.
-              accessibilityViewIsModal
-              aria-label={title}
-              {...frameOf(asSheet, insets.top)}
-              onScroll={(event) => scrolled.setValue(event.nativeEvent.contentOffset.y)}
-              scrollEventThrottle={16}
-              bottomOffset={Math.min(dialog.keyboardGap, Math.round(height * dialog.keyboardGapShare))}
-              extraKeyboardSpace={spacing.lg}
-              keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
-              keyboardShouldPersistTaps="handled"
-              automaticallyAdjustContentInsets={false}
-              showsVerticalScrollIndicator={false}
-              bounces={false}
-            >
-              {asSheet ? (
-                // One pane under two parts: the body draws it, reaching up behind
-                // the header, which does not scroll.
-                [
-                  <View key="header" style={{ zIndex: 1, userSelect: "none" } as ViewStyle} {...panHandlers}>
-                    <Pane
-                      rise={rise}
-                      onHeight={setHeaderHeight}
-                      style={{ paddingTop: SHEET_TOP, paddingHorizontal: SHEET_SIDE }}
-                      // Once the body runs under it the header has a ground of its own, and a solid one on a phone, which
-                      // does not blur what passes behind a pane.
-                      glass={
-                        <Animated.View
-                          style={[
-                            StyleSheet.absoluteFill,
-                            pane(scheme, "thick", flat || !WEB),
-                            { borderCurve: "continuous", borderTopLeftRadius: sheet.radius, borderTopRightRadius: sheet.radius, opacity: scrolled.interpolate({ inputRange: [0, spacing.md], outputRange: [0, 1], extrapolate: "clamp" }) },
-                          ]}
-                        />
-                      }
-                    >
-                      <Grab onPress={dismiss} />
-                      {heading}
-                    </Pane>
-                  </View>,
-                  <PanelMotion key="body">
-                    <Pane rise={rise} onHeight={setBodyHeight} style={{ paddingHorizontal: SHEET_SIDE, paddingBottom: Math.max(SHEET_BOTTOM, insets.bottom) }} glass={glass({ top: -headerHeight, borderRadius: sheet.radius })}>
-                      {body}
-                    </Pane>
-                  </PanelMotion>,
-                ]
-              ) : (
-                <View style={{ alignSelf: "center", width: "100%", maxWidth: box.width }}>
-                  <PanelMotion>
-                    <Pane rise={rise} style={box.padding} glass={glass({ borderRadius: box.radius })}>
-                      {heading}
-                      {body}
-                    </Pane>
-                  </PanelMotion>
-                </View>
-              )}
-            </KeyboardSafeScrollView>
-          </Animated.View>
-        </Pressable>
+        {/* Opened from a page's header, its buttons are still a panel's. */}
+        <InBar value={false}>
+          <Pressable accessible={false} tabIndex={-1} style={{ flex: 1, pointerEvents: staying ? "auto" : "none" }} onPress={dismiss}>
+            <Animated.View style={{ flex: 1, transform: [{ translateY: grip.y }, { translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [motion.travel[asSheet ? "sheet" : "rise"], 0] }) }] }}>
+              <KeyboardSafeScrollView
+                // The panel carries the dialog's name on a phone, or a screen reader
+                // announces an anonymous dialog as it takes focus.
+                accessibilityViewIsModal
+                aria-label={title}
+                {...frameOf(asSheet, insets.top)}
+                onScroll={(event) => scrolled.setValue(event.nativeEvent.contentOffset.y)}
+                scrollEventThrottle={16}
+                bottomOffset={Math.min(dialog.keyboardGap, Math.round(height * dialog.keyboardGapShare))}
+                extraKeyboardSpace={spacing.lg}
+                keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
+                keyboardShouldPersistTaps="handled"
+                automaticallyAdjustContentInsets={false}
+                showsVerticalScrollIndicator={false}
+                bounces={false}
+              >
+                {asSheet ? (
+                  // One pane under two parts: the body draws it, reaching up behind
+                  // the header, which does not scroll.
+                  [
+                    <View key="header" style={{ zIndex: 1, userSelect: "none" } as ViewStyle} {...panHandlers}>
+                      <Pane
+                        rise={rise}
+                        onHeight={setHeaderHeight}
+                        style={{ paddingTop: SHEET_TOP, paddingHorizontal: SHEET_SIDE }}
+                        // Once the body runs under it the header has a ground of its own, and a solid one on a phone, which
+                        // does not blur what passes behind a pane.
+                        glass={
+                          <Animated.View
+                            style={[
+                              StyleSheet.absoluteFill,
+                              pane(scheme, "thick", flat || !WEB),
+                              { borderCurve: "continuous", borderTopLeftRadius: sheet.radius, borderTopRightRadius: sheet.radius, opacity: scrolled.interpolate({ inputRange: [0, spacing.md], outputRange: [0, 1], extrapolate: "clamp" }) },
+                            ]}
+                          />
+                        }
+                      >
+                        <Grab onPress={dismiss} />
+                        {heading}
+                      </Pane>
+                    </View>,
+                    <PanelMotion key="body">
+                      <Pane rise={rise} onHeight={setBodyHeight} style={{ paddingHorizontal: SHEET_SIDE, paddingBottom: Math.max(SHEET_BOTTOM, insets.bottom) }} glass={glass({ top: -headerHeight, borderRadius: sheet.radius })}>
+                        {body}
+                      </Pane>
+                    </PanelMotion>,
+                  ]
+                ) : (
+                  <View style={{ alignSelf: "center", width: "100%", maxWidth: box.width }}>
+                    <PanelMotion>
+                      <Pane rise={rise} style={box.padding} glass={glass({ borderRadius: box.radius })}>
+                        {heading}
+                        {body}
+                      </Pane>
+                    </PanelMotion>
+                  </View>
+                )}
+              </KeyboardSafeScrollView>
+            </Animated.View>
+          </Pressable>
+        </InBar>
         {modal.slot}
       </Held>
     </AppModal>

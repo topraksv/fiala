@@ -152,7 +152,7 @@ function DoseCard({ dose, plan, said, answerable, onAnswer }: { dose: DayDose; p
   return (
     <Card>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm }}>
-        <Text style={[type.button, { color: palette.textSecondary }]}>{dose.dueTime}</Text>
+        <Text style={[type.button, { color: palette.textSecondary }]}>{tr.doses.times([dose.dueTime])}</Text>
         <StatusPill tone={TONE[dose.state]} label={tr.doses.states[dose.state]} />
       </View>
       <Text style={[type.body, { color: palette.textStrong, fontWeight: weight.semibold }]}>{plan?.name ?? said?.name ?? ""}</Text>

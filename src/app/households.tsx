@@ -19,7 +19,7 @@ import { Button, Card, IconButton, Intro, ListRow, Screen } from "../ui/componen
 import { appError } from "../kit/ui/dialog";
 import { MorphPrompt } from "../kit/ui/morph";
 import { PersonMark } from "../ui/named-choices";
-import { spacing } from "../ui/theme";
+import { controlSize, spacing } from "../ui/theme";
 
 export default function HouseholdsScreen() {
   const router = useRouter();
@@ -51,15 +51,20 @@ export default function HouseholdsScreen() {
       {households.data.length > 0 ? (
         <Card rows>
           {households.data.map((household) => (
-            <ListRow
-              key={household.id}
-              leading={<PersonMark person={{ ...household, color: null }} />}
-              title={household.name}
-              subtitle={tr.households.people(household.members)}
-              selected={household.id === open?.id}
-              onPress={() => void choose(household.id)}
-              right={<IconButton icon={Users} label={tr.sharing.open(household.name)} onPress={() => router.push({ pathname: "/household/[id]", params: { id: household.id } })} />}
-            />
+            <View key={household.id}>
+              <ListRow
+                leading={<PersonMark person={{ ...household, color: null }} />}
+                title={household.name}
+                subtitle={tr.households.people(household.members)}
+                selected={household.id === open?.id}
+                onPress={() => void choose(household.id)}
+                value={<View style={{ width: controlSize.minimumTarget }} />}
+              />
+              {/* Laid over the room the row keeps before its tick, not beside the row: beside it the chosen one's tint would end there. */}
+              <View style={{ position: "absolute", top: 0, bottom: 0, right: controlSize.check + spacing.md, justifyContent: "center" }}>
+                <IconButton icon={Users} label={tr.sharing.open(household.name)} onPress={() => router.push({ pathname: "/household/[id]", params: { id: household.id } })} />
+              </View>
+            </View>
           ))}
         </Card>
       ) : null}

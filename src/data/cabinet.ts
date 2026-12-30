@@ -461,6 +461,8 @@ export interface Activity {
   /** What the box is of, and whose and where it is now, not when this was written. */
   productId: string;
   personId: string | null;
+  /** Whose the box was when it happened; `personId` is whose it is now. */
+  ownerId: string | null;
   locationId: string | null;
   cabinetId: string;
   /** A move's; null for an edit. */
@@ -502,7 +504,9 @@ export async function readActivity(cabinetIds: readonly string[], limit = 30): P
   const sqlite = await getSqliteAsync();
   const on = "JOIN packages b ON b.id = h.package_id AND b.deleted_at IS NULL JOIN products p ON p.id = b.product_id";
   const what =
-    "h.id AS id, h.created_at AS at, h.created_by AS by, h.package_id AS boxId, COALESCE(b.nickname, p.name) AS name, b.unit, b.product_id AS productId, b.person_id AS personId, b.location_id AS locationId, h.cabinet_id AS cabinetId";
+    "h.id AS id, h.created_at AS at, h.created_by AS by, h.package_id AS boxId, COALESCE(b.nickname, p.name) AS name, b.unit, b.product_id AS productId, b.person_id AS personId, b.location_id AS locationId, h.cabinet_id AS cabinetId, " +
+    // Whose it was then: what the next change of person after it says it changed from, or no one ('').
+    "IFNULL((SELECT IFNULL(json_extract(c.changes, '$.personId[0]'), '') FROM package_changes c WHERE c.package_id = h.package_id AND c.deleted_at IS NULL AND c.created_at > h.created_at AND json_type(c.changes, '$.personId') IS NOT NULL ORDER BY c.created_at LIMIT 1), b.person_id) AS ownerId";
   const within = `h.cabinet_id IN (${cabinetIds.map(() => "?").join(", ")}) AND h.deleted_at IS NULL`;
   const rows = await sqlite.getAllAsync<Omit<Activity, "changes"> & { changes: string | null }>(
     `SELECT ${what}, h.reason, h.quantity_milli AS quantityMilli, NULL AS changes FROM package_moves h ${on} WHERE ${within}

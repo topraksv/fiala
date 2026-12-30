@@ -106,12 +106,12 @@ const BODY = {
 
 // What a palette changes: its accent, the ink and the soft fill drawn from it.
 const ACCENT: Record<string, Partial<Palette>> = {
-  "clay light": { primary: "#A55335", primaryStrong: "#88432D", primarySoft: "#EED8CC", accentText: "#753726", onPrimary: "#FBF4EF" },
-  "clay dark": { primary: "#D88967", primaryStrong: "#BE6B4A", primarySoft: "#3C2A22", accentText: "#EAAC93", onPrimary: "#2C1D17" },
-  "ocean light": { primary: "#315F78", primaryStrong: "#244C63", primarySoft: "#DCE8EE", accentText: "#284F65", onPrimary: "#F7FAFB" },
-  "ocean dark": { primary: "#7FAAC2", primaryStrong: "#628FA8", primarySoft: "#263842", accentText: "#AFCCE0", onPrimary: "#1B2A32" },
-  "sage light": { primary: "#4B6A45", primaryStrong: "#2E4938", primarySoft: "#DFE7E1", accentText: "#334A2F", onPrimary: "#F4F7F1" },
-  "sage dark": { primary: "#A9C29D", primaryStrong: "#739078", primarySoft: "#2B3830", accentText: "#C2D4BA", onPrimary: "#141B12" },
+  "clay light": { primary: "#A55335", primarySoft: "#EED8CC", accentText: "#753726", onPrimary: "#FBF4EF" },
+  "clay dark": { primary: "#D88967", primarySoft: "#3C2A22", accentText: "#EAAC93", onPrimary: "#2C1D17" },
+  "ocean light": { primary: "#315F78", primarySoft: "#DCE8EE", accentText: "#284F65", onPrimary: "#F7FAFB" },
+  "ocean dark": { primary: "#7FAAC2", primarySoft: "#263842", accentText: "#AFCCE0", onPrimary: "#1B2A32" },
+  "sage light": { primary: "#4B6A45", primarySoft: "#DFE7E1", accentText: "#334A2F", onPrimary: "#F4F7F1" },
+  "sage dark": { primary: "#A9C29D", primarySoft: "#2B3830", accentText: "#C2D4BA", onPrimary: "#141B12" },
 };
 
 describe("the palette set", () => {

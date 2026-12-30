@@ -8,20 +8,21 @@ import FileUp from "lucide-react-native/icons/file-up";
 import LayoutList from "lucide-react-native/icons/layout-list";
 import FolderInput from "lucide-react-native/icons/folder-input";
 import House from "lucide-react-native/icons/house";
-import Package from "lucide-react-native/icons/package";
 import Pill from "lucide-react-native/icons/pill";
 import Plus from "lucide-react-native/icons/plus";
 import SlidersHorizontal from "lucide-react-native/icons/sliders-horizontal";
+import Star from "lucide-react-native/icons/star";
 import Trash from "lucide-react-native/icons/trash";
 import X from "lucide-react-native/icons/x";
 
 import { boxesIn, deleteBoxes, editBoxes, type CabinetBox, type CabinetProduct, type Household, type Named, type NamedTable } from "../../data/cabinet";
 import { useDocuments, useHouseholds, useLocations, usePeople, useShownCabinet, useTags } from "../../data/hooks";
-import { BOX_VIEWS, SOON_DAYS, boxExpiry, expiryState, formatAmount, formatDay, inView, lastOpenDay, localDay, matchesSearch, sortProducts, type BoxView } from "../../domain/boxes";
+import { BOX_VIEWS, boxExpiry, inView, localDay, matchesSearch, sortProducts, type BoxView } from "../../domain/boxes";
 import { tr } from "../../i18n/tr";
 import { Body, Button, Card, CompactCard, EmptyState, IconButton, ListRow, ReadFailed, Screen, SearchField } from "../../ui/components";
 import { Chips } from "../../kit/ui/tiles";
 import { productPill } from "../../ui/expiry-pill";
+import { BoxRow } from "../../ui/named-choices";
 import { undoRows } from "../../kit/db/mutations";
 import { takeCabinetFilter } from "../../ui/cabinet-link";
 import { appError } from "../../kit/ui/dialog";
@@ -115,26 +116,14 @@ export default function Cabinet() {
   const today = localDay();
   const nameOf = (named: readonly { id: string; name: string }[], id: string | null) => named.find((row) => row.id === id)?.name;
 
-  // The icon warns of either end of the worst box at home; the title's word is the printed day's alone.
+  // The icon warns of either end of the worst box at home.
   const warning = (boxes: readonly CabinetBox[]) => {
     const states = boxes.map((box) => (box.disposition ? "ok" : boxExpiry(box, today)));
     return states.includes("expired") ? palette.error : states.includes("soon") ? palette.warning : undefined;
   };
 
-  const subtitle = (box: CabinetBox) => {
-    const openUntil = box.disposition ? null : lastOpenDay(box.openedOn, box.useWithinDays);
-    return tr.common.joined(
-      box.nickname ?? undefined,
-      box.disposition ? tr.cabinet.dispositions[box.disposition] : undefined,
-      openUntil ? tr.cabinet.openUntil(formatDay(openUntil)) : undefined,
-      box.counted ? tr.cabinet.remaining(formatAmount(box.remainingMilli), tr.units[box.unit]) : tr.cabinet.uncounted,
-      nameOf(people, box.personId),
-      nameOf(locations, box.locationId),
-    );
-  };
-
   // The day of a box still good is said once: on the box, and in the short list, which draws none, in the product's line.
-  const soonest = ({ boxes }: CabinetProduct) => (boxes[0]?.expiresOn ? tr.cabinet.expires(formatDay(boxes[0].expiresOn)) : undefined);
+  const soonest = ({ boxes }: CabinetProduct) => (boxes[0]?.expiresOn ? tr.cabinet.expires(boxes[0].expiresOn) : undefined);
   const worst = (product: CabinetProduct) => {
     const pill = productPill(product.boxes, today);
     return pill?.tone === "ok" && (!compact || pill.label === soonest(product)) ? null : pill;
@@ -195,14 +184,18 @@ export default function Cabinet() {
       }
     : {
         title: tr.tabs.cabinet,
-        actions:
-          holding ? (
-            <View style={{ flexDirection: "row", gap: spacing.xs }}>
-              <SiftButton chosen={chosenCount} open={sifting} onPress={() => setSifting(!sifting)} />
-              <IconButton icon={LayoutList} label={tr.cabinet.compact} on={compact} onPress={toggleCompact} />
-              <IconButton icon={Plus} label={tr.cabinet.add} onPress={add} />
-            </View>
-          ) : null,
+        actions: (
+          <View style={{ flexDirection: "row", gap: spacing.xs }}>
+            {/* Nothing to sift or to shorten in an empty cabinet. */}
+            {holding ? (
+              <>
+                <SiftButton chosen={chosenCount} open={sifting} onPress={() => setSifting(!sifting)} />
+                <IconButton icon={LayoutList} label={tr.cabinet.compact} on={compact} onPress={toggleCompact} />
+              </>
+            ) : null}
+            <IconButton icon={Plus} label={tr.cabinet.add} onPress={add} />
+          </View>
+        ),
       };
 
   if (cabinet.status === "error") {
@@ -262,11 +255,12 @@ export default function Cabinet() {
             <RowMotion key={product.id}>
               <Card rows>
                 <ListRow
-                  icon={Pill}
+                  icon={product.starred ? Star : Pill}
                   iconColor={warning(product.boxes)}
                   pill={worst(product)}
                   title={tr.common.joined(product.name, product.strength ?? undefined)}
                   subtitle={tr.common.joined(
+                    product.starred ? tr.product.star : undefined,
                     // Whose cabinet, once there are two to tell apart.
                     open ? (product.cabinetId === open.id ? open.name : tr.households.private) : undefined,
                     tr.cabinet.boxes(product.boxes.length),
@@ -281,8 +275,6 @@ export default function Cabinet() {
                   const choosable = writes(box.cabinetId);
                   // A swipe is one box's; while several are being chosen it is held still.
                   const swipes = choosable && !selection.active;
-                  // Of a single box, the product's pill has said how near its day is.
-                  const said = product.boxes.length === 1 && worst(product) != null;
                   return (
                     <RowMotion key={box.id}>
                       <RowSwipe
@@ -290,13 +282,12 @@ export default function Cabinet() {
                         right={swipes && box.disposition == null ? { icon: Archive, tone: "secondary", label: tr.selection.archive, run: () => void archive([box.id]) } : undefined}
                         left={swipes ? { icon: Trash, tone: "destructive", label: tr.selection.delete, run: () => void remove([box.id]) } : undefined}
                       >
-                        <ListRow
-                          icon={Package}
-                          iconColor={warning([box])}
-                          title={box.expiresOn ? tr.common.joined(tr.cabinet.expires(formatDay(box.expiresOn)), said ? undefined : tr.cabinet.expiryStates[expiryState(box.expiresOn, today, box.soonDays ?? SOON_DAYS)]) : tr.cabinet.noExpiry}
-                          subtitle={subtitle(box)}
+                        <BoxRow
+                          box={box}
+                          people={people}
+                          places={locations}
+                          alone={product.boxes.length === 1}
                           footer={box.disposition ? undefined : <StockBar box={box} />}
-                          chevron
                           onPress={() => (selection.active && choosable ? selection.toggle(box.id) : router.push({ pathname: "/box/[id]", params: { id: box.id } }))}
                           onLongPress={choosable ? () => selection.begin(box.id) : undefined}
                           selected={selection.active && choosable ? selection.has(box.id) : undefined}

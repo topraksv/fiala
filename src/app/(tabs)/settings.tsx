@@ -13,7 +13,7 @@ import ScanFace from "lucide-react-native/icons/scan-face";
 
 import { useSession } from "../../kit/auth/session";
 import { useHouseholds, useMemberName, usePeople, useSettings } from "../../data/hooks";
-import { profileChoice, setMemberName } from "../../data/settings";
+import { profileChoice } from "../../data/settings";
 import { tr } from "../../i18n/tr";
 import { REMINDER_DEFAULTS, REMINDER_HOURS, readReminderPreferences, saveReminderHour, saveReminderMuted, saveReminderNames, type ReminderPreferences } from "../../services/reminder-preferences";
 import { REMINDER_GROUPS, type ReminderGroup } from "../../domain/reminders";
@@ -29,6 +29,7 @@ import { appError } from "../../kit/ui/dialog";
 import { authHero, spacing } from "../../ui/theme";
 import { leaveAccount } from "../../kit/ui/operation-wait";
 import { SettingsPage } from "../../kit/ui/settings-page";
+import { useWaitingRecords } from "../../kit/ui/waiting-records";
 import { Chips } from "../../kit/ui/tiles";
 
 /** The family's settings page, with Fiala's sections and rows in it (`docs/UI.md` section 12). */
@@ -41,7 +42,8 @@ export default function SettingsScreen() {
   const dataRow = <ListRow icon={DatabaseBackup} title={tr.dataPrivacy.title} subtitle={tr.dataPrivacy.row} chevron onPress={() => router.push("/data-privacy")} />;
   return (
     <SettingsPage
-      person={{ name: useMemberName(), onRename: async (name) => own && setMemberName(own, name) }}
+      // Changed on Profil, the page about the person, and nowhere else.
+      person={{ name: useMemberName() }}
       picture={me ? <PersonMark person={me} size={authHero.mark} /> : undefined}
       own={
         <>
@@ -63,6 +65,7 @@ export default function SettingsScreen() {
         )
       }
       accountRows={dataRow}
+      waiting={useWaitingRecords()}
       signOut={{ onPress: () => void leaveAccount(), description: tr.account.signOutDescription }}
       footer={tr.settings.footer}
     />

@@ -22,7 +22,8 @@ describe("boxPill", () => {
   it("says days past in red, days left in amber and the printed day in the quiet tone", () => {
     expect(boxPill(box({ expiresOn: "2026-08-31" }), TODAY)).toEqual({ tone: "error", label: "78 gün önce geçti" });
     expect(boxPill(box({ expiresOn: "2026-11-30" }), TODAY)).toEqual({ tone: "warning", label: "13 gün kaldı" });
-    expect(boxPill(box({ expiresOn: "2030-03-01" }), TODAY)).toEqual({ tone: "ok", label: "SKT 01.03.2030" });
+    expect(boxPill(box({ expiresOn: "2030-03-01" }), TODAY)).toEqual({ tone: "ok", label: "SKT\u00a001.03.2030" });
+    expect(boxPill(box({ expiresOn: "2030-03-31" }), TODAY)).toEqual({ tone: "ok", label: "SKT\u00a003/2030" });
   });
 
   it("is none for a box with no day, one that left, or one with nothing left", () => {

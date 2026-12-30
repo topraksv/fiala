@@ -6,17 +6,19 @@
  */
 
 import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
+import { StyleSheet, View } from "react-native";
 import Svg, { Defs, LinearGradient, Mask, Path, Rect, Stop } from "react-native-svg";
 
 import { useReducedMotion } from "./motion";
-import { CONCEAL, EASE, REVEAL, type Span, type Stroke, useFrameAfter, type Wordmark } from "./mark-parts";
+import { CONCEAL, EASE, REVEAL, type Span, type Stem, useFrameAfter, type Veil, veilBox, type Wordmark } from "./mark-parts";
 
 /** A running intro; `null` draws the mark at rest. */
 export type Intro = { pace: number };
 
 const KEYFRAMES = `
-@keyframes kit-mark-draw { from { stroke-dashoffset: var(--kit-mark-length); } to { stroke-dashoffset: 0; } }
-@keyframes kit-mark-unfold { from { transform: rotate(var(--kit-mark-turn)) scale(0); } }
+@keyframes kit-mark-veil { from { transform: rotate(var(--kit-mark-turn)) translateX(calc(var(--kit-mark-from) * -1)); } }
+@keyframes kit-mark-held { from { transform: translateX(var(--kit-mark-from)); } }
+@keyframes kit-mark-open { from { transform: rotate(var(--kit-mark-turn)) scale(0); } }
 @keyframes kit-mark-pen { from { transform: translateX(var(--kit-mark-from)); } }
 `;
 
@@ -29,8 +31,8 @@ if (typeof document !== "undefined" && !document.getElementById("kit-mark-keyfra
   document.head.append(style);
 }
 
-function animation(name: string, intro: Intro, span: Span): string {
-  return `${name} ${span.for * intro.pace}ms cubic-bezier(${EASE.join(", ")}) ${span.at * intro.pace}ms both`;
+function animation(name: string, intro: Intro, span: Span, ease: Veil["ease"] = EASE): string {
+  return `${name} ${span.for * intro.pace}ms cubic-bezier(${ease.join(", ")}) ${span.at * intro.pace}ms both`;
 }
 
 /**
@@ -53,34 +55,23 @@ export function useIntro({ duration, natural, ready, onDrawn }: { duration?: num
   return running ? { pace: duration / natural } : null;
 }
 
-/** A stroke that traces itself inside a mask, from nothing to whole over `span`. */
-export function DrawStroke({ intro, stroke, span, cap = "round" }: { intro: Intro; stroke: Stroke; span: Span; cap?: "butt" | "round" }) {
-  const style = { "--kit-mark-length": `${stroke.length}px`, animation: animation("kit-mark-draw", intro, span) } as CSSProperties;
+/** A piece drawn once and uncovered over `veil`: the window slides over it, and what is in the window slides back. */
+export function Uncover({ intro, veil, width, height, children }: { intro: Intro | null; veil: Veil; width: number; height: number; children: ReactNode }) {
+  const { across, frame, held } = veilBox(width, height, veil.angle);
+  const play = (name: string) => (intro ? ({ "--kit-mark-from": `${across}px`, "--kit-mark-turn": `${veil.angle}deg`, animation: animation(name, intro, veil, veil.ease) } as object) : null);
   return (
-    <path
-      d={stroke.d}
-      fill="none"
-      stroke={REVEAL}
-      strokeWidth={stroke.width}
-      strokeLinecap={cap}
-      strokeLinejoin="round"
-      strokeDasharray={`${stroke.length} ${stroke.length}`}
-      strokeDashoffset={stroke.length}
-      style={style}
-    />
+    <View style={[frame, { overflow: "hidden", transform: [{ rotate: `${veil.angle}deg` }] }, play("kit-mark-veil")]}>
+      <View style={[StyleSheet.absoluteFill, play("kit-mark-held")]}>
+        <View style={held}>{children}</View>
+      </View>
+    </View>
   );
 }
 
-/** What opens from `pivot` over `span`: turned `turn` degrees and at no size, then upright and whole. */
-export function Unfold({ intro, pivot: [x, y], turn, span, children }: { intro: Intro; pivot: readonly [number, number]; turn: number; span: Span; children: ReactNode }) {
-  // The pivot is the middle group's origin, so the browser's transform origin never enters.
-  const style = { "--kit-mark-turn": `${turn}deg`, animation: animation("kit-mark-unfold", intro, span) } as CSSProperties;
+/** What opens from its stem over `span`: turned and at no size, then upright and whole. */
+export function Open({ intro, stem: { pivot: [x, y], turn }, span, children }: { intro: Intro | null; stem: Stem; span: Span; children: ReactNode }) {
   return (
-    <g transform={`translate(${x} ${y})`}>
-      <g style={style}>
-        <g transform={`translate(${-x} ${-y})`}>{children}</g>
-      </g>
-    </g>
+    <View style={[StyleSheet.absoluteFill, { transformOrigin: [x, y, 0] }, intro && ({ "--kit-mark-turn": `${turn}deg`, animation: animation("kit-mark-open", intro, span) } as object)]}>{children}</View>
   );
 }
 

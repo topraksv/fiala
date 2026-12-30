@@ -1,5 +1,5 @@
 /**
- * A band of light on a card that moves as the phone tilts. It is the first child of the one card a screen gives it
+ * A band of light on a card that moves and turns as the phone tilts, by its transform alone. It is the first child of the one card a screen gives it
  * to: that card clips it (`Card` hides its overflow) and its text is drawn over it. The sensor is read and the band
  * moved on the UI thread, so React renders nothing while the phone turns.
  *
@@ -51,7 +51,8 @@ function Following({ card }: { card: Size }) {
     const { x, y, z } = sensor.value;
     // How far its right side is down from level, however far it leans back. At `range` the band is at the card's edge.
     const turned = Math.atan2(x, Math.hypot(y, z)) * DEGREES;
-    return { transform: [{ translateX: (Math.min(RANGE, Math.max(-RANGE, turned)) / RANGE) * (width / 2) }] };
+    const share = Math.min(RANGE, Math.max(-RANGE, turned)) / RANGE;
+    return { transform: [{ translateX: share * (width / 2) }, { rotate: `${share * tilt.turn}deg` }] };
   });
   return (
     <Animated.View style={[StyleSheet.absoluteFill, style]}>

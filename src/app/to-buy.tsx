@@ -16,7 +16,7 @@ import { useHouseholds, useShownCabinet } from "../data/hooks";
 import { formatAmount, isEmpty, isLow } from "../domain/boxes";
 import { tr } from "../i18n/tr";
 import { shareText } from "../kit/services/share";
-import { Card, EmptyState, FinishCard, IconButton, ListRow, ReadFailed, Screen, SectionHeader } from "../ui/components";
+import { Button, Card, EmptyState, FinishCard, IconButton, ListRow, ReadFailed, Screen, SectionHeader } from "../ui/components";
 import { appError } from "../kit/ui/dialog";
 import { spacing } from "../ui/theme";
 import { showNotice, showUndo } from "../kit/ui/undo";
@@ -76,7 +76,7 @@ export default function ToBuy() {
               key={product.id}
               title={titleOf(product)}
               subtitle={tr.common.joined(product.pack ?? undefined, product.brand ?? undefined)}
-              finish={writes(product.cabinetId) ? { icon: Check, label: tr.toBuy.bought(titleOf(product)), run: () => void mark(product, false) } : undefined}
+              finish={writes(product.cabinetId) ? { icon: Check, label: tr.toBuy.bought(titleOf(product)), text: tr.toBuy.boughtShort, run: () => void mark(product, false) } : undefined}
             />
           ))}
         </View>
@@ -90,7 +90,7 @@ export default function ToBuy() {
                 key={product.id}
                 title={titleOf(product)}
                 subtitle={leftOf(product)}
-                right={writes(product.cabinetId) ? <IconButton icon={Plus} label={tr.toBuy.add(titleOf(product))} onPress={() => void mark(product, true)} /> : undefined}
+                right={writes(product.cabinetId) ? <Button icon={Plus} label={tr.toBuy.addShort} accessibilityLabel={tr.toBuy.add(titleOf(product))} variant="secondary" size="sm" onPress={() => void mark(product, true)} /> : undefined}
               />
             ))}
           </Card>

@@ -15,13 +15,14 @@ import TriangleAlert from "lucide-react-native/icons/triangle-alert";
 import { hasBox, importBoxes } from "../data/cabinet";
 import { PACKAGE_UNITS } from "../parts/schema";
 import { undoRows } from "../kit/db/mutations";
-import { formatAmount, formatDay } from "../domain/boxes";
+import { formatAmount } from "../domain/boxes";
 import { checkImportRow, readImportFile, repeatedInFile, type ImportField, type ImportRaw } from "../domain/import";
 import { tr } from "../i18n/tr";
 import { UserFacingError } from "../kit/domain/user-error";
 import { readPickedText } from "../kit/services/picked-file";
 import { Button, Card, Intro, ListRow, Notice, Screen, SectionHeader } from "../ui/components";
 import { appPrompt } from "../kit/ui/dialog";
+import { FormActions } from "../kit/ui/form-actions";
 import { askHealthConsent, CabinetChoice, useCabinetChoice } from "../ui/named-choices";
 import { navigateBack } from "../kit/ui/navigation";
 import { Segmented } from "../kit/ui/segmented";
@@ -176,7 +177,7 @@ export default function ImportScreen() {
                     icon={Package}
                     title={tr.common.joined(box!.product.name, box!.product.strength ?? undefined)}
                     subtitle={tr.common.joined(
-                      box!.box.expiresOn ? tr.cabinet.expires(formatDay(box!.box.expiresOn)) : tr.cabinet.noExpiry,
+                      tr.cabinet.expires(box!.box.expiresOn),
                       box!.amountMilli > 0 ? tr.cabinet.remaining(formatAmount(box!.amountMilli), tr.units[box!.box.unit]) : tr.cabinet.uncounted,
                       box!.person ?? undefined,
                       box!.place ?? undefined,
@@ -188,7 +189,7 @@ export default function ImportScreen() {
             </>
           ) : null}
           {refused ? <Notice tone="error" text={refused} /> : null}
-          {ready.length > 0 ? <Button label={tr.importFile.add(ready.length)} loading={busy} disabled={busy} onPress={() => void save()} /> : null}
+          {ready.length > 0 ? <FormActions label={tr.importFile.add(ready.length)} loading={busy} onSave={() => void save()} back="/cabinet" /> : null}
         </>
       ) : null}
     </Screen>

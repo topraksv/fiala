@@ -10,7 +10,6 @@ import FileUp from "lucide-react-native/icons/file-up";
 import History from "lucide-react-native/icons/clock-fading";
 import House from "lucide-react-native/icons/house";
 import ListFilter from "lucide-react-native/icons/list-filter";
-import Package from "lucide-react-native/icons/package";
 import PackageMinus from "lucide-react-native/icons/package-minus";
 import PackageOpen from "lucide-react-native/icons/package-open";
 import PackageX from "lucide-react-native/icons/package-x";
@@ -48,14 +47,6 @@ type Held = { product: CabinetProduct; box: CabinetBox };
 
 /** How many boxes the last-changed card names. */
 const RECENT = 5;
-
-/** The summary of a box's life, each a filter of Dolabım: what is at home was said above. */
-const STAGES: readonly [BoxView, typeof Package][] = [
-  ["unopened", Package],
-  ["open", PackageOpen],
-  ["empty", PackageX],
-  ["gone", Archive],
-];
 
 /** The boxes at home by what they ask for, each list in the order its days arrive. */
 function sorted(home: Held[], today: string) {
@@ -131,6 +122,18 @@ export default function Status() {
   const [layout, setLayout] = useState<CardLayout | null>(null);
   useFocusEffect(useCallback(() => void readCardLayout().then(setLayout, () => setLayout(layoutFrom(null))), []));
   const add = () => router.push("/add-box");
+  const actions = (
+    <View style={{ flexDirection: "row", gap: spacing.xs }}>
+      <IconButton icon={SlidersHorizontal} label={tr.statusCards.title} onPress={() => router.push("/status-cards")} />
+      <IconButton
+        icon={Bell}
+        label={tr.common.withDetail(tr.notices.title, tr.notices.count(unread))}
+        text={unread > 0 ? String(unread) : undefined}
+        tone={unread > 0 ? "primary" : "default"}
+        onPress={() => router.push("/notices")}
+      />
+    </View>
+  );
 
   if (cabinet.status === "error") {
     return (
@@ -142,7 +145,7 @@ export default function Status() {
   if (cabinet.status === "loading") return <Screen width="workspace" title={tr.tabs.status} />;
   if (cabinet.data.length === 0) {
     return (
-      <Screen width="workspace" title={tr.tabs.status}>
+      <Screen width="workspace" title={tr.tabs.status} actions={actions}>
         <Attention />
         <EmptyState icon={House} title={tr.status.emptyTitle} hint={tr.status.emptyHint} skeleton action={<Button label={tr.cabinet.addFirst} icon={Plus} onPress={add} />} />
         <FirstRunTour />
@@ -158,11 +161,11 @@ export default function Status() {
   const products = new Set(home.map(({ product }) => product.id)).size;
   const open = (box: CabinetBox) => router.push({ pathname: "/box/[id]", params: { id: box.id } });
   // How long it has or had is the pill's; the line says which day.
-  const printed = (box: CabinetBox) => (box.expiresOn ? tr.cabinet.expires(formatDay(box.expiresOn)) : tr.cabinet.noExpiry);
+  const printed = (box: CabinetBox) => tr.cabinet.expires(box.expiresOn);
   const openEnd = (box: CabinetBox) => tr.cabinet.openUntil(formatDay(lastOpenDay(box.openedOn, box.useWithinDays)!));
   const amount = (box: CabinetBox) => (isEmpty(box) ? tr.status.usedUp : tr.cabinet.remaining(formatAmount(box.remainingMilli), tr.units[box.unit]));
   const changed = (box: CabinetBox) => {
-    const day = formatDay(localDay(new Date(box.updatedAt)));
+    const day = tr.common.day(localDay(new Date(box.updatedAt)));
     return box.updatedAt === box.createdAt ? tr.status.added(day) : tr.status.edited(day);
   };
 
@@ -194,10 +197,14 @@ export default function Status() {
     ]);
 
   // As Dolabım's chips count them, and the tile opens that list: a view with nothing in it is no tile.
-  const counts = ([["expired", "error"], ["soon", "warning"], ["low", "neutral"]] as const).flatMap(([view, tone]) => {
-    const count = home.filter(({ box }) => inView(view, box, today)).length;
-    return count === 0 ? [] : [<CountTile key={view} count={count} label={tr.cabinet.views[view]} tone={tone} onPress={() => openCabinet({ view })} />];
-  });
+  const tiles = (views: readonly (readonly [BoxView, "error" | "warning" | "neutral"])[]) =>
+    views.flatMap(([view, tone]) => {
+      const count = home.filter(({ box }) => inView(view, box, today)).length;
+      return count === 0 ? [] : [<CountTile key={view} count={count} label={tr.cabinet.views[view]} tone={tone} onPress={() => openCabinet({ view })} />];
+    });
+  // A box's life; what left the cabinet is a row under it, since it is no part of what is at home.
+  const stages = tiles([["unopened", "neutral"], ["open", "neutral"], ["empty", "neutral"]]);
+  const gone = all.length - home.length;
   const owned = people.data.flatMap((person) => {
     const count = home.filter(({ box }) => box.personId === person.id).length;
     return count === 0 ? [] : [{ person, count }];
@@ -240,13 +247,10 @@ export default function Status() {
     opened: listCard(tr.status.openedSection, opened, "open", PackageOpen, "warning", openEnd),
     stock: listCard(tr.status.stockSection, stock, "low", PackageMinus, null, amount),
     undated: listCard(tr.status.undatedSection, by.unknown, "undated", Clock, null, printed),
-    boxes: card(
-      tr.status.boxesSection,
-      STAGES.flatMap(([view, icon]) => {
-        const count = all.filter(({ box }) => inView(view, box, today)).length;
-        return count === 0 ? [] : [<ListRow key={view} icon={icon} title={tr.cabinet.views[view]} subtitle={tr.status.boxes(count)} chevron onPress={() => openCabinet({ view })} />];
-      }),
-    ),
+    boxes: card(tr.status.boxesSection, [
+      ...(stages.length > 0 ? [<View key="stages" style={{ paddingVertical: spacing.md }}><TileGrid wanted={3}>{stages}</TileGrid></View>] : []),
+      ...(gone > 0 ? [<ListRow key="gone" icon={Archive} title={tr.cabinet.views.gone} subtitle={tr.status.boxes(gone)} chevron onPress={() => openCabinet({ view: "gone" })} />] : []),
+    ]),
     people: card(
       tr.status.peopleSection,
       owned.map(({ person, count }) => (
@@ -261,21 +265,10 @@ export default function Status() {
       title={tr.tabs.status}
       width="workspace"
       onRefresh={pull}
-      actions={
-        <View style={{ flexDirection: "row", gap: spacing.xs }}>
-          <IconButton icon={SlidersHorizontal} label={tr.statusCards.title} onPress={() => router.push("/status-cards")} />
-          <IconButton
-            icon={Bell}
-            label={tr.common.withDetail(tr.notices.title, tr.notices.count(unread))}
-            text={unread > 0 ? String(unread) : undefined}
-            tone={unread > 0 ? "primary" : "default"}
-            onPress={() => router.push("/notices")}
-          />
-        </View>
-      }
+      actions={actions}
     >
       <Attention />
-      <Summary products={products} boxes={home.length} counts={counts} onAdd={add} />
+      <Summary products={products} boxes={home.length} counts={tiles([["expired", "error"], ["soon", "warning"], ["low", "neutral"]])} onAdd={add} />
       {by.expired.length + by.soon.length + opened.length === 0 ? <Notice tone="success" text={tr.status.allGood} /> : null}
       <WorkspaceGrid>
         {layout?.order.filter((id) => !layout.hidden.includes(id) && cards[id] != null).map((id) => <Fragment key={id}>{cards[id]}</Fragment>)}

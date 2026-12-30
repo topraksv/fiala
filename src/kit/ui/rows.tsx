@@ -15,17 +15,28 @@ import { alphaHex, interactionBleed, interactionSurface } from "./interaction";
 import { isReducedMotion } from "./motion";
 import { Press } from "./press";
 
+export interface Status {
+  tone: "error" | "warning" | "ok" | "primary" | "muted";
+  label: string;
+}
+
 /**
- * A record's state in a word or two, tinted by how pressing it is: red is past, amber is near, green is
- * fine. The tint is laid on the solid surface: on glass, a hover's wash under it took red to 3.91:1.
+ * A record's state in a word or two, tinted by how pressing it is: red is past, amber is near, green is fine; the
+ * accent marks what is new or chosen, and grey says a fact. The one badge of every app. The tint is laid on the
+ * solid surface: on glass, a hover's wash under it took red to 3.91:1.
  */
-export function StatusPill({ tone, label }: { tone: "error" | "warning" | "ok"; label: string }) {
+export function StatusPill({ tone, label, icon: Icon, testID }: Status & { icon?: LucideIcon; testID?: string }) {
   const { palette } = useTheme();
   const role = tone === "ok" ? "success" : tone;
-  const background = composite(palette.surface, palette[role], Number.parseInt(alpha.noticeTint, 16) / 255);
+  const [fill, ink] =
+    role === "muted" ? [palette.surfaceAlt, palette.textSecondary]
+    : role === "primary" ? [palette.primarySoft, palette.accentText]
+    : [composite(palette.surface, palette[role], Number.parseInt(alpha.noticeTint, 16) / 255), palette[`${role}Text`]];
   return (
-    <View style={{ flexShrink: 0, backgroundColor: background, borderRadius: radius.full, paddingHorizontal: spacing.sm, paddingVertical: offset.tuck }}>
-      <Text style={[type.small, { color: palette[`${role}Text`], fontWeight: weight.semibold }]}>{label}</Text>
+    // No `alignSelf`: a row centres it, and a column says where it stands.
+    <View testID={testID} style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs, flexShrink: 0, maxWidth: "100%", backgroundColor: fill, borderRadius: radius.full, paddingHorizontal: spacing.sm, paddingVertical: offset.tuck }}>
+      {Icon ? <Icon accessible={false} size={iconSize.compact} color={ink} strokeWidth={iconStroke.regular} /> : null}
+      <Text style={[type.small, { color: ink, fontWeight: weight.semibold, flexShrink: 1 }]}>{label}</Text>
     </View>
   );
 }
@@ -146,7 +157,7 @@ interface ListRowProps {
   title: string;
   subtitle?: string;
   /** What state the row's record is in, before the chevron: part of what a screen reader hears. */
-  pill?: { tone: "error" | "warning" | "ok"; label: string } | null;
+  pill?: Status | null;
   /** What the row comes to, where a pill would be: an amount. `says` is how a screen reader hears it. */
   value?: ReactNode;
   says?: string;
