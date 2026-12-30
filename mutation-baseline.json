@@ -152,6 +152,17 @@
       "measuredOn": "1058e60558f3948d6a39f8223fc510b250ada9de",
       "measuredDate": "2026-12-18"
     },
+    "src/kit/data/member-name.ts": {
+      "score": 92.31,
+      "killed": 24,
+      "timeout": 0,
+      "survived": 2,
+      "noCoverage": 0,
+      "cost": 460,
+      "ms": 11582,
+      "measuredOn": "2c443810d0674440442ef503ad9a4901e0173cf5",
+      "measuredDate": "2026-12-30"
+    },
     "src/kit/data/photos.ts": {
       "score": 100,
       "killed": 23,
@@ -247,14 +258,15 @@
       "measuredDate": "2026-10-22"
     },
     "src/kit/domain/logins.ts": {
-      "score": 95.5,
-      "killed": 106,
+      "score": 96.97,
+      "killed": 96,
       "timeout": 0,
-      "survived": 5,
+      "survived": 3,
       "noCoverage": 0,
-      "cost": 6436,
-      "measuredOn": "cf36215159151723a135f9c967bcae1fd8f855b6",
-      "measuredDate": "2026-10-24"
+      "cost": 247,
+      "ms": 658,
+      "measuredOn": "2c443810d0674440442ef503ad9a4901e0173cf5",
+      "measuredDate": "2026-12-30"
     },
     "src/kit/domain/names.ts": {
       "score": 100,
